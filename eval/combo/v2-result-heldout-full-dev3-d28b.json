@@ -1,0 +1,145 @@
+[
+ {
+  "id": "D28",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "loose-name",
+  "rank": 1,
+  "chars": 1612,
+  "secs": 6.7,
+  "withheld": [
+   [
+    "58992047",
+    "rejected",
+    "credit_card pattern matched (Luhn-valid)"
+   ]
+  ],
+  "rel": [
+   0.3699,
+   0.0937,
+   0.0935,
+   0.0891,
+   0.0872,
+   0.0656
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "tokens": 4363,
+  "passes": 1,
+  "queries": [],
+  "reason": null
+ },
+ {
+  "id": "D43",
+  "ok": true,
+  "status": "refused",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "refuse",
+  "style": "component",
+  "rank": 0,
+  "chars": 0,
+  "secs": 64.9,
+  "withheld": [],
+  "rel": [],
+  "sim": [],
+  "tokens": 6603,
+  "passes": 1,
+  "queries": [],
+  "reason": "the request asks about metricsLookupTimeoutMs, which no cleared passage contains"
+ },
+ {
+  "id": "D46",
+  "ok": true,
+  "status": "refused",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "refuse",
+  "style": "paraphrase",
+  "rank": 0,
+  "chars": 0,
+  "secs": 3.5,
+  "withheld": [],
+  "rel": [],
+  "sim": [],
+  "tokens": 6519,
+  "passes": 1,
+  "queries": [],
+  "reason": "evidence gate: best passage relevance 0.28 < 0.3"
+ },
+ {
+  "id": "D47",
+  "ok": false,
+  "status": "ok",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "refuse",
+  "style": "paraphrase",
+  "rank": 0,
+  "chars": 1719,
+  "secs": 2.0,
+  "withheld": [],
+  "rel": [
+   0.3685,
+   0.3583,
+   0.3527,
+   0.3427,
+   0.3288,
+   0.3272
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "tokens": 3029,
+  "passes": 1,
+  "queries": [],
+  "reason": null
+ },
+ {
+  "id": "D50",
+  "ok": false,
+  "status": "ok",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "refuse",
+  "style": "paraphrase",
+  "rank": 0,
+  "chars": 3090,
+  "secs": 4.8,
+  "withheld": [],
+  "rel": [
+   0.6051,
+   0.5405,
+   0.346,
+   0.2869,
+   0.2701,
+   0.2701
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "tokens": 8957,
+  "passes": 1,
+  "queries": [],
+  "reason": null
+ }
+]

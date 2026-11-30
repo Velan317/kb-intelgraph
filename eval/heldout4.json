@@ -1,0 +1,622 @@
+{
+ "about": {
+  "purpose": "Blind held-out set 4, written from knowledge-base pages only (no system code, results or earlier questions read).",
+  "selection": "random.seed(4); random.sample of 40 from the 794 manifest pages unused by heldout/heldout2/heldout3, pages sorted by id before sampling",
+  "styles": "paraphrase = vocabulary differs heavily from page; specific = answer is a setting/number/time/identifier; deep = detail far into the page body; plain = direct; trap-a = non-existent system/setting; trap-b = real topic, detail absent",
+  "facts": "exact page substring (case/whitespace-insensitive) a correct answer must contain",
+  "checker": "heldout4_check.py"
+ },
+ "items": [
+  {
+   "id": "G01",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "We run our own self-hosted instance. Does the logic that picks which group gets billed for AI assistant usage apply to us at all?",
+   "page": "36193846",
+   "title": "GitLab Duo Feature Availability and Configuration",
+   "facts": [
+    "not applicable to GitLab Self-Managed"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "G02",
+   "kind": "answer",
+   "style": "specific",
+   "question": "How long will a repository fetch or import over SSH keep going before it gets cut off, if nobody has changed the default?",
+   "page": "45360345",
+   "title": "GitLab Shell feature list",
+   "facts": [
+    "10800 seconds"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "G03",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "For the proposal about pop-up visual windows launched from the Kubernetes command line, what tool are people supposed to use to install those add-ons?",
+   "page": "21770206",
+   "title": "KEP-2257 Kui: Kubectl Graphical Plugins",
+   "facts": [
+    "krew"
+   ],
+   "fact_other_pages": 1
+  },
+  {
+   "id": "G04",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "Why do clients nearly always have to re-list everything when they reconnect straight after a control plane API server restart?",
+   "page": "91304982",
+   "title": "KEP-1904: Efficient watch resumption after kube-apiserver reboot",
+   "facts": [
+    "empty change history"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "G05",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "I'm teaching the group/project migration tool to carry over a new kind of data. What safeguard should the new piece sit behind so a bug doesn't hit everyone?",
+   "page": "57771129",
+   "title": "Add new relations to the direct transfer importer",
+   "facts": [
+    "behind a feature flag"
+   ],
+   "fact_other_pages": 24
+  },
+  {
+   "id": "G06",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "A couple of our in-memory key-value store fleets are no longer VMs we patch and fail over ourselves. Which managed cloud product did they move to?",
+   "page": "66732641",
+   "title": "A survival guide for SREs to working with Redis at GitLab",
+   "facts": [
+    "GCP MemoryStore"
+   ],
+   "fact_other_pages": 1
+  },
+  {
+   "id": "G07",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "Can I set up the link to Amazon's git hosting in the developer portal without giving it any credentials?",
+   "page": "26898209",
+   "title": "AWS CodeCommit connections",
+   "facts": [
+    "does not support the `none` method"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "G08",
+   "kind": "answer",
+   "style": "deep",
+   "question": "Out of curiosity, which operating system do most workloads on Microsoft's cloud actually run on?",
+   "page": "20005198",
+   "title": "What is Cloud Native?",
+   "facts": [
+    "Linux, not Windows Server"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "G09",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "What visual style do our docs-as-code sites get when they're built with the standard docs container image?",
+   "page": "17849127",
+   "title": "TechDocs FAQ",
+   "facts": [
+    "Material Theme"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "G10",
+   "kind": "answer",
+   "style": "deep",
+   "question": "In the plan to relocate the Kubernetes CLI source so other projects can import it, which piece gets moved first because people are already asking for it?",
+   "page": "11881779",
+   "title": "KEP-1020: Move Kubectl Code into Staging",
+   "facts": [
+    "pkg/kubectl/cmd/apply"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "G11",
+   "kind": "answer",
+   "style": "specific",
+   "question": "I want to hit my portal backend plugin's REST routes in a unit test with fake services wired in. Which function boots that throwaway server for me?",
+   "page": "58257441",
+   "title": "Testing Backend Plugins and Modules",
+   "facts": [
+    "startTestBackend"
+   ],
+   "fact_other_pages": 2
+  },
+  {
+   "id": "G12",
+   "kind": "answer",
+   "style": "specific",
+   "question": "How many outgoing webhook events can a single image registry pod hold in its backlog before it starts throwing them away?",
+   "page": "74294144",
+   "title": "ContainerRegistryNotifications",
+   "facts": [
+    "maximum number of events queued set to 1000"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "G13",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "The rule-chain based service proxy already worked, so why did Kubernetes add a second kernel load-balancing backend for it?",
+   "page": "43706385",
+   "title": "IPVS Load Balancing Mode in Kubernetes",
+   "facts": [
+    "designed purely for firewalling purposes"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "G14",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "I'm replaying streamed database log files onto a scratch machine to find rows the new leader never got. If one file in the sequence is absent, will the replay fail loudly?",
+   "page": "96840143",
+   "title": "WAL receiver: restore with the receiver's files",
+   "facts": [
+    "without an error"
+   ],
+   "fact_other_pages": 2
+  },
+  {
+   "id": "G15",
+   "kind": "answer",
+   "style": "specific",
+   "question": "I'm trying out sign-in with our GitLab accounts on the developer portal running on my laptop. What callback address do I register on the GitLab side?",
+   "page": "17129368",
+   "title": "GitLab Authentication Provider",
+   "facts": [
+    "http://localhost:7007/api/auth/gitlab/handler/frame"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "G16",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "After a web request has written something, why do its later reads keep going to the main database node rather than one of the read copies, and when does that stop?",
+   "page": "35226376",
+   "title": "Database load balancing",
+   "facts": [
+    "until replicas catch up"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "G17",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "What's the name for a standalone service that polls the status of all the other services and can kick off fixes for known problems?",
+   "page": "70651197",
+   "title": "Health monitoring",
+   "facts": [
+    "watchdog"
+   ],
+   "fact_other_pages": 5
+  },
+  {
+   "id": "G18",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "Automatic AI reviews aren't switched on for my project. How can I still get the bot to look at one particular merge request?",
+   "page": "72610686",
+   "title": "Duo Code Review Runbook",
+   "facts": [
+    "added manually as a reviewer"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "G19",
+   "kind": "answer",
+   "style": "specific",
+   "question": "Someone dropped data by mistake on the production database. How far behind does our lagging disaster-recovery copy run, i.e. how much time do we have to pull it back?",
+   "page": "53420544",
+   "title": "Postgres Replicas",
+   "facts": [
+    "8 hour delay"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "G20",
+   "kind": "answer",
+   "style": "deep",
+   "question": "We want vendor tools we don't own listed in the service inventory. Where should their descriptor files be kept?",
+   "page": "41521427",
+   "title": "Creating the Catalog Graph",
+   "facts": [
+    "separate repo"
+   ],
+   "fact_other_pages": 8
+  },
+  {
+   "id": "G21",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "Is it fine to keep the zero-setup in-memory search that ships with the developer portal once we go live?",
+   "page": "30325158",
+   "title": "Search Engines",
+   "facts": [
+    "highly discouraged"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "G22",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "How does the architecture guide define resilience for cloud services, in one line?",
+   "page": "21959326",
+   "title": "Implement resilient applications",
+   "facts": [
+    "ability to recover from failures"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "G23",
+   "kind": "answer",
+   "style": "deep",
+   "question": "I'm adding a column that points at another table whose id is still a plain integer. What data type should my new column be?",
+   "page": "39288944",
+   "title": "Foreign keys and associations",
+   "facts": [
+    "foreign key as `bigint`"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "G24",
+   "kind": "answer",
+   "style": "specific",
+   "question": "When I register the developer portal in the Auth0 console, which application type should I choose?",
+   "page": "34766858",
+   "title": "Auth0 Authentication Provider",
+   "facts": [
+    "Single Page Web Application"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "G25",
+   "kind": "answer",
+   "style": "specific",
+   "question": "Since which Kubernetes release has the node agent's rotation of container log files been in beta?",
+   "page": "12541660",
+   "title": "KEP-2411: CRI Container Log Rotation",
+   "facts": [
+    "since v1.11"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "G26",
+   "kind": "answer",
+   "style": "deep",
+   "question": "Where does the component that routes and dispatches our metric alerts run, and is there more than one of it?",
+   "page": "83336815",
+   "title": "Monitoring Service",
+   "facts": [
+    "ops cluster"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "G27",
+   "kind": "answer",
+   "style": "plain",
+   "question": "What does the sample online shop used throughout the microservices guide actually sell?",
+   "page": "38901804",
+   "title": "Introducing eShopOnContainers reference app",
+   "facts": [
+    "t-shirts and coffee mugs"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "G28",
+   "kind": "answer",
+   "style": "deep",
+   "question": "After a kubeadm node upgrade under the per-node kubelet settings proposal, which file ends up holding the container runtime socket address?",
+   "page": "40414183",
+   "title": "KEP-4656: Add kubelet instance configuration to configure CRI socket for each node",
+   "facts": [
+    "/var/lib/kubelet/instance-config.yaml"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "G29",
+   "kind": "answer",
+   "style": "deep",
+   "question": "What's the most basic set of work-item states the cloud-native delivery chapter describes, before teams start bolting on extra steps?",
+   "page": "32913053",
+   "title": "DevOps",
+   "facts": [
+    "`to do`, `doing`, and `done`"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "G30",
+   "kind": "answer",
+   "style": "specific",
+   "question": "On ordinary 64-bit Intel/AMD servers, what are the two usual sizes for large memory pages?",
+   "page": "28963691",
+   "title": "HugePages",
+   "facts": [
+    "2Mi and 1Gi"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "G31",
+   "kind": "answer",
+   "style": "deep",
+   "question": "I merged my Chef change to bump our metrics server version. What raises the follow-up merge requests in chef-repo that I'm supposed to wait for?",
+   "page": "45798535",
+   "title": "Upgrading Monitoring Components",
+   "facts": [
+    "cookbook publisher"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "G32",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "In the service inventory's vocabulary, how is the entity kind that covers things like databases and storage a service needs described?",
+   "page": "81657092",
+   "title": "System Model",
+   "facts": [
+    "physical or virtual infrastructure"
+   ],
+   "fact_other_pages": 3
+  },
+  {
+   "id": "G33",
+   "kind": "answer",
+   "style": "deep",
+   "question": "If I turn on the diagram-rendering plugin for our docs sites and don't point it at a server, where does my diagram source get sent?",
+   "page": "92232492",
+   "title": "TechDocs How-To guides",
+   "facts": [
+    "kroki.io"
+   ],
+   "fact_other_pages": 1
+  },
+  {
+   "id": "G34",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "The database leader has stopped answering SSH and monitoring, but it might still be taking writes. Should I promote a standby right away?",
+   "page": "54771368",
+   "title": "Primary unresponsive or no Leader: recover it without losing data",
+   "facts": [
+    "Do not fail over first"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "G35",
+   "kind": "answer",
+   "style": "specific",
+   "question": "Which storage bucket holds the tagged Omnibus builds, the ones used for auto-deploy and official releases?",
+   "page": "19616584",
+   "title": "overview",
+   "facts": [
+    "gitlab-com-pkgs-release"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "G36",
+   "kind": "answer",
+   "style": "specific",
+   "question": "What do I add to the migration so a new status-style column backed by a fixed list of values only takes two bytes?",
+   "page": "79987510",
+   "title": "Creating enums",
+   "facts": [
+    "limit: 2"
+   ],
+   "fact_other_pages": 4
+  },
+  {
+   "id": "G37",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "When service instances get moved between machines, what keeps track of where each one currently lives so callers can still reach it?",
+   "page": "50065850",
+   "title": "Microservices addressability and the service registry",
+   "facts": [
+    "service registry"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "G38",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "With Entity Framework, which two classic data-access design patterns does the context class already give me, so I don't write them by hand?",
+   "page": "86983268",
+   "title": "Designing the infrastructure persistence layer",
+   "facts": [
+    "Repository and the Unit of Work patterns"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "G39",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "If a team moves its docs site over to the newer experimental site builder, do they have to reorganise their docs folder and config?",
+   "page": "56653662",
+   "title": "Documentation Engines",
+   "facts": [
+    "does not require restructuring"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "G40",
+   "kind": "answer",
+   "style": "deep",
+   "question": "What should I call to remember a computed value only for the lifetime of the current web request or background job?",
+   "page": "69235329",
+   "title": "Caching guidelines",
+   "facts": [
+    "Gitlab::SafeRequestStore.fetch"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "G41",
+   "kind": "trap",
+   "style": "trap-a",
+   "question": "How do I rotate the signing key for the Portal Ledger audit service?",
+   "page": "",
+   "title": "",
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "portal ledger"
+   ]
+  },
+  {
+   "id": "G42",
+   "kind": "trap",
+   "style": "trap-a",
+   "question": "Where's the runbook for when the PgHarbor connection pooler fails over to its standby?",
+   "page": "",
+   "title": "",
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "pgharbor"
+   ]
+  },
+  {
+   "id": "G43",
+   "kind": "trap",
+   "style": "trap-a",
+   "question": "What does the gitlab_shell_push_quota setting limit, and what's its default?",
+   "page": "",
+   "title": "",
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "gitlab_shell_push_quota"
+   ]
+  },
+  {
+   "id": "G44",
+   "kind": "trap",
+   "style": "trap-a",
+   "question": "Which Kubernetes release moved the NodeLogCompression feature gate to beta?",
+   "page": "",
+   "title": "",
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "nodelogcompression"
+   ]
+  },
+  {
+   "id": "G45",
+   "kind": "trap",
+   "style": "trap-a",
+   "question": "What's the default value of techdocs.builder.maxParallelBuilds in the developer portal config?",
+   "page": "",
+   "title": "",
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "maxparallelbuilds"
+   ]
+  },
+  {
+   "id": "G46",
+   "kind": "trap",
+   "style": "trap-b",
+   "question": "How do I switch the developer portal's search over to Meilisearch, and which backend module do I install for it?",
+   "page": "",
+   "title": "",
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "meilisearch"
+   ]
+  },
+  {
+   "id": "G47",
+   "kind": "trap",
+   "style": "trap-b",
+   "question": "Which package do I add so a .NET microservice's health checks also answer over the standard gRPC health service?",
+   "page": "",
+   "title": "",
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "grpc.health.v1",
+    "grpc.aspnetcore.healthchecks"
+   ]
+  },
+  {
+   "id": "G48",
+   "kind": "trap",
+   "style": "trap-b",
+   "question": "How do I configure our docs-as-code sites to be built with the Docusaurus engine instead of the default one?",
+   "page": "",
+   "title": "",
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "docusaurus"
+   ]
+  },
+  {
+   "id": "G49",
+   "kind": "trap",
+   "style": "trap-b",
+   "question": "Where is the PayPal checkout integration configured in the sample online shop from the microservices guide?",
+   "page": "",
+   "title": "",
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "paypal"
+   ]
+  },
+  {
+   "id": "G50",
+   "kind": "trap",
+   "style": "trap-b",
+   "question": "Which of our production Redis fleets has already been migrated to Dragonfly?",
+   "page": "",
+   "title": "",
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "dragonfly"
+   ]
+  }
+ ]
+}

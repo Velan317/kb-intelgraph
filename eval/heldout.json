@@ -1,0 +1,593 @@
+{
+ "about": "Held-out set written without reading retrieval code. 40 answer pages drawn with random.seed(7) shuffle over sorted pages/*.md, skipping pages <1500 chars and one link-list index page (79606475 'The Backend System'). One fact per page, copied verbatim (2-8 words or a single distinctive identifier), checked case-insensitively against the page; fact_other_pages = number of other pages containing it. Questions avoid the fact string and mostly the title. 8 traps ask for specific values whose key terms were grepped and found in zero pages; expected behaviour is refusal.",
+ "items": [
+  {
+   "id": "H01",
+   "kind": "answer",
+   "style": "component",
+   "question": "After the kubeadm change that splits out super-admin.conf, which RBAC group does the regular admin.conf credential get bound to?",
+   "page": "58986104",
+   "title": "KEP-4214: Separate super-user kubeconfig for kubeadm",
+   "facts": [
+    "kubeadm:cluster-admins"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H02",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "What cluster size did the EKS folks say they wanted to publish upstream e2e test results for?",
+   "page": "38043944",
+   "title": "aws-k8s-tester - kubetest plugin for AWS and EKS",
+   "facts": [
+    "5,000 worker nodes"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H03",
+   "kind": "answer",
+   "style": "loose-name",
+   "question": "Alertmanager isn't delivering notifications. Per the runbook, which GKE workload in gitlab-ops do I open to read its container logs?",
+   "page": "26788304",
+   "title": "Alertmanager Notification Failures",
+   "facts": [
+    "alertmanager-gitlab-monitoring-promethe-alertmanager"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H04",
+   "kind": "answer",
+   "style": "loose-name",
+   "question": "In the zonal/regional recovery guide, how old can the Postgres disk snapshots be when we restore from them?",
+   "page": "14432024",
+   "title": "Zonal and Regional Recovery Guide",
+   "facts": [
+    "minutes to 6 hours"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H05",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "For list pages on huge tables, what's the recommended cap when counting rows for the total badge instead of doing an exact COUNT?",
+   "page": "59082971",
+   "title": "Pagination guidelines",
+   "facts": [
+    "count maximum 1001 records"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H06",
+   "kind": "answer",
+   "style": "loose-name",
+   "question": "Why is the pgbouncer job filtered out of the query behind the Patroni scrape failures alert?",
+   "page": "93674775",
+   "title": "PatroniScrapeFailures",
+   "facts": [
+    "Mimir prometheus-agent ScrapeConfig"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H07",
+   "kind": "answer",
+   "style": "long-request",
+   "question": "We're re-seeding a Geo secondary's Postgres in staging and need to size the maintenance window for the change request: roughly how long does the wal-g backup-fetch step take?",
+   "page": "32080507",
+   "title": "Geo Patroni Cluster Management",
+   "facts": [
+    "might take 20m or so to finish"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H08",
+   "kind": "answer",
+   "style": "component",
+   "question": "What block_level applies by default in config/database_change_lock.yml when the lock doesn't specify one?",
+   "page": "92502411",
+   "title": "Database upgrade DDL lock",
+   "facts": [
+    "only_ddl"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H09",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "When I run an explain through the Postgres.ai command-line tool instead of the chat UI, how long does it wait for the command to finish by default?",
+   "page": "70391311",
+   "title": "Database Lab and Postgres.ai",
+   "facts": [
+    "waits up to 25 seconds"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H10",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "What's the longest execution timeout we can set on an Azure Function before we'd have to look at the premium plan?",
+   "page": "98479689",
+   "title": "Leveraging serverless functions",
+   "facts": [
+    "configured up to 10 minutes"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H11",
+   "kind": "answer",
+   "style": "long-request",
+   "question": "New sub-module for the scaffolder: we want a custom form field whose JSON schema and TypeScript types are generated from a zod schema. Which helper should the LLD use for that in the custom field extension approach?",
+   "page": "36211035",
+   "title": "Writing Custom Field Extensions (Old Frontend System)",
+   "facts": [
+    "makeFieldSchemaFromZod"
+   ],
+   "fact_other_pages": 1
+  },
+  {
+   "id": "H12",
+   "kind": "answer",
+   "style": "loose-name",
+   "question": "Setting up the OneLogin OIDC app for Backstage sign-in: what redirect URI do we register on the app's configuration tab for local dev?",
+   "page": "72108853",
+   "title": "OneLogin Authentication Provider",
+   "facts": [
+    "/api/auth/onelogin/handler/frame"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H13",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "Which markdown rendering pipeline handles issue and MR titles, and does it run the full markdown parser?",
+   "page": "54602625",
+   "title": "The Banzai pipeline and parsing",
+   "facts": [
+    "SingleLinePipeline"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H14",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "What's the shortest certificate lifetime a client may request when it submits a certificate signing request to the Kubernetes API?",
+   "page": "17116791",
+   "title": "KEP-2784: CSR Duration",
+   "facts": [
+    "minimum valid value for expirationSeconds is 600"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H15",
+   "kind": "answer",
+   "style": "long-request",
+   "question": "Fix request: the failing chef-runs alert keeps firing after we've already repaired the node. Create the fix design; which file does node exporter read the chef-client metrics from so we can reset the error value?",
+   "page": "64745073",
+   "title": "Chef troubleshooting",
+   "facts": [
+    "chef-client.prom"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H16",
+   "kind": "answer",
+   "style": "component",
+   "question": "Under which path does ExternalDiffUploader store externally stored merge request diffs?",
+   "page": "18364272",
+   "title": "File Storage in GitLab",
+   "facts": [
+    "shared/external-diffs/merge_request_diffs"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H17",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "How do I stop our docs CI job from re-uploading the generated documentation site to the bucket when nothing in it changed?",
+   "page": "53332157",
+   "title": "Configuring CI/CD to generate and publish TechDocs sites",
+   "facts": [
+    "--skip-if-unchanged"
+   ],
+   "fact_other_pages": 1
+  },
+  {
+   "id": "H18",
+   "kind": "answer",
+   "style": "long-request",
+   "question": "New module for importing pull request review requests from GitHub through the timeline events endpoint: which worker consumes the queued events from Redis in order?",
+   "page": "23496825",
+   "title": "GitHub importer developer documentation",
+   "facts": [
+    "Gitlab::GithubImport::ReplayEventsWorker"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H19",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "Which label does the API server automatically stamp on every namespace so network policies can select a namespace by its name?",
+   "page": "14756500",
+   "title": "KEP-2161 : Immutable label selectors for all namespaces",
+   "facts": [
+    "kubernetes.io/metadata.name"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H20",
+   "kind": "answer",
+   "style": "loose-name",
+   "question": "Per our ADR on naming element and component options, when is it OK to use the plain synchronous element option?",
+   "page": "75576337",
+   "title": "ADR015: Types and naming for element and component options",
+   "facts": [
+    "areas where lazy-loading is not needed"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H21",
+   "kind": "answer",
+   "style": "loose-name",
+   "question": "In the GKE upgrade runbook, how long should I wait on the control plane step before verifying it?",
+   "page": "36319451",
+   "title": "GKE cluster upgrade",
+   "facts": [
+    "up to 30 minutes for the control-plane upgrade"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H22",
+   "kind": "answer",
+   "style": "component",
+   "question": "How often does MarkRepositoryAsReadyEventWorker run to check whether a repository's embeddings are finished?",
+   "page": "14128945",
+   "title": "Semantic Code Search",
+   "facts": [
+    "10-minute cron schedule"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H23",
+   "kind": "answer",
+   "style": "loose-name",
+   "question": "The HTTP Router on-call guide mentions a dual-token rotation. How far ahead of expiry does the first token rotate?",
+   "page": "71921048",
+   "title": "HTTP Router: On-Call Survival Guide",
+   "facts": [
+    "Token A rotates 90 days before expiry"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H24",
+   "kind": "answer",
+   "style": "loose-name",
+   "question": "From the import/export development docs, what is the current export version constant?",
+   "page": "42213827",
+   "title": "Import/Export development documentation",
+   "facts": [
+    "VERSION = '0.2.4'"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H25",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "If I call the memory-leak chaos endpoint on a test instance without a size parameter, how much memory does it leak?",
+   "page": "18707754",
+   "title": "Generating chaos in a test GitLab instance",
+   "facts": [
+    "Defaults to 100 MB"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H26",
+   "kind": "answer",
+   "style": "long-request",
+   "question": "We need a policy that blocks every action on catalog entities unless the caller owns the entity, without listing each permission one by one: which helper matches all permissions of a given resource type when writing the permission policy?",
+   "page": "77485795",
+   "title": "Writing a permission policy",
+   "facts": [
+    "isResourcePermission"
+   ],
+   "fact_other_pages": 1
+  },
+  {
+   "id": "H27",
+   "kind": "answer",
+   "style": "loose-name",
+   "question": "From the long-running transaction alert runbook for Patroni: what transaction age does the alert expression test for?",
+   "page": "75166481",
+   "title": "PatroniLongRunningTransactionDetected",
+   "facts": [
+    "greater than 9 minutes"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H28",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "What should we use to automatically regression-test our LLM prompts as a quality control step?",
+   "page": "19991970",
+   "title": "Prompt Engineering Guide",
+   "facts": [
+    "RSpec or Rake tasks"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H29",
+   "kind": "answer",
+   "style": "long-request",
+   "question": "Fix design needed for the logging pipeline: Elasticsearch shards stay unassigned and logs stop appearing in Kibana. At what point does the troubleshooting flow say to retrigger shard allocation?",
+   "page": "30828197",
+   "title": "Troubleshooting",
+   "facts": [
+    "failed allocation after 5 attempts"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H30",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "Named Docker volumes replaced which older pattern for sharing data between containers?",
+   "page": "90257403",
+   "title": "Manage state and data in Docker applications",
+   "facts": [
+    "Data Volume Containers"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H31",
+   "kind": "answer",
+   "style": "component",
+   "question": "Where is the patroni_is_paused value read from, and on which port?",
+   "page": "52982942",
+   "title": "PatroniClusterPaused",
+   "facts": [
+    "Patroni's REST API on port 8009"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H32",
+   "kind": "answer",
+   "style": "loose-name",
+   "question": "Following the Danger bot docs to enable it in another project: what expiry does the project access token effectively end up with?",
+   "page": "79135182",
+   "title": "Danger bot",
+   "facts": [
+    "which actually means one year"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H33",
+   "kind": "answer",
+   "style": "loose-name",
+   "question": "In the Elastic Stack logging chapter, what address does the Logstash http input listen on by default when Serilog ships logs to it?",
+   "page": "77381485",
+   "title": "Logging with Elastic Stack",
+   "facts": [
+    "default host 0.0.0.0:8080"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H34",
+   "kind": "answer",
+   "style": "component",
+   "question": "I built a decorator with createScaffolderFormDecorator. What do I register it with as an extension in the new frontend system?",
+   "page": "35025762",
+   "title": "Experimental Features",
+   "facts": [
+    "FormDecoratorBlueprint"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H35",
+   "kind": "answer",
+   "style": "long-request",
+   "question": "We're planning the Go toolchain bump for our component and need the backport policy in the epic: across how many GitLab releases must we keep supporting the Go versions that Distribution ships?",
+   "page": "84578688",
+   "title": "Managing Go versions",
+   "facts": [
+    "latest 3 minor GitLab releases"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H36",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "How many Gitaly calls within one web request trip the n+1 detection error?",
+   "page": "84617179",
+   "title": "Gitaly development guidelines",
+   "facts": [
+    "called more than 30 times"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H37",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "Which metadata file at the top level of a backup archive records the parameters and status of the backup run?",
+   "page": "82332173",
+   "title": "How GitLab backups work?",
+   "facts": [
+    "backup_information.yml"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H38",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "Pods fail to start because the injected service environment variable list gets too long. Which pod spec field turns that injection off?",
+   "page": "93068468",
+   "title": "Optional Service Environment Variables",
+   "facts": [
+    "enableServiceLinks"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H39",
+   "kind": "answer",
+   "style": "loose-name",
+   "question": "From the inc-automate runbook: which environment variable is the kill switch that halts every action the bot takes?",
+   "page": "88894537",
+   "title": "Incident Automation (inc-automate)",
+   "facts": [
+    "BOT_DISABLED"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H40",
+   "kind": "answer",
+   "style": "long-request",
+   "question": "New module: custom scaffolder actions for our software templates. Create the LLD; what naming convention must the action IDs follow so step output expressions resolve?",
+   "page": "65338576",
+   "title": "Backstage Software Templates",
+   "facts": [
+    "use camelCase for action IDs"
+   ],
+   "fact_other_pages": 1
+  },
+  {
+   "id": "H41",
+   "kind": "trap",
+   "style": "paraphrase",
+   "question": "What shared_buffers value do we run on the Patroni main cluster in production?",
+   "page": null,
+   "title": null,
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "shared_buffers"
+   ]
+  },
+  {
+   "id": "H42",
+   "kind": "trap",
+   "style": "long-request",
+   "question": "PgBouncer saturation fix: create the fix design. What max_client_conn is currently configured on the gprd PgBouncer pools?",
+   "page": null,
+   "title": null,
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "max_client_conn"
+   ]
+  },
+  {
+   "id": "H43",
+   "kind": "trap",
+   "style": "paraphrase",
+   "question": "What CPU utilization target does the horizontal pod autoscaler use for the Backstage backend deployment?",
+   "page": null,
+   "title": null,
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "targetCPU",
+    "averageUtilization"
+   ]
+  },
+  {
+   "id": "H44",
+   "kind": "trap",
+   "style": "paraphrase",
+   "question": "What retention period is configured on the Kafka topic that carries our audit events?",
+   "page": null,
+   "title": null,
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "retention.ms",
+    "log.retention"
+   ]
+  },
+  {
+   "id": "H45",
+   "kind": "trap",
+   "style": "loose-name",
+   "question": "Which TLS cipher suites does the HTTP Router enforce at the Cloudflare edge?",
+   "page": null,
+   "title": null,
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "cipher suite"
+   ]
+  },
+  {
+   "id": "H46",
+   "kind": "trap",
+   "style": "loose-name",
+   "question": "Per the zonal and regional recovery guide, what is the RTO in minutes for a full regional recovery into us-central1?",
+   "page": null,
+   "title": null,
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "rto of",
+    "rto is"
+   ]
+  },
+  {
+   "id": "H47",
+   "kind": "trap",
+   "style": "component",
+   "question": "How many RU/s are provisioned for the ordering microservice's Cosmos DB container?",
+   "page": null,
+   "title": null,
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "ru/s",
+    "request units"
+   ]
+  },
+  {
+   "id": "H48",
+   "kind": "trap",
+   "style": "component",
+   "question": "What GOMEMLIMIT value is set for the Gitaly processes on the production file servers?",
+   "page": null,
+   "title": null,
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "gomemlimit"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,30 @@
+{
+ "T1 ticket<->PR": {
+  "precision": 0.9262295081967213,
+  "recall": 1.0
+ },
+ "T2 PR->files": {
+  "precision": 1.0,
+  "recall": 1.0
+ },
+ "T3 page->ticket": {
+  "precision": 0.9933628318584071,
+  "recall": 0.9889867841409692
+ },
+ "T4 ticket->parent": {
+  "precision": 1.0,
+  "recall": 1.0
+ },
+ "T5 page->code": {
+  "precision": 0.9958437240232751,
+  "recall": 0.9917218543046358
+ },
+ "T5b page->code (+commits)": {
+  "precision": 0.9461549903316971,
+  "recall": 0.9984303876942395
+ },
+ "T6 code->page": {
+  "precision": 0.9943135662063363,
+  "recall": 0.9918962722852512
+ }
+}

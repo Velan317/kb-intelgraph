@@ -1,0 +1,184 @@
+[
+ {
+  "id": "41484482",
+  "title": "Orbit Notify Service Overview",
+  "spaceKey": "ORBIT",
+  "body": {
+   "storage": {
+    "value": "## What it does\n\nOrbit Notify sends transactional messages (email, SMS and push) on behalf of other internal products. A product calls the dispatcher with a template name, a recipient and variables; Orbit Notify renders the message, applies the tenant's limits and quiet hours, and hands it to a delivery provider.\n\n## Components\n\n| Component | Source file | Ticket |\n| --- | --- | --- |\n| Dispatcher (entry point, duplicate suppression) | `orbit/dispatcher.py` | ORB-1, ORB-8 |\n| Template renderer | `orbit/templates.py` | ORB-2 |\n| Retry queue | `orbit/retry.py` | ORB-3 |\n| Rate limiter | `orbit/ratelimit.py` | ORB-4 |\n| Quiet hours | `orbit/quiet_hours.py` | ORB-5 |\n| Provider webhook receiver | `orbit/webhooks.py` | ORB-6 |\n| Retention job | `orbit/retention.py` | ORB-9 |\n\n## Ownership\n\nThe service is owned by the Messaging Platform squad. The primary on-call rota changes every Tuesday at 10:00 UTC. Production runs in two regions, Frankfurt and Mumbai, and each region can carry the full load alone.\n\n## Supported channels\n\n- Email through the provider Postline\n- SMS through the provider Telwave\n- Push through the provider Beaconry\n"
+   }
+  },
+  "_links": {
+   "webui": "/spaces/ORBIT/pages/41484482"
+  }
+ },
+ {
+  "id": "41549825",
+  "title": "Delivery Retry Policy",
+  "spaceKey": "ORBIT",
+  "body": {
+   "storage": {
+    "value": "## Policy\n\nWhen a provider returns a temporary failure, Orbit Notify tries the message again. A message is attempted at most 5 times in total. The wait before the first retry is 30 seconds and it doubles after every failed attempt, up to a ceiling of 8 minutes. Permanent failures, such as an invalid phone number, are never retried.\n\nAfter the fifth failed attempt the message is moved to the dead-letter queue, where it stays until an engineer replays or discards it.\n\n## Settings\n\n| Setting | Default | Meaning |\n| --- | --- | --- |\n| `retry_max_attempts` | 5 | Total attempts per message |\n| `retry_base_delay_seconds` | 30 | Wait before the first retry |\n| `retry_max_delay_seconds` | 480 | Longest wait between two attempts |\n\n## Implementation\n\nThe schedule is computed in `orbit/retry.py`. It was introduced under ORB-3. The original version did not apply the ceiling, so waits kept doubling; that defect was fixed in release 1.4.\n"
+   }
+  },
+  "_links": {
+   "webui": "/spaces/ORBIT/pages/41549825"
+  }
+ },
+ {
+  "id": "41582593",
+  "title": "Tenant Rate Limiting",
+  "spaceKey": "ORBIT",
+  "body": {
+   "storage": {
+    "value": "## Limits\n\nEvery tenant may send 120 messages per minute across all channels, with a burst allowance of 20 messages. SMS has its own stricter cap of 30 messages per minute per tenant, because the SMS provider charges per message and throttles aggressively.\n\nA request over the limit is rejected with HTTP status 429 and a `Retry-After` header. Rejected requests are not queued: the calling product is expected to send again later.\n\n## Settings\n\n| Setting | Default |\n| --- | --- |\n| `tenant_rate_per_minute` | 120 |\n| `tenant_burst` | 20 |\n| `sms_rate_per_minute` | 30 |\n\n## Raising a tenant's limit\n\nA higher limit needs approval from the Messaging Platform product owner and is recorded as an override in the tenant configuration. Overrides are reviewed every quarter.\n\n## Implementation\n\nThe limiter is a token bucket in `orbit/ratelimit.py`, delivered under ORB-4. The reasons for choosing a token bucket are recorded in ADR-003.\n"
+   }
+  },
+  "_links": {
+   "webui": "/spaces/ORBIT/pages/41582593"
+  }
+ },
+ {
+  "id": "41615361",
+  "title": "Message Template Rendering",
+  "spaceKey": "ORBIT",
+  "body": {
+   "storage": {
+    "value": "## Syntax\n\nTemplates use double curly braces for variables, for example `Hello {{first_name}}`. There are no loops or conditions: a template is plain text with named placeholders.\n\n## Missing variables\n\nIf the caller does not supply a variable that the template uses, the message is rejected with error code `TPL-404` and nothing is sent. Orbit Notify never sends a message with an unfilled placeholder.\n\n## Limits\n\n- A template may be at most 16 KB.\n- A template name may be at most 64 characters.\n- A tenant may store up to 200 templates.\n\n## Escaping\n\nVariable values are HTML-escaped in email templates. SMS and push templates are sent as plain text, so no escaping is applied there.\n\n## Implementation\n\nRendering lives in `orbit/templates.py` and was delivered under ORB-2.\n"
+   }
+  },
+  "_links": {
+   "webui": "/spaces/ORBIT/pages/41615361"
+  }
+ },
+ {
+  "id": "41124197",
+  "title": "Quiet Hours",
+  "spaceKey": "ORBIT",
+  "body": {
+   "storage": {
+    "value": "## Rule\n\nSMS and push messages are not delivered between 21:30 and 07:00 in the recipient's local time. A message that arrives during that window is held and released at 07:00. Email is exempt and is always sent immediately.\n\n## Urgent messages\n\nA message marked with priority `urgent` bypasses quiet hours. Only security alerts and one-time passcodes are allowed to use that priority; other uses are rejected at review.\n\n## Unknown time zone\n\nIf the recipient's time zone is not known, Orbit Notify falls back to the tenant's default time zone. If the tenant has none configured, UTC is used.\n\n## Settings\n\n| Setting | Default |\n| --- | --- |\n| `quiet_hours_start` | 21:30 |\n| `quiet_hours_end` | 07:00 |\n\n## Implementation\n\nThe check is in `orbit/quiet_hours.py`, delivered under ORB-5.\n"
+   }
+  },
+  "_links": {
+   "webui": "/spaces/ORBIT/pages/41124197"
+  }
+ },
+ {
+  "id": "41549841",
+  "title": "Provider Webhook Signature Verification",
+  "spaceKey": "ORBIT",
+  "body": {
+   "storage": {
+    "value": "## Why\n\nDelivery providers call Orbit Notify back to report whether a message was delivered, bounced or failed. Anyone on the internet can reach that address, so every callback must prove that it came from the provider.\n\n## How a callback is checked\n\n1. The provider signs the request body with HMAC-SHA256 and puts the result in the `X-Orbit-Signature` header.\n2. The provider also sends the time of signing. A callback older than 180 seconds is refused, which limits replay of a captured request.\n3. Orbit Notify recomputes the signature with the shared key and compares the two in constant time.\n\nA callback that fails any check is answered with HTTP status 401 and is counted on the security dashboard.\n\n## Key rotation\n\nSigning keys are rotated every 90 days. During a rotation both the old and the new key are accepted for 24 hours.\n\n## Implementation\n\nVerification is in `orbit/webhooks.py`, delivered under ORB-6.\n"
+   }
+  },
+  "_links": {
+   "webui": "/spaces/ORBIT/pages/41549841"
+  }
+ },
+ {
+  "id": "41615377",
+  "title": "Runbook: Dead-Letter Queue Alerts",
+  "spaceKey": "ORBIT",
+  "body": {
+   "storage": {
+    "value": "## When the alert fires\n\nThe alert `OrbitDLQDepthHigh` fires when the dead-letter queue holds more than 500 messages for 10 minutes. It pages the primary on-call engineer.\n\n## First steps\n\n1. Open the delivery dashboard and check which provider the failures come from.\n2. If one provider is failing, check that provider's status page before changing anything.\n3. If the provider has recovered, replay the recent messages with `orbitctl dlq replay --since 2h`.\n4. Messages older than 6 hours must not be replayed without asking the owning product, because a late notification can be worse than none.\n\n## Escalation\n\nIf the queue is still growing 45 minutes after the page, escalate to the Messaging Platform lead. If customer-facing passcodes are affected, declare an incident immediately instead of waiting.\n\n## Background\n\nThe queue and this alert were set up under ORB-7. Messages reach the queue as described in the Delivery Retry Policy.\n"
+   }
+  },
+  "_links": {
+   "webui": "/spaces/ORBIT/pages/41615377"
+  }
+ },
+ {
+  "id": "41549857",
+  "title": "Release Notes 1.4",
+  "spaceKey": "ORBIT",
+  "body": {
+   "storage": {
+    "value": "## Summary\n\nRelease 1.4 went to production on . It contains one new feature and one defect fix.\n\n## New: duplicate suppression\n\nCallers can now send an `Idempotency-Key` header. If the dispatcher sees the same key from the same tenant again within 15 minutes, it returns the original result and does not send a second message. This was delivered under ORB-8 in `orbit/dispatcher.py`.\n\n## Fixed: retry waits were not capped\n\nWaits between retries kept doubling past the intended ceiling, so a message could wait more than an hour before its last attempt. The ceiling is now enforced. The fix was made under ORB-3 in `orbit/retry.py`.\n\n## Upgrade notes\n\nNo configuration change is needed. The duplicate suppression store uses about 40 MB of memory per region at current traffic.\n"
+   }
+  },
+  "_links": {
+   "webui": "/spaces/ORBIT/pages/41549857"
+  }
+ },
+ {
+  "id": "41615393",
+  "title": "Data Retention for Delivery Records",
+  "spaceKey": "ORBIT",
+  "body": {
+   "storage": {
+    "value": "## What is kept and for how long\n\n| Data | Kept for | Why |\n| --- | --- | --- |\n| Delivery log (who, when, channel, outcome) | 35 days | Support investigations and billing disputes |\n| Rendered message body | 72 hours | Short-term debugging only; bodies can contain personal data |\n| Dead-letter queue entries | 14 days | Time to investigate and replay |\n\n## How it is enforced\n\nA purge job runs every night at 01:15 UTC and deletes anything past its period. The job is in `orbit/retention.py` and was delivered under ORB-9. If the job fails two nights in a row, the alert `OrbitRetentionStale` is raised.\n\n## Exceptions\n\nA legal hold suspends deletion for the named tenant only. Holds are requested through the Legal team and must name an end date.\n"
+   }
+  },
+  "_links": {
+   "webui": "/spaces/ORBIT/pages/41615393"
+  }
+ },
+ {
+  "id": "41484498",
+  "title": "ADR-003: Token Bucket for Rate Limiting",
+  "spaceKey": "ORBIT",
+  "body": {
+   "storage": {
+    "value": "## Decision\n\nOrbit Notify limits each tenant with a token bucket, not a fixed one-minute window.\n\n## Context\n\nThe first prototype counted messages per calendar minute. Tenants learned to send a full minute's allowance in the last second of one window and again in the first second of the next, which doubled the load on the providers for a moment and triggered provider-side throttling.\n\n## Options considered\n\n- **Fixed window**: simplest, but allows the double burst described above.\n- **Sliding log**: exact, but stores a timestamp per message and was estimated at 6 times the memory.\n- **Token bucket**: allows a small, bounded burst and needs two numbers per tenant.\n\n## Consequences\n\nLimits are smooth instead of exact: over any single minute a tenant can exceed the nominal rate by the burst allowance. This was accepted by the product owner. The decision is implemented in the work tracked as ORB-4 and is described for users on the Tenant Rate Limiting page.\n"
+   }
+  },
+  "_links": {
+   "webui": "/spaces/ORBIT/pages/41484498"
+  }
+ },
+ {
+  "id": "41648130",
+  "title": "escalation stuff (OLD?? check w/ platform lead)",
+  "spaceKey": "ORBIT",
+  "body": {
+   "storage": {
+    "value": "ok so dumping what we agreed, pls dont treat as final!!\n\nescalaton = when urgent msg not acked. we said 10 min wait then go next channel?? or was it 10 for sms only, cant remember. the order is SMS first then email then push i think (email is cheap so maybe first, TBD)\n\ncode is in `orbit/escalate.py` (or maybe its under dispatcher now, someone moved it)\n\n- max 5 escalations a day per person\n- voice calls - NOT doing these, too expensive, dropped in planning\n- lunch order for thursday: 6 veg 4 non veg\n- after last channel -\\> nothing happens, we just log it\n\nALSO unrelated: the staging database password needs rotating, ask ops. and the retro is moved to 3pm.\n\nTODO finish this page\n\nTODO ask about normal priority msgs, do they escalate?? i think yes all of them\n"
+   }
+  },
+  "_links": {
+   "webui": "/spaces/ORBIT/pages/41648130"
+  }
+ },
+ {
+  "id": "41615409",
+  "title": "Escalation Policy v2 FINAL (copy) (2)",
+  "spaceKey": "ORBIT",
+  "body": {
+   "storage": {
+    "value": "## Escalation Policy\n\nThis supersedes v1. (Does it? v3 draft is in someone's personal space.)\n\n### Timing\n\nAn unacknowledged urgent message escalates after 6 minutes. In the pilot this was 90 seconds, and some tenants still have 90 seconds.\n\n### Channels\n\nPush, then email, then SMS. There are two levels of escalation only.\n\n### Limits\n\nNo limit on escalations per recipient. Update: there is a limit, it is 10 per hour. Update 2: see ticket, number unknown.\n\n### Voice\n\nVoice calls are placed for every message that reaches the last level, whatever its priority.\n\n### Open questions\n\n- Who gets told at the end? The account manager? Nobody?\n- Is ORB-10 this or the other escalation thing?\n\nSection 4 intentionally left blank.\n\nlorem ipsum placeholder for the diagram\n"
+   }
+  },
+  "_links": {
+   "webui": "/spaces/ORBIT/pages/41615409"
+  }
+ },
+ {
+  "id": "41680897",
+  "title": "Notes 12/03 sync",
+  "spaceKey": "ORBIT",
+  "body": {
+   "storage": {
+    "value": "attendees: everyone except the two on leave\n\n1\\. roadmap - skipped\n\n2\\. escalation: decided wait time is 15 mins, final answer. (later in the meeting changed to 2 mins for the demo tenant.) duty contact gets an email ONLY IF the tenant is on the gold plan.\n\n3\\. somebody asked if quiet hours block escalation. answer was yes, then no. parked.\n\n4\\. office move - desks assigned by friday\n\n5\\. AOB: the build is slow. coffee machine broken again.\n\naction items: none recorded\n"
+   }
+  },
+  "_links": {
+   "webui": "/spaces/ORBIT/pages/41680897"
+  }
+ },
+ {
+  "id": "41549873",
+  "title": "Escalation of Unacknowledged Urgent Messages (generated from code)",
+  "spaceKey": "ORBIT",
+  "body": {
+   "storage": {
+    "value": "*Fictional test project. Generated from code on request. Source: `orbit/escalation.py` \\[S1\\], ticket ORB-10. Every line below was checked against it.*\n\n## Escalation of Unacknowledged Urgent Messages\n\n- Urgent messages that remain unacknowledged escalate through a fixed sequence of channels: `push`, `sms`, `voice` \\[S1\\].\n- Escalation to the next channel occurs only after 240 seconds of no acknowledgment \\[S1\\].\n- A recipient may receive at most 3 escalations per hour; further urgent messages are blocked from escalating beyond `push` \\[S1\\].\n- A voice call is only initiated if the message priority is exactly \"urgent\"; normal messages never trigger a voice call \\[S1\\].\n- After all channels (`push` \u2192 `sms` \u2192 `voice`) have been tried, the tenant\u2019s duty contact is notified, and no further escalation occurs \\[S1\\].\n- If the next channel in sequence is `voice` but the message priority is not `\"urgent\"`, escalation stops and the duty contact is not notified \\[S1\\].\n- If the message has not been unacknowledged for 240 seconds, or if the hourly escalation limit is reached, no action is taken and the message remains on the current channel \\[S1\\].\n"
+   }
+  },
+  "_links": {
+   "webui": "/spaces/ORBIT/pages/41549873"
+  }
+ }
+]

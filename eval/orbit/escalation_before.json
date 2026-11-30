@@ -1,0 +1,98 @@
+[
+ {
+  "id": "E1",
+  "status": "partial",
+  "titles": [
+   "Escalation Policy v2 FINAL (copy) (2)",
+   "escalation stuff (OLD?? check w/ platform lead)",
+   "Notes 12/03 sync",
+   "Delivery Retry Policy"
+  ],
+  "answer": "Orbit Notify waits 6 minutes before escalating an unacknowledged urgent message, though some tenants still use 90 seconds [S1].",
+  "right_page": false,
+  "correct": false,
+  "wrong_value": [
+   "6 minutes",
+   "90 seconds"
+  ],
+  "refused": false,
+  "passes": 1,
+  "secs": 40.8,
+  "tokens": 2891,
+  "kind": "answerable"
+ },
+ {
+  "id": "E2",
+  "status": "answered",
+  "titles": [
+   "Escalation Policy v2 FINAL (copy) (2)",
+   "escalation stuff (OLD?? check w/ platform lead)",
+   "Runbook: Dead-Letter Queue Alerts"
+  ],
+  "answer": "The escalation order for urgent messages is Push, then email, then SMS [S1].",
+  "right_page": false,
+  "correct": false,
+  "wrong_value": [
+   "email"
+  ],
+  "refused": false,
+  "passes": 1,
+  "secs": 25.6,
+  "tokens": 2509,
+  "kind": "answerable"
+ },
+ {
+  "id": "E3",
+  "status": "answered",
+  "titles": [
+   "Escalation Policy v2 FINAL (copy) (2)",
+   "escalation stuff (OLD?? check w/ platform lead)",
+   "Runbook: Dead-Letter Queue Alerts"
+  ],
+  "answer": "One recipient can receive up to 10 escalations per hour [S1].",
+  "right_page": false,
+  "correct": false,
+  "wrong_value": [],
+  "refused": false,
+  "passes": 1,
+  "secs": 30.7,
+  "tokens": 2719,
+  "kind": "answerable"
+ },
+ {
+  "id": "E4",
+  "status": "answered",
+  "titles": [
+   "Escalation Policy v2 FINAL (copy) (2)",
+   "escalation stuff (OLD?? check w/ platform lead)",
+   "Runbook: Dead-Letter Queue Alerts"
+  ],
+  "answer": "Voice calls are only placed for messages that reach the last level, regardless of priority, but voice calls were dropped in planning due to cost and are not being done [S1][S2]. There is no mention of voice calls being used for normal-priority messages specifically [S2].",
+  "right_page": false,
+  "correct": false,
+  "wrong_value": [],
+  "refused": false,
+  "passes": 1,
+  "secs": 54.3,
+  "tokens": 2984,
+  "kind": "answerable"
+ },
+ {
+  "id": "E5",
+  "status": "partial",
+  "titles": [
+   "escalation stuff (OLD?? check w/ platform lead)",
+   "Escalation Policy v2 FINAL (copy) (2)",
+   "Runbook: Dead-Letter Queue Alerts"
+  ],
+  "answer": "Escalations proceed through push, then email, then SMS, with only two levels of escalation [S6].",
+  "right_page": false,
+  "correct": false,
+  "wrong_value": [],
+  "refused": false,
+  "passes": 1,
+  "secs": 28.2,
+  "tokens": 2810,
+  "kind": "answerable"
+ }
+]

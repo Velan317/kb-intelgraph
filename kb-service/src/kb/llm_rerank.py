@@ -1,0 +1,59 @@
+"""Re-ranking with a hosted LLM (Databricks Model Serving) instead of the local cross-encoder.
+
+The local MiniLM cross-encoder was the measured bottleneck: on the development set the right page was
+fetched for 37/40 questions and its passages were shortlisted, but MiniLM ranked the answering passage
+below look-alikes. One LLM call scores the whole shortlist (listwise, temperature 0): 10 = the passage
+states the answer, 0 = unrelated. Scores become 0-1 relevance, so the evidence gate (0.30) still applies.
+
+On by KB_RERANKER=llm:<serving endpoint>; auth is the Databricks SDK default (app service principal on
+Apps, DATABRICKS_CONFIG_PROFILE locally). Content goes to a model inside the client's own workspace
+(CR-08); which endpoint is approved is CR-12. Any failure falls back to the local cross-encoder.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import re
+from functools import lru_cache
+
+log = logging.getLogger(__name__)
+PASSAGE_CHARS = 1200  # per passage in the prompt: bounds tokens (~30 passages -> ~9k tokens)
+SYSTEM = (
+    "You judge whether passages answer a question. Score every passage from 0 to 10: "
+    "10 = it states the specific answer; 6 = it states most of it; 3 = same topic, but the specific answer is not there; "
+    "0 = unrelated. Judge only what the passage says, not what you know. "
+    'Reply with JSON only, one entry per passage number: {"0": <score>, "1": <score>, ...}'
+)
+
+
+@lru_cache(maxsize=1)
+def _client():
+    from databricks.sdk import WorkspaceClient
+    return WorkspaceClient()
+
+
+def scores(endpoint: str, question: str, passages: list[str]) -> list[float]:
+    """0-1 relevance per passage, in order. Raises on a malformed reply (caller falls back)."""
+    from databricks.sdk.service.serving import ChatMessage, ChatMessageRole
+    body = "\n\n".join(f"[{i}] {p[:PASSAGE_CHARS]}" for i, p in enumerate(passages))
+    r = _client().serving_endpoints.query(
+        name=endpoint, temperature=0, max_tokens=40 + 10 * len(passages),
+        messages=[ChatMessage(role=ChatMessageRole.SYSTEM, content=SYSTEM),
+                  ChatMessage(role=ChatMessageRole.USER, content=f"QUESTION: {question}\n\nPASSAGES:\n{body}")])
+    from kb.generation import USAGE  # one token total for re-ranking and answering
+    if r.usage:
+        USAGE["prompt"] += r.usage.prompt_tokens or 0
+        USAGE["out"] += r.usage.completion_tokens or 0
+    USAGE["calls"] += 1
+    text = r.choices[0].message.content or ""
+    found = re.search(r"\{.*\}", text, re.S)
+    if not found:
+        raise ValueError(f"no JSON in reply: {text[:120]!r}")
+    got = {str(k).strip("[] "): v for k, v in json.loads(found.group(0)).items()}
+    if not got:
+        raise ValueError("empty scores")
+    missing = len(passages) - sum(str(i) in got for i in range(len(passages)))
+    if missing:
+        log.warning("LLM re-rank scored %d of %d passages; %d unscored count as 0", len(passages) - missing, len(passages), missing)
+    # A passage the model skipped scores 0: it can only lose rank, never be made to look supported.
+    return [max(0.0, min(10.0, float(got.get(str(i), 0)))) / 10 for i in range(len(passages))]

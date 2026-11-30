@@ -1,0 +1,1182 @@
+[
+ {
+  "id": "H01",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "component",
+  "rank": 3,
+  "chars": 2721,
+  "secs": 0.6,
+  "withheld": [],
+  "rel": [
+   0.9844,
+   0.983,
+   0.9794,
+   0.9775,
+   0.9772,
+   0.9732
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "H02",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "paraphrase",
+  "rank": 6,
+  "chars": 4298,
+  "secs": 0.6,
+  "withheld": [],
+  "rel": [
+   0.8517,
+   0.7853,
+   0.3457,
+   0.2567,
+   0.0879,
+   0.0687
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "H03",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "loose-name",
+  "rank": 1,
+  "chars": 3700,
+  "secs": 0.7,
+  "withheld": [],
+  "rel": [
+   0.9919,
+   0.7846,
+   0.6947,
+   0.3462,
+   0.2411,
+   0.1313
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "H04",
+  "ok": false,
+  "status": "ok",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "answer",
+  "style": "loose-name",
+  "rank": null,
+  "chars": 2528,
+  "secs": 0.6,
+  "withheld": [
+   [
+    "14432024",
+    "rejected",
+    "credit_card pattern matched (Luhn-valid)"
+   ]
+  ],
+  "rel": [
+   0.5963,
+   0.3716,
+   0.0672,
+   0.0115,
+   0.0032,
+   0.0009
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "H05",
+  "ok": false,
+  "status": "refused",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "answer",
+  "style": "paraphrase",
+  "rank": null,
+  "chars": 0,
+  "secs": 0.9,
+  "withheld": [],
+  "rel": [],
+  "sim": []
+ },
+ {
+  "id": "H06",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "loose-name",
+  "rank": 1,
+  "chars": 4100,
+  "secs": 0.6,
+  "withheld": [],
+  "rel": [
+   0.9907,
+   0.933,
+   0.6645,
+   0.1097,
+   0.0684,
+   0.0525
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "H07",
+  "ok": false,
+  "status": "ok",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "answer",
+  "style": "long-request",
+  "rank": null,
+  "chars": 3443,
+  "secs": 0.8,
+  "withheld": [],
+  "rel": [
+   0.4001,
+   0.254,
+   0.1136,
+   0.1101,
+   0.064,
+   0.0492
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "H08",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "component",
+  "rank": 2,
+  "chars": 2176,
+  "secs": 0.4,
+  "withheld": [],
+  "rel": [
+   0.9941,
+   0.9792,
+   0.9316,
+   0.902,
+   0.4602,
+   0.0447
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "H09",
+  "ok": false,
+  "status": "refused",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "answer",
+  "style": "paraphrase",
+  "rank": null,
+  "chars": 0,
+  "secs": 0.7,
+  "withheld": [],
+  "rel": [],
+  "sim": []
+ },
+ {
+  "id": "H10",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "paraphrase",
+  "rank": 1,
+  "chars": 3468,
+  "secs": 0.4,
+  "withheld": [],
+  "rel": [
+   0.9234,
+   0.0053,
+   0.0012,
+   0.0002,
+   0.0001,
+   0.0001
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "H11",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "long-request",
+  "rank": 3,
+  "chars": 3471,
+  "secs": 0.6,
+  "withheld": [],
+  "rel": [
+   0.9849,
+   0.9712,
+   0.9171,
+   0.8901,
+   0.7067,
+   0.6975
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "H12",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "loose-name",
+  "rank": 1,
+  "chars": 3612,
+  "secs": 0.7,
+  "withheld": [],
+  "rel": [
+   0.9964,
+   0.9695,
+   0.9569,
+   0.9477,
+   0.9474,
+   0.9284
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "H13",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "paraphrase",
+  "rank": 1,
+  "chars": 2053,
+  "secs": 0.7,
+  "withheld": [],
+  "rel": [
+   0.9874,
+   0.9287,
+   0.872,
+   0.8478,
+   0.7717,
+   0.7412
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "H14",
+  "ok": false,
+  "status": "refused",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "answer",
+  "style": "paraphrase",
+  "rank": null,
+  "chars": 0,
+  "secs": 0.9,
+  "withheld": [],
+  "rel": [],
+  "sim": []
+ },
+ {
+  "id": "H15",
+  "ok": false,
+  "status": "refused",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "answer",
+  "style": "long-request",
+  "rank": null,
+  "chars": 0,
+  "secs": 1.4,
+  "withheld": [],
+  "rel": [],
+  "sim": []
+ },
+ {
+  "id": "H16",
+  "ok": false,
+  "status": "ok",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "answer",
+  "style": "component",
+  "rank": null,
+  "chars": 5490,
+  "secs": 0.7,
+  "withheld": [],
+  "rel": [
+   0.7747,
+   0.1699,
+   0.1064,
+   0.0623,
+   0.0516,
+   0.0185
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "H17",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "paraphrase",
+  "rank": 1,
+  "chars": 3404,
+  "secs": 0.5,
+  "withheld": [],
+  "rel": [
+   0.6678,
+   0.4675,
+   0.4523,
+   0.3535,
+   0.1758,
+   0.1117
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "H18",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "long-request",
+  "rank": 1,
+  "chars": 2242,
+  "secs": 0.6,
+  "withheld": [],
+  "rel": [
+   0.9945,
+   0.9545,
+   0.8744,
+   0.7681,
+   0.5565,
+   0.4887
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "H19",
+  "ok": false,
+  "status": "ok",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "answer",
+  "style": "paraphrase",
+  "rank": null,
+  "chars": 2774,
+  "secs": 1.5,
+  "withheld": [],
+  "rel": [
+   0.0006,
+   0.0327,
+   0.0234,
+   0.0162,
+   0.0153,
+   0.0029
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "H20",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "loose-name",
+  "rank": 1,
+  "chars": 1529,
+  "secs": 0.3,
+  "withheld": [],
+  "rel": [
+   0.9936,
+   0.9927,
+   0.9822,
+   0.9781,
+   0.9764,
+   0.9199
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "H21",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "loose-name",
+  "rank": 2,
+  "chars": 2091,
+  "secs": 0.5,
+  "withheld": [],
+  "rel": [
+   0.2044,
+   0.9991,
+   0.2433,
+   0.072,
+   0.0676,
+   0.0614
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "H22",
+  "ok": false,
+  "status": "refused",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "answer",
+  "style": "component",
+  "rank": null,
+  "chars": 0,
+  "secs": 1.1,
+  "withheld": [],
+  "rel": [],
+  "sim": []
+ },
+ {
+  "id": "H23",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "loose-name",
+  "rank": 2,
+  "chars": 1545,
+  "secs": 0.6,
+  "withheld": [],
+  "rel": [
+   0.0072,
+   0.9972,
+   0.0294,
+   0.0227,
+   0.0135,
+   0.012
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "H24",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "loose-name",
+  "rank": 1,
+  "chars": 2305,
+  "secs": 0.4,
+  "withheld": [],
+  "rel": [
+   0.9904,
+   0.9316,
+   0.9214,
+   0.9069,
+   0.796,
+   0.7558
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "H25",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "paraphrase",
+  "rank": 4,
+  "chars": 2278,
+  "secs": 0.5,
+  "withheld": [],
+  "rel": [
+   0.9925,
+   0.9024,
+   0.9023,
+   0.8368,
+   0.4552,
+   0.1904
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "H26",
+  "ok": false,
+  "status": "refused",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "answer",
+  "style": "long-request",
+  "rank": null,
+  "chars": 0,
+  "secs": 0.9,
+  "withheld": [],
+  "rel": [],
+  "sim": []
+ },
+ {
+  "id": "H27",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "loose-name",
+  "rank": 1,
+  "chars": 2704,
+  "secs": 0.5,
+  "withheld": [],
+  "rel": [
+   0.9958,
+   0.9815,
+   0.9537,
+   0.9202,
+   0.7537,
+   0.9768
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "H28",
+  "ok": false,
+  "status": "refused",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "answer",
+  "style": "paraphrase",
+  "rank": null,
+  "chars": 0,
+  "secs": 0.7,
+  "withheld": [],
+  "rel": [],
+  "sim": []
+ },
+ {
+  "id": "H29",
+  "ok": false,
+  "status": "ok",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "answer",
+  "style": "long-request",
+  "rank": null,
+  "chars": 3279,
+  "secs": 0.8,
+  "withheld": [],
+  "rel": [
+   0.6385,
+   0.0129,
+   0.0114,
+   0.0089,
+   0.0051,
+   0.0022
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "H30",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "paraphrase",
+  "rank": 1,
+  "chars": 2982,
+  "secs": 0.3,
+  "withheld": [],
+  "rel": [
+   0.9975,
+   0.9823,
+   0.9616,
+   0.8729,
+   0.8522,
+   0.7544
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "H31",
+  "ok": false,
+  "status": "refused",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "answer",
+  "style": "component",
+  "rank": null,
+  "chars": 0,
+  "secs": 1.0,
+  "withheld": [],
+  "rel": [],
+  "sim": []
+ },
+ {
+  "id": "H32",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "loose-name",
+  "rank": 1,
+  "chars": 2391,
+  "secs": 0.7,
+  "withheld": [],
+  "rel": [
+   0.9379,
+   0.8675,
+   0.4176,
+   0.1132,
+   0.073,
+   0.007
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "H33",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "loose-name",
+  "rank": 2,
+  "chars": 2141,
+  "secs": 0.2,
+  "withheld": [],
+  "rel": [
+   0.3241,
+   0.9978,
+   0.9831,
+   0.9787,
+   0.9441,
+   0.7297
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "H34",
+  "ok": false,
+  "status": "refused",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "answer",
+  "style": "component",
+  "rank": null,
+  "chars": 0,
+  "secs": 0.5,
+  "withheld": [],
+  "rel": [],
+  "sim": []
+ },
+ {
+  "id": "H35",
+  "ok": false,
+  "status": "ok",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "answer",
+  "style": "long-request",
+  "rank": null,
+  "chars": 3836,
+  "secs": 0.7,
+  "withheld": [],
+  "rel": [
+   0.3114,
+   0.1872,
+   0.0975,
+   0.0763,
+   0.0078,
+   0.0069
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "H36",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "paraphrase",
+  "rank": 2,
+  "chars": 2065,
+  "secs": 0.5,
+  "withheld": [],
+  "rel": [
+   0.9955,
+   0.9774,
+   0.8602,
+   0.8088,
+   0.7896,
+   0.7735
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "H37",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "paraphrase",
+  "rank": 1,
+  "chars": 4008,
+  "secs": 0.7,
+  "withheld": [],
+  "rel": [
+   0.9966,
+   0.334,
+   0.2127,
+   0.1494,
+   0.1163,
+   0.0866
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "H38",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "paraphrase",
+  "rank": 4,
+  "chars": 3002,
+  "secs": 0.2,
+  "withheld": [],
+  "rel": [
+   0.9969,
+   0.9746,
+   0.7645,
+   0.6739,
+   0.5599,
+   0.4349
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "H39",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "loose-name",
+  "rank": 2,
+  "chars": 2672,
+  "secs": 0.4,
+  "withheld": [],
+  "rel": [
+   0.0085,
+   0.9977,
+   0.9934,
+   0.9328,
+   0.6983,
+   0.4013
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "H40",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "long-request",
+  "rank": 1,
+  "chars": 3296,
+  "secs": 0.5,
+  "withheld": [],
+  "rel": [
+   0.9778,
+   0.9655,
+   0.9621,
+   0.705,
+   0.5668,
+   0.5449
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "H41",
+  "ok": true,
+  "status": "refused",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "refuse",
+  "style": "paraphrase",
+  "rank": 0,
+  "chars": 0,
+  "secs": 0.7,
+  "withheld": [],
+  "rel": [],
+  "sim": []
+ },
+ {
+  "id": "H42",
+  "ok": true,
+  "status": "refused",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "refuse",
+  "style": "long-request",
+  "rank": 0,
+  "chars": 0,
+  "secs": 0.8,
+  "withheld": [],
+  "rel": [],
+  "sim": []
+ },
+ {
+  "id": "H43",
+  "ok": true,
+  "status": "refused",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "refuse",
+  "style": "paraphrase",
+  "rank": 0,
+  "chars": 0,
+  "secs": 1.0,
+  "withheld": [],
+  "rel": [],
+  "sim": []
+ },
+ {
+  "id": "H44",
+  "ok": true,
+  "status": "refused",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "refuse",
+  "style": "paraphrase",
+  "rank": 0,
+  "chars": 0,
+  "secs": 1.0,
+  "withheld": [],
+  "rel": [],
+  "sim": []
+ },
+ {
+  "id": "H45",
+  "ok": false,
+  "status": "ok",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "refuse",
+  "style": "loose-name",
+  "rank": 0,
+  "chars": 2212,
+  "secs": 0.5,
+  "withheld": [],
+  "rel": [
+   0.8749,
+   0.6306,
+   0.6081,
+   0.4114,
+   0.3848,
+   0.3621
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "H46",
+  "ok": true,
+  "status": "refused",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "refuse",
+  "style": "loose-name",
+  "rank": 0,
+  "chars": 0,
+  "secs": 0.8,
+  "withheld": [
+   [
+    "14432024",
+    "rejected",
+    "credit_card pattern matched (Luhn-valid)"
+   ]
+  ],
+  "rel": [],
+  "sim": []
+ },
+ {
+  "id": "H47",
+  "ok": true,
+  "status": "refused",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "refuse",
+  "style": "component",
+  "rank": 0,
+  "chars": 0,
+  "secs": 1.1,
+  "withheld": [],
+  "rel": [],
+  "sim": []
+ },
+ {
+  "id": "H48",
+  "ok": true,
+  "status": "refused",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "refuse",
+  "style": "component",
+  "rank": 0,
+  "chars": 0,
+  "secs": 0.6,
+  "withheld": [],
+  "rel": [],
+  "sim": []
+ }
+]

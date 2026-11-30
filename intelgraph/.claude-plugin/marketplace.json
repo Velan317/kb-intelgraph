@@ -1,0 +1,12 @@
+{
+  "name": "intelgraph",
+  "owner": { "name": "Thulasivelan" },
+  "metadata": { "description": "Local marketplace for the intelgraph plugin", "version": "0.1.0" },
+  "plugins": [
+    {
+      "name": "intelgraph",
+      "description": "One graph over code, Jira and Confluence: feature cards, impact, and drafted epics/stories/pages from code.",
+      "source": "./plugin"
+    }
+  ]
+}

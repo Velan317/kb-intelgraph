@@ -1,0 +1,11 @@
+server:
+  port: 8443
+  ssl_enabled: true
+
+auth:
+  jwt_ttl_minutes: 15
+  refresh_ttl_days: 30
+
+billing:
+  retry_max_attempts: 5
+  retry_backoff: exponential

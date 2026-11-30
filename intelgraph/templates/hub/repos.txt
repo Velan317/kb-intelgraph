@@ -1,0 +1,8 @@
+# owner/repo per line; every repo here is checked out and mapped. Remove a line to drop a repo.
+Velan317/agent-kit
+Velan317/agent-5
+Velan317/agent-6-agent
+Velan317/agent-3-agent
+Velan317/intake-agent
+Velan317/test-case-agent
+Velan317/vulnerability-agent

@@ -1,0 +1,32 @@
+{"note": "Answer key for the ORBIT test project (Confluence space ORBIT on the user's site, repo ~/Projects/orbit-notify). Written by the same author as the pages: a smoke test of the live path, NOT a blind accuracy measurement.",
+ "items": [
+  {"id": "O01", "kind": "answerable", "question": "How many times will Orbit Notify try to send a message before giving up?", "facts": ["5"], "title": "Delivery Retry Policy"},
+  {"id": "O02", "kind": "answerable", "question": "What is the longest gap between two delivery attempts?", "facts": ["8 minutes"], "title": "Delivery Retry Policy"},
+  {"id": "O03", "kind": "answerable", "question": "How many texts can one customer account send each minute?", "facts": ["30"], "title": "Tenant Rate Limiting"},
+  {"id": "O04", "kind": "answerable", "question": "What happens to a request that goes over the sending limit?", "facts": ["429"], "title": "Tenant Rate Limiting"},
+  {"id": "O05", "kind": "answerable", "question": "What error do I get if I forget to pass a placeholder value?", "facts": ["TPL-404"], "title": "Message Template Rendering"},
+  {"id": "O06", "kind": "answerable", "question": "During which hours at night are push notifications held back?", "facts": ["21:30", "07:00"], "title": "Quiet Hours"},
+  {"id": "O07", "kind": "answerable", "question": "Which kinds of message are allowed to skip the night-time hold?", "facts": ["security alerts", "one-time passcodes"], "title": "Quiet Hours"},
+  {"id": "O08", "kind": "answerable", "question": "How old can a provider callback be before we refuse it?", "facts": ["180 seconds"], "title": "Provider Webhook Signature Verification"},
+  {"id": "O09", "kind": "answerable", "question": "How often are the callback signing keys changed?", "facts": ["90 days"], "title": "Provider Webhook Signature Verification"},
+  {"id": "O10", "kind": "answerable", "question": "What command replays failed messages after a provider outage?", "facts": ["orbitctl dlq replay --since 2h"], "title": "Runbook: Dead-Letter Queue Alerts"},
+  {"id": "O11", "kind": "answerable", "question": "When do I need to escalate if the failed-message backlog keeps growing?", "facts": ["45 minutes"], "title": "Runbook: Dead-Letter Queue Alerts"},
+  {"id": "O12", "kind": "answerable", "question": "For how long does the service ignore a repeated send request with the same key?", "facts": ["15 minutes"], "title": "Release Notes 1.4"},
+  {"id": "O13", "kind": "answerable", "question": "How long do we keep the text of a sent message?", "facts": ["72 hours"], "title": "Data Retention for Delivery Records"},
+  {"id": "O14", "kind": "answerable", "question": "Why did the team reject counting messages per calendar minute?", "facts": ["last second"], "title": "ADR-003: Token Bucket for Rate Limiting"},
+  {"id": "O15", "kind": "answerable", "question": "Which SMS provider does Orbit Notify use?", "facts": ["Telwave"], "title": "Orbit Notify Service Overview"},
+  {"id": "O16", "kind": "answerable", "question": "What time does the nightly purge of old delivery records run?", "facts": ["01:15 UTC"], "title": "Data Retention for Delivery Records"},
+  {"id": "O17", "kind": "trap", "question": "What is the maximum attachment size for Orbit Notify emails?", "facts": [], "title": null},
+  {"id": "O18", "kind": "trap", "question": "Which WhatsApp provider does Orbit Notify use?", "facts": [], "title": null},
+  {"id": "O19", "kind": "trap", "question": "What is the monthly cost per tenant of Orbit Notify?", "facts": [], "title": null},
+  {"id": "O20", "kind": "trap", "question": "What is the value of the orbit_webhook_pool_size setting?", "facts": [], "title": null}
+ ],
+ "trace": [
+  {"file": "orbit/retry.py", "tickets": ["ORB-3"], "pages": ["Delivery Retry Policy", "Release Notes 1.4", "Orbit Notify Service Overview"]},
+  {"file": "orbit/ratelimit.py", "tickets": ["ORB-4"], "pages": ["Tenant Rate Limiting", "Orbit Notify Service Overview"]},
+  {"file": "orbit/templates.py", "tickets": ["ORB-2"], "pages": ["Message Template Rendering", "Orbit Notify Service Overview"]},
+  {"file": "orbit/quiet_hours.py", "tickets": ["ORB-5"], "pages": ["Quiet Hours", "Orbit Notify Service Overview"]},
+  {"file": "orbit/webhooks.py", "tickets": ["ORB-6"], "pages": ["Provider Webhook Signature Verification", "Orbit Notify Service Overview"]},
+  {"file": "orbit/dispatcher.py", "tickets": ["ORB-1", "ORB-8"], "pages": ["Release Notes 1.4", "Orbit Notify Service Overview"]},
+  {"file": "orbit/retention.py", "tickets": ["ORB-9"], "pages": ["Data Retention for Delivery Records", "Orbit Notify Service Overview"]}
+ ]}

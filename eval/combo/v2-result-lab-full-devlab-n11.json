@@ -1,0 +1,107 @@
+[
+ {
+  "id": "P10",
+  "ok": false,
+  "status": "ok",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "refuse",
+  "style": null,
+  "rank": 0,
+  "chars": 2759,
+  "secs": 6.3,
+  "withheld": [],
+  "rel": [
+   0.5401,
+   0.54,
+   0.2707,
+   0.27,
+   0.0,
+   0.0
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "tokens": 3796,
+  "passes": 1,
+  "queries": [],
+  "reason": null
+ },
+ {
+  "id": "N11",
+  "ok": false,
+  "status": "ok",
+  "facts": 0,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": null,
+  "rank": null,
+  "chars": 4562,
+  "secs": 2.3,
+  "withheld": [],
+  "rel": [
+   0.3243,
+   0.3164,
+   0.3055,
+   0.2983,
+   0.2729,
+   0.024
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "tokens": 4116,
+  "passes": 1,
+  "queries": [],
+  "reason": null
+ },
+ {
+  "id": "N13",
+  "ok": false,
+  "status": "ok",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "upload",
+  "style": null,
+  "rank": 0,
+  "chars": 2521,
+  "secs": 2.2,
+  "withheld": [
+   [
+    "upload-8890a723659f",
+    "refused",
+    "no text could be extracted"
+   ]
+  ],
+  "rel": [
+   0.9026,
+   0.9016,
+   0.9005,
+   0.9001,
+   0.9001,
+   0.9001
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "tokens": 3523,
+  "passes": 1,
+  "queries": [],
+  "reason": null
+ }
+]

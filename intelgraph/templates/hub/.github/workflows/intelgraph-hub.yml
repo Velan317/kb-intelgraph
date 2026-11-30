@@ -1,0 +1,63 @@
+# intelgraph hub: rebuilds the shared graph and publishes it as the `graph-latest` release asset.
+# Triggers: a code repo merged to main (dispatch), every 15 minutes for Jira/Confluence changes,
+# a nightly full sync (catches deletions), or by hand.
+# Needs: variables INTELGRAPH_PIP, ATLASSIAN_URL, JIRA_JQL, CONFLUENCE_SPACE, MIN_PRECISION (optional);
+#        secrets INTELGRAPH_READ_TOKEN (read-only on the code repos), ATLASSIAN_EMAIL, ATLASSIAN_API_TOKEN
+#        (a read-only service account).
+name: intelgraph-hub
+on:
+  repository_dispatch:
+    types: [intelgraph-rebuild]
+  schedule:
+    - cron: "*/15 * * * *"
+    - cron: "0 2 * * *"
+  workflow_dispatch: {}
+concurrency:
+  group: intelgraph-hub
+  cancel-in-progress: false
+permissions:
+  contents: write  # to publish the release asset in this repo only
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install --quiet "${{ vars.INTELGRAPH_PIP }}"
+      - name: Start from the last published graph (keeps sync times and history)
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release download graph-latest -p graph.db -D data || echo "First build"
+      - name: Check out every code repo listed in repos.txt
+        env: { GH_TOKEN: "${{ secrets.INTELGRAPH_READ_TOKEN }}" }
+        run: |
+          mkdir -p src
+          grep -vE '^\s*(#|$)' repos.txt | while read -r repo; do
+            gh repo clone "$repo" "src/${repo##*/}" -- --quiet
+          done
+      - name: Build (guarded; incremental except the nightly run)
+        env:
+          ATLASSIAN_URL: ${{ vars.ATLASSIAN_URL }}
+          ATLASSIAN_EMAIL: ${{ secrets.ATLASSIAN_EMAIL }}
+          ATLASSIAN_API_TOKEN: ${{ secrets.ATLASSIAN_API_TOKEN }}
+          JQL: ${{ vars.JIRA_JQL }}
+          SPACE: ${{ vars.CONFLUENCE_SPACE }}
+          SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          args=()
+          for d in src/*/; do args+=(--repo "$d"); done
+          if [ -n "$JQL" ]; then args+=(--jql "$JQL"); fi
+          if [ -n "$SPACE" ]; then args+=(--space "$SPACE"); fi
+          if [ -f feedback.json ]; then args+=(--feedback feedback.json); fi
+          if [ "$SCHEDULE" != "0 2 * * *" ]; then args+=(--incremental); fi
+          intelgraph --db data/graph.db build --guard --prune "${args[@]}"
+      - name: Accuracy gate (gold set)
+        env: { MIN: "${{ vars.MIN_PRECISION || '0.8' }}" }
+        run: if [ -f gold.json ]; then intelgraph --db data/graph.db eval gold.json --min-precision "$MIN"; fi
+      - name: Publish
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release view graph-latest >/dev/null 2>&1 \
+            || gh release create graph-latest --title "intelgraph (latest)" --notes "Rebuilt automatically by intelgraph-hub"
+          gh release upload graph-latest data/graph.db --clobber

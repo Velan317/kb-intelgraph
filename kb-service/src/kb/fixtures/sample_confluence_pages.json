@@ -1,0 +1,23 @@
+[
+  {
+    "id": "5501",
+    "space": "ENG",
+    "title": "Authentication Service — Architecture Overview",
+    "body": "The authentication service issues short-lived JWTs backed by a Redis session store. Password resets invalidate the session's refresh token immediately; access tokens remain valid until natural expiry (15 minutes) by design.",
+    "updated": "2026-08-15T10:00:00Z"
+  },
+  {
+    "id": "5502",
+    "space": "ENG",
+    "title": "Billing Retry Policy",
+    "body": "Retries use exponential backoff with a maximum of 5 attempts. Every retry must carry the original request's idempotency key so the payment processor can deduplicate resubmissions.",
+    "updated": "2026-08-18T16:45:00Z"
+  },
+  {
+    "id": "5503",
+    "space": "ENG",
+    "title": "Invoice Export API — Usage Notes",
+    "body": "The export endpoint is intended for small accounts only until pagination ships. Large accounts should use the nightly CSV drop to the shared bucket instead.",
+    "updated": "2026-08-21T08:20:00Z"
+  }
+]

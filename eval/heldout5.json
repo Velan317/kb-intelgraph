@@ -1,0 +1,626 @@
+{
+ "about": {
+  "purpose": "Fifth blind held-out set. Written only from the knowledge-base pages; the author did not read the system under test, its results, or the questions/answers of earlier sets.",
+  "selection": "40 answerable items, one page each: random.seed(5); random.sample(sorted unused page ids, 40), where unused = page id and title not in heldout/heldout2/heldout3/heldout4. 10 traps (H5-41..H5-50) whose answer is not in the knowledge base.",
+  "styles": "plain = uses some page vocabulary; paraphrase = heavy rewording; specific = needs a setting, number, time or identifier; deep = detail far into a long page (>15k chars); trap-a = system or setting that exists nowhere; trap-b = real page topic, detail not stated.",
+  "facts": "facts are verbatim page strings (case/whitespace-insensitive) a correct answer must contain; fact_other_pages = number of other pages containing facts[0]. Traps list absent_terms, each found on zero pages.",
+  "checker": "heldout5_check.py"
+ },
+ "items": [
+  {
+   "id": "H5-01",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "We keep getting woken up at weekends for things like certificates that are about to run out, which could easily wait a day or two. What are we supposed to do with that kind of alert?",
+   "page": "85510339",
+   "title": "An impatient SRE's guide to deleting alerts",
+   "facts": [
+    "Convert paging alert into auto-created issue"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H5-02",
+   "kind": "answer",
+   "style": "deep",
+   "question": "If the API server's notices about deprecated API usage cause trouble in a live cluster, which feature gate turns them off?",
+   "page": "41094093",
+   "title": "KEP-1693: Warning mechanism for use of deprecated APIs",
+   "facts": [
+    "WarningHeaders"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H5-03",
+   "kind": "answer",
+   "style": "plain",
+   "question": "Whose book does the microservices guide point to as a starting place for learning domain-driven design?",
+   "page": "55875759",
+   "title": "Tackling Business Complexity in a Microservice with DDD and CQRS Patterns",
+   "facts": [
+    "Eric Evans"
+   ],
+   "fact_other_pages": 5
+  },
+  {
+   "id": "H5-04",
+   "kind": "answer",
+   "style": "specific",
+   "question": "I bumped a gem and Gemfile.lock changed. What command do I need to run so the 'next' lockfile stays in step?",
+   "page": "91773439",
+   "title": "Gemfile development guidelines",
+   "facts": [
+    "bundle exec rake bundler:gemfile:sync"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H5-05",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "We have a single counter row that lots of transactions hit at once and it is causing lock queues. What design does the database guidance suggest for keeping a tally without that contention?",
+   "page": "88225808",
+   "title": "Best practices for data layout and access patterns",
+   "facts": [
+    "small working set"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H5-06",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "For a simple catalog-style CRUD service, the SQL Server runs in a container on dev machines. What should we use for the database in production on Azure instead?",
+   "page": "75418703",
+   "title": "Creating a simple data-driven CRUD microservice",
+   "facts": [
+    "Azure SQL DB"
+   ],
+   "fact_other_pages": 3
+  },
+  {
+   "id": "H5-07",
+   "kind": "answer",
+   "style": "deep",
+   "question": "When the projected service account token volume feature was heading to beta, what was the known problem for in-cluster clients that never re-read their token?",
+   "page": "13257387",
+   "title": "Bound Service Account Tokens",
+   "facts": [
+    "failing an hour after deployment"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H5-08",
+   "kind": "answer",
+   "style": "plain",
+   "question": "Our portal app is still on the old frontend system. Which file do I create to add a search page to it?",
+   "page": "67830986",
+   "title": "Getting Started with Search (Old Frontend System)",
+   "facts": [
+    "packages/app/src/components/search/SearchPage.tsx"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H5-09",
+   "kind": "answer",
+   "style": "specific",
+   "question": "We host the developer portal on Azure App Services and want the platform to handle sign-in. Apart from switching on Entra ID authentication, what else must be enabled?",
+   "page": "39745103",
+   "title": "Azure EasyAuth Provider",
+   "facts": [
+    "token store"
+   ],
+   "fact_other_pages": 1
+  },
+  {
+   "id": "H5-10",
+   "kind": "answer",
+   "style": "specific",
+   "question": "In the portal's AWS connection settings, which two connection-level fields are not allowed to be set together?",
+   "page": "87925803",
+   "title": "AWS connections",
+   "facts": [
+    "webIdentityTokenFile",
+    "externalId"
+   ],
+   "fact_other_pages": 1
+  },
+  {
+   "id": "H5-11",
+   "kind": "answer",
+   "style": "plain",
+   "question": "I want an installable package built from my branch so I can test it on a VM. Which job do I pick in the triggered child pipeline to build it?",
+   "page": "16814087",
+   "title": "Building a package for testing",
+   "facts": [
+    "Trigger:package"
+   ],
+   "fact_other_pages": 1
+  },
+  {
+   "id": "H5-12",
+   "kind": "answer",
+   "style": "deep",
+   "question": "Which label is put on old secret-based service account tokens to record the last time they were used?",
+   "page": "29390225",
+   "title": "KEP-2799: Reduction of Secret-based Service Account Tokens",
+   "facts": [
+    "kubernetes.io/legacy-token-last-used"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H5-13",
+   "kind": "answer",
+   "style": "deep",
+   "question": "I am wiring a FOSS Sidekiq worker up to a domain event. In which directory does its subscriptions class belong?",
+   "page": "23128259",
+   "title": "GitLab EventStore",
+   "facts": [
+    "lib/gitlab/bounded_contexts/subscriptions"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H5-14",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "I pushed a deb to our package server but clients can't see it. How do I find out which repository version is the newest one so I can check whether the package is in it?",
+   "page": "57792845",
+   "title": "troubleshooting",
+   "facts": [
+    "latest_version_href"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H5-15",
+   "kind": "answer",
+   "style": "specific",
+   "question": "The databases.ini that consul writes on the pgbouncer box looks stale. What command forces it to be regenerated?",
+   "page": "68351272",
+   "title": "PostgreSQL HA",
+   "facts": [
+    "gitlab-ctl restart consul"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H5-16",
+   "kind": "answer",
+   "style": "specific",
+   "question": "How long can I still find production logs in Kibana before they are only in the GCS archive, and how long does the archive keep them?",
+   "page": "39466213",
+   "title": "Diagnosis with Kibana",
+   "facts": [
+    "7 days retention",
+    "1 year"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H5-17",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "Our scheduling rules still use the old beta failure-domain zone label on nodes. What is the label that replaces it?",
+   "page": "58699946",
+   "title": "Promoting Cloud Provider Labels to GA",
+   "facts": [
+    "topology.kubernetes.io/zone"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H5-18",
+   "kind": "answer",
+   "style": "plain",
+   "question": "Which fields are mandatory when I add a Gerrit connection to the portal config?",
+   "page": "76321715",
+   "title": "Gerrit connections",
+   "facts": [
+    "gitilesBaseUrl"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H5-19",
+   "kind": "answer",
+   "style": "deep",
+   "question": "In the API server egress proxy design, why are calls to the KMS plugin left out of egress handling?",
+   "page": "22317990",
+   "title": "API Server Network Proxy",
+   "facts": [
+    "unix domain sockets"
+   ],
+   "fact_other_pages": 1
+  },
+  {
+   "id": "H5-20",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "In the reference shop application's ordering service, do the read side and the write side get separate data stores?",
+   "page": "80004339",
+   "title": "Applying CQRS and CQS approaches in a DDD microservice in eShopOnContainers",
+   "facts": [
+    "same database for both actions"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H5-21",
+   "kind": "answer",
+   "style": "plain",
+   "question": "Where can I look at the emails my local development instance has 'sent'?",
+   "page": "11262906",
+   "title": "Working with email in development",
+   "facts": [
+    "/rails/letter_opener"
+   ],
+   "fact_other_pages": 1
+  },
+  {
+   "id": "H5-22",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "What is the name of the SQL-like language used to search and chart telemetry in Application Insights?",
+   "page": "97824611",
+   "title": "Azure Monitor",
+   "facts": [
+    "Kusto"
+   ],
+   "fact_other_pages": 9
+  },
+  {
+   "id": "H5-23",
+   "kind": "answer",
+   "style": "specific",
+   "question": "When the portal sits behind Cloudflare Access, which request header does the sign-in provider read the JWT from if I don't override it?",
+   "page": "35831164",
+   "title": "Cloudflare Access Provider",
+   "facts": [
+    "cf-access-jwt-assertion"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H5-24",
+   "kind": "answer",
+   "style": "deep",
+   "question": "How long does the HTTP client factory keep reusing a pooled message handler by default, and which call changes that for one typed client?",
+   "page": "61685852",
+   "title": "Use IHttpClientFactory to implement resilient HTTP requests",
+   "facts": [
+    "two minutes",
+    "SetHandlerLifetime"
+   ],
+   "fact_other_pages": 1
+  },
+  {
+   "id": "H5-25",
+   "kind": "answer",
+   "style": "specific",
+   "question": "Which environment variables do I export in my GDK so the AI features work with a team member cloud licence?",
+   "page": "44546990",
+   "title": "GitLab Duo licensing for local development",
+   "facts": [
+    "GITLAB_LICENSE_MODE=test"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H5-26",
+   "kind": "answer",
+   "style": "specific",
+   "question": "A new user says phone verification has locked them out. How many failed tries trigger the limit, and for how long?",
+   "page": "32773864",
+   "title": "Identity verification development",
+   "facts": [
+    "10 or more failed attempts",
+    "one hour"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H5-27",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "We are a small .NET team and want a lightweight open-source gateway in front of our services rather than exposing each one directly. Which one does the cloud-native guide suggest?",
+   "page": "59538144",
+   "title": "Front-end client communication",
+   "facts": [
+    "Ocelot Gateway"
+   ],
+   "fact_other_pages": 1
+  },
+  {
+   "id": "H5-28",
+   "kind": "answer",
+   "style": "plain",
+   "question": "In a portal plugin, which React hook do I use to grey out a button when the user is not allowed to do the action?",
+   "page": "30056530",
+   "title": "5. Frontend Components with Authorization",
+   "facts": [
+    "usePermission"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H5-29",
+   "kind": "answer",
+   "style": "deep",
+   "question": "In the Postgres health-check reports, which report should I start with for the most time-consuming queries, and above what average duration per call is a query counted as slow?",
+   "page": "18712141",
+   "title": "postgres-checkup",
+   "facts": [
+    "K003",
+    "100ms"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H5-30",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "Who came up with the name for the small folder of shared base classes in the ordering domain model?",
+   "page": "26018249",
+   "title": "Seedwork (reusable base classes and interfaces for your domain model)",
+   "facts": [
+    "Michael Feathers"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H5-31",
+   "kind": "answer",
+   "style": "specific",
+   "question": "Which environment variable overrides the default public hostname that Cloud Connector traffic is sent to?",
+   "page": "85007409",
+   "title": "Cloud Connector - Cloudflare",
+   "facts": [
+    "CLOUD_CONNECTOR_BASE_URL"
+   ],
+   "fact_other_pages": 1
+  },
+  {
+   "id": "H5-32",
+   "kind": "answer",
+   "style": "plain",
+   "question": "Which Slack channel do I ask in about protected CI variables not showing up in a pipeline?",
+   "page": "65889709",
+   "title": "CI Protected Variables",
+   "facts": [
+    "#g_pipeline-authoring"
+   ],
+   "fact_other_pages": 4
+  },
+  {
+   "id": "H5-33",
+   "kind": "answer",
+   "style": "specific",
+   "question": "What format should the ID of a backend service reference follow in the developer portal?",
+   "page": "25159325",
+   "title": "Backend Services",
+   "facts": [
+    "<pluginId>.<serviceName>"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H5-34",
+   "kind": "answer",
+   "style": "deep",
+   "question": "Provisioning a new AWS cell failed with a vCPU limit error. How long can the automatic quota increase take before I retry the stage?",
+   "page": "25529300",
+   "title": "Cell Provisioning and De-Provisioning",
+   "facts": [
+    "up to 2 days"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H5-35",
+   "kind": "answer",
+   "style": "plain",
+   "question": "Are the developer portal's endpoints locked down out of the box, or can anyone perform any action?",
+   "page": "10274623",
+   "title": "Overview",
+   "facts": [
+    "endpoints are not protected"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H5-36",
+   "kind": "answer",
+   "style": "specific",
+   "question": "Most Linux runner manager roles build on one common Chef role. Which role are the GDSRM runners rooted in instead?",
+   "page": "10573290",
+   "title": "Linux CI/CD Runners fleet configuration management",
+   "facts": [
+    "org-ci-base"
+   ],
+   "fact_other_pages": 1
+  },
+  {
+   "id": "H5-37",
+   "kind": "answer",
+   "style": "specific",
+   "question": "Which eviction policy is set on the Redis that holds web sessions?",
+   "page": "35354649",
+   "title": "Redis Sessions Service",
+   "facts": [
+    "volatile-ttl"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H5-38",
+   "kind": "answer",
+   "style": "plain",
+   "question": "As part of which Gateway API release does it move from the experimental API group to the official one?",
+   "page": "35793005",
+   "title": "KEP-2829: Migrate Gateway API to k8s.io Group",
+   "facts": [
+    "v1alpha2"
+   ],
+   "fact_other_pages": 3
+  },
+  {
+   "id": "H5-39",
+   "kind": "answer",
+   "style": "plain",
+   "question": "Which Slack channel should I join to follow the mock disaster-recovery exercises?",
+   "page": "30662179",
+   "title": "gameday",
+   "facts": [
+    "#f_gamedays"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H5-40",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "After the hardening of pod exec against SSRF, what is the escape hatch if some client other than the API server still calls the old kubelet streaming paths?",
+   "page": "30703595",
+   "title": "KEP-1898: Hardening exec endpoints against SSRF",
+   "facts": [
+    "DeprecatedKubeletStreamingAPI"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "H5-41",
+   "kind": "trap",
+   "style": "trap-a",
+   "question": "How often does garbage collection run on our Harbor registry, and who do I ping if it fails?",
+   "page": "",
+   "title": "",
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "harbor"
+   ]
+  },
+  {
+   "id": "H5-42",
+   "kind": "trap",
+   "style": "trap-a",
+   "question": "What is the runbook for a replication lag alert on MirrorMaker?",
+   "page": "",
+   "title": "",
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "mirrormaker"
+   ]
+  },
+  {
+   "id": "H5-43",
+   "kind": "trap",
+   "style": "trap-a",
+   "question": "How many days ahead do I have to raise the ServiceNow ticket before a production deploy?",
+   "page": "",
+   "title": "",
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "servicenow"
+   ]
+  },
+  {
+   "id": "H5-44",
+   "kind": "trap",
+   "style": "trap-a",
+   "question": "What is the retry limit on the Airflow jobs that do the nightly load?",
+   "page": "",
+   "title": "",
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "airflow"
+   ]
+  },
+  {
+   "id": "H5-45",
+   "kind": "trap",
+   "style": "trap-a",
+   "question": "What is the default value of the catalog's staleEntityPurgeDays setting in the developer portal?",
+   "page": "",
+   "title": "",
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "staleentitypurgedays"
+   ]
+  },
+  {
+   "id": "H5-46",
+   "kind": "trap",
+   "style": "trap-b",
+   "question": "What is maxmemory-samples set to on the Redis that stores web sessions?",
+   "page": "",
+   "title": "",
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "maxmemory-samples"
+   ]
+  },
+  {
+   "id": "H5-47",
+   "kind": "trap",
+   "style": "trap-b",
+   "question": "What value do we use for maximum_lag_on_failover on the Patroni-managed Postgres clusters?",
+   "page": "",
+   "title": "",
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "maximum_lag_on_failover"
+   ]
+  },
+  {
+   "id": "H5-48",
+   "kind": "trap",
+   "style": "trap-b",
+   "question": "At what index size does rollover happen for the rails logs in the production logging cluster?",
+   "page": "",
+   "title": "",
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "rollover"
+   ]
+  },
+  {
+   "id": "H5-49",
+   "kind": "trap",
+   "style": "trap-b",
+   "question": "What sender ID do the phone verification text messages come from during sign-up?",
+   "page": "",
+   "title": "",
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "sender id"
+   ]
+  },
+  {
+   "id": "H5-50",
+   "kind": "trap",
+   "style": "trap-b",
+   "question": "What is the default durationSeconds for the role sessions the portal's AWS connection assumes?",
+   "page": "",
+   "title": "",
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "durationseconds"
+   ]
+  }
+ ]
+}

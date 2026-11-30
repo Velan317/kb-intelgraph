@@ -1,0 +1,85 @@
+# intelgraph for a code repo: Jira-key check and impact comment on PRs.
+# Graph source, either:
+#   central server: variable INTELGRAPH_SERVER (https://...), secret INTELGRAPH_CI_TOKEN (a token
+#                   made with `intelgraph user add ci --role admin`, used only to export the graph).
+#                   Pushes reach the server through a GitHub webhook, so no job is needed for them.
+#   GitHub-only hub: variable INTELGRAPH_HUB (owner/hub-repo), secret INTELGRAPH_HUB_TOKEN.
+# Also: variable INTELGRAPH_PIP (pip spec), JIRA_PROJECT_KEYS (optional); secret
+#       INTELGRAPH_ALERT_WEBHOOK (optional: Slack/Teams alert when a PR reaches other repos or open epics).
+name: intelgraph
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+
+jobs:
+  jira-key:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install --quiet "${{ vars.INTELGRAPH_PIP }}"
+      - name: Require a Jira key in the PR title or branch
+        env:  # passed as env, never interpolated into the script (PR titles are untrusted)
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BRANCH: ${{ github.head_ref }}
+          KEYS: ${{ vars.JIRA_PROJECT_KEYS }}
+        run: intelgraph pr-check --project-keys "$KEYS"
+
+  impact:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install --quiet "${{ vars.INTELGRAPH_PIP }}"
+      - name: Fetch the latest shared graph
+        env:
+          SERVER: ${{ vars.INTELGRAPH_SERVER }}
+          CI_TOKEN: ${{ secrets.INTELGRAPH_CI_TOKEN }}
+          GH_TOKEN: ${{ secrets.INTELGRAPH_HUB_TOKEN }}
+          HUB: ${{ vars.INTELGRAPH_HUB }}
+        run: |
+          mkdir -p ~/.intelgraph
+          if [ -n "$SERVER" ]; then
+            curl -fsS -H "Authorization: Bearer $CI_TOKEN" "$SERVER/api/export" -o ~/.intelgraph/graph.db \
+              || echo "::warning::Could not export from $SERVER; impact is limited to this repo"
+          else
+            gh release download graph-latest -R "$HUB" -p graph.db -D ~/.intelgraph \
+              || echo "::warning::No shared graph yet; impact is limited to this repo"
+          fi
+      - name: Load this PR's code into the graph
+        run: intelgraph build --repo .
+      - name: Work out the impact (and alert if it reaches other repos or open epics)
+        env:
+          BASE: origin/${{ github.base_ref }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          INTELGRAPH_ALERT_WEBHOOK: ${{ secrets.INTELGRAPH_ALERT_WEBHOOK }}
+        run: |
+          alert=""; if [ -n "$INTELGRAPH_ALERT_WEBHOOK" ]; then alert="--alert"; fi
+          intelgraph pr-impact --repo . --base "$BASE" $alert > impact.md
+      - name: Comment on the PR (updates the previous intelgraph comment)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: gh pr comment "$PR" --body-file impact.md --edit-last 2>/dev/null || gh pr comment "$PR" --body-file impact.md
+
+  notify-hub:  # GitHub-only hub mode; a central server gets pushes from a webhook instead
+    if: github.event_name == 'push' && vars.INTELGRAPH_HUB != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ask the hub to rebuild the shared graph
+        env:
+          GH_TOKEN: ${{ secrets.INTELGRAPH_HUB_TOKEN }}
+          HUB: ${{ vars.INTELGRAPH_HUB }}
+          SOURCE: ${{ github.repository }}
+        run: gh api "repos/$HUB/dispatches" -f event_type=intelgraph-rebuild -f "client_payload[repo]=$SOURCE"

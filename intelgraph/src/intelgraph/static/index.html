@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>intelgraph map</title>
+<link rel="stylesheet" href="/app.css">
+<link rel="icon" href="data:,">
+</head>
+<body>
+<div id="graph" aria-label="Graph map of code, Jira and Confluence"></div>
+
+<header class="topbar">
+  <div class="brand">intelgraph</div>
+  <div class="search">
+    <input id="q" type="search" placeholder="Search files, features, functions, tickets…  ( / )" autocomplete="off" aria-label="Search the graph">
+    <ul id="results" role="listbox" hidden></ul>
+  </div>
+  <div id="stats" class="stats"></div>
+  <div class="top-actions">
+    <button id="btn-accuracy" title="How accurate this map is, measured">Accuracy</button>
+    <button id="btn-review" title="Check inferred links: each answer improves the map">Review</button>
+    <button id="btn-changes" title="What changed recently">Changes</button>
+    <button id="btn-drafts" title="Drafts for Jira and Confluence, waiting for approval">Drafts</button>
+    <button id="btn-notes" title="Build notes, e.g. pinned dependency versions" hidden>Notes</button>
+    <button id="btn-table" title="List every visible node">List</button>
+    <button id="btn-fit" title="Fit the map to the screen (F)">Fit</button>
+    <button id="btn-theme" title="Switch light / dark">Light</button>
+  </div>
+</header>
+
+<nav class="tabs" id="tabs" role="tablist" aria-label="Projects"></nav>
+
+<aside class="filters" id="filters">
+  <details open>
+    <summary>Show</summary>
+    <div id="kind-filters" class="checks"></div>
+  </details>
+  <details open id="repo-section">
+    <summary>Repositories</summary>
+    <div id="repo-filters" class="checks"></div>
+  </details>
+  <details>
+    <summary>Display</summary>
+    <label class="slider">Labels <input id="labels" type="range" min="0" max="100" value="45"></label>
+    <label class="slider">Node size <input id="nodesize" type="range" min="50" max="200" value="100"></label>
+    <label class="check"><input id="cross-only" type="checkbox"> Only cross-repo links</label>
+  </details>
+  <details>
+    <summary>Forces</summary>
+    <label class="slider">Repel <input id="repel" type="range" min="5" max="200" value="45"></label>
+    <label class="slider">Link distance <input id="linkdist" type="range" min="5" max="120" value="30"></label>
+    <label class="slider">Centre pull <input id="center" type="range" min="0" max="100" value="8"></label>
+    <button id="btn-freeze">Freeze layout</button>
+  </details>
+</aside>
+
+<aside class="legend" id="legend" aria-label="Legend"></aside>
+
+<div id="banner" class="banner" hidden></div>
+
+<aside class="panel" id="panel" hidden aria-live="polite">
+  <button class="close" id="panel-close" aria-label="Close details">×</button>
+  <div id="panel-body"></div>
+</aside>
+
+<section class="table-view" id="table-view" hidden>
+  <div class="table-head"><strong>Visible nodes</strong><input id="table-filter" placeholder="filter…"><button id="table-close">Close</button></div>
+  <div class="table-scroll"><table><thead><tr>
+    <th data-k="label">Name</th><th data-k="kind">Type</th><th data-k="repo">Repo</th><th data-k="deg">Links</th>
+  </tr></thead><tbody id="table-body"></tbody></table></div>
+</section>
+
+<script src="/force-graph.min.js"></script>
+<script src="/panel.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

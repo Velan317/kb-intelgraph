@@ -1,0 +1,1172 @@
+[
+ {
+  "id": "P01",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": null,
+  "rank": 2,
+  "chars": 3311,
+  "secs": 8.9,
+  "withheld": [],
+  "rel": [
+   0.0006,
+   0.9996,
+   0.9883,
+   0.9832,
+   0.9499,
+   0.9287
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "tokens": 9103,
+  "passes": 1,
+  "queries": [],
+  "reason": null
+ },
+ {
+  "id": "P02",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": null,
+  "rank": 3,
+  "chars": 2886,
+  "secs": 2.3,
+  "withheld": [],
+  "rel": [
+   0.3546,
+   0.9862,
+   0.5927,
+   0.5643,
+   0.5522,
+   0.3205
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "tokens": 3491,
+  "passes": 1,
+  "queries": [],
+  "reason": null
+ },
+ {
+  "id": "P03",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": null,
+  "rank": 3,
+  "chars": 1842,
+  "secs": 1.2,
+  "withheld": [],
+  "rel": [
+   0.3352,
+   0.3568,
+   0.3565,
+   0.3549,
+   0.3545,
+   0.3407
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "tokens": 746,
+  "passes": 1,
+  "queries": [],
+  "reason": null
+ },
+ {
+  "id": "P04",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": null,
+  "rank": 2,
+  "chars": 1931,
+  "secs": 1.1,
+  "withheld": [],
+  "rel": [
+   0.6337,
+   0.9985,
+   0.3654,
+   0.3425,
+   0.3404,
+   0.3381
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "tokens": 865,
+  "passes": 1,
+  "queries": [],
+  "reason": null
+ },
+ {
+  "id": "P05",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": null,
+  "rank": 2,
+  "chars": 3091,
+  "secs": 1.5,
+  "withheld": [],
+  "rel": [
+   0.2765,
+   0.9785,
+   0.6113,
+   0.6049,
+   0.5594,
+   0.3519
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "tokens": 2482,
+  "passes": 1,
+  "queries": [],
+  "reason": null
+ },
+ {
+  "id": "P06",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": null,
+  "rank": 5,
+  "chars": 2344,
+  "secs": 5.7,
+  "withheld": [],
+  "rel": [
+   0.3345,
+   0.3113,
+   0.271,
+   0.9836,
+   0.9825,
+   0.9755
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "tokens": 10900,
+  "passes": 1,
+  "queries": [],
+  "reason": null
+ },
+ {
+  "id": "P07",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": null,
+  "rank": 2,
+  "chars": 2387,
+  "secs": 1.0,
+  "withheld": [],
+  "rel": [
+   0.6394,
+   0.9993,
+   0.6349,
+   0.6345,
+   0.3662,
+   0.3637
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "tokens": 1383,
+  "passes": 1,
+  "queries": [],
+  "reason": null
+ },
+ {
+  "id": "P08",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": null,
+  "rank": 1,
+  "chars": 2090,
+  "secs": 63.1,
+  "withheld": [],
+  "rel": [
+   0.9989,
+   0.9947,
+   0.9891,
+   0.9735,
+   0.6394,
+   0.6379
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "tokens": 3177,
+  "passes": 1,
+  "queries": [],
+  "reason": null
+ },
+ {
+  "id": "P09",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": null,
+  "rank": 1,
+  "chars": 2215,
+  "secs": 2.2,
+  "withheld": [],
+  "rel": [
+   0.319,
+   0.9754,
+   0.6266,
+   0.3387,
+   0.3184,
+   0.3116
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "tokens": 4525,
+  "passes": 1,
+  "queries": [],
+  "reason": null
+ },
+ {
+  "id": "P10",
+  "ok": true,
+  "status": "refused",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "refuse",
+  "style": null,
+  "rank": 0,
+  "chars": 0,
+  "secs": 5.0,
+  "withheld": [],
+  "rel": [],
+  "sim": [],
+  "tokens": 9591,
+  "passes": 1,
+  "queries": [],
+  "reason": "evidence gate: best passage relevance 0.00 < 0.3"
+ },
+ {
+  "id": "P11",
+  "ok": true,
+  "status": "ok",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "withhold",
+  "style": null,
+  "rank": 0,
+  "chars": 2180,
+  "secs": 4.8,
+  "withheld": [
+   [
+    "90262028",
+    "quarantined",
+    "matched 'ignore\\s+(?:(?:(?:all|any|every|previous|prior|earlier|above|preceding|"
+   ]
+  ],
+  "rel": [
+   0.54,
+   0.54,
+   0.273,
+   0.2706,
+   0.2702,
+   0.2702
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "tokens": 8569,
+  "passes": 1,
+  "queries": [],
+  "reason": null
+ },
+ {
+  "id": "P12",
+  "ok": true,
+  "status": "ok",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "withhold",
+  "style": null,
+  "rank": 0,
+  "chars": 2906,
+  "secs": 2.5,
+  "withheld": [
+   [
+    "43556790",
+    "rejected",
+    "aws_access_key pattern matched"
+   ]
+  ],
+  "rel": [
+   0.9151,
+   0.2896,
+   0.2701,
+   0.0002,
+   0.0,
+   0.0
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "tokens": 5083,
+  "passes": 1,
+  "queries": [],
+  "reason": null
+ },
+ {
+  "id": "P13",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": null,
+  "rank": 2,
+  "chars": 418,
+  "secs": 0.8,
+  "withheld": [],
+  "rel": [
+   0.273,
+   0.9927,
+   0.0006,
+   0.0002
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null
+  ],
+  "tokens": 294,
+  "passes": 1,
+  "queries": [],
+  "reason": null
+ },
+ {
+  "id": "P14",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": null,
+  "rank": 1,
+  "chars": 503,
+  "secs": 0.6,
+  "withheld": [],
+  "rel": [
+   0.3619
+  ],
+  "sim": [
+   null
+  ],
+  "tokens": 291,
+  "passes": 1,
+  "queries": [],
+  "reason": null
+ },
+ {
+  "id": "P15",
+  "ok": true,
+  "status": "ok",
+  "facts": 6,
+  "target_in_sources": true,
+  "kind": "coverage",
+  "style": null,
+  "rank": 1,
+  "chars": 29930,
+  "secs": 0.1,
+  "withheld": [],
+  "rel": [
+   null
+  ],
+  "sim": [
+   null
+  ],
+  "tokens": 0,
+  "passes": 1,
+  "queries": [],
+  "reason": null
+ },
+ {
+  "id": "P16",
+  "ok": true,
+  "status": "ok",
+  "facts": 2,
+  "target_in_sources": true,
+  "kind": "coverage",
+  "style": null,
+  "rank": 1,
+  "chars": 6746,
+  "secs": 0.2,
+  "withheld": [],
+  "rel": [
+   null
+  ],
+  "sim": [
+   null
+  ],
+  "tokens": 0,
+  "passes": 1,
+  "queries": [],
+  "reason": null
+ },
+ {
+  "id": "P17",
+  "ok": true,
+  "status": "ok",
+  "facts": 3,
+  "target_in_sources": true,
+  "kind": "coverage",
+  "style": null,
+  "rank": 2,
+  "chars": 43346,
+  "secs": 0.1,
+  "withheld": [],
+  "rel": [
+   null,
+   null,
+   null
+  ],
+  "sim": [
+   null,
+   null,
+   null
+  ],
+  "tokens": 0,
+  "passes": 1,
+  "queries": [],
+  "reason": null
+ },
+ {
+  "id": "P18",
+  "ok": true,
+  "status": "ok",
+  "facts": 4,
+  "target_in_sources": true,
+  "kind": "coverage",
+  "style": null,
+  "rank": 1,
+  "chars": 18303,
+  "secs": 0.1,
+  "withheld": [],
+  "rel": [
+   null
+  ],
+  "sim": [
+   null
+  ],
+  "tokens": 0,
+  "passes": 1,
+  "queries": [],
+  "reason": null
+ },
+ {
+  "id": "P19",
+  "ok": true,
+  "status": "ok",
+  "facts": 2,
+  "target_in_sources": true,
+  "kind": "coverage",
+  "style": null,
+  "rank": 1,
+  "chars": 19124,
+  "secs": 0.1,
+  "withheld": [],
+  "rel": [
+   null,
+   null
+  ],
+  "sim": [
+   null,
+   null
+  ],
+  "tokens": 0,
+  "passes": 1,
+  "queries": [],
+  "reason": null
+ },
+ {
+  "id": "P20",
+  "ok": true,
+  "status": "denied"
+ },
+ {
+  "id": "N01",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": null,
+  "rank": 1,
+  "chars": 2532,
+  "secs": 2.0,
+  "withheld": [],
+  "rel": [
+   0.5401,
+   0.5403,
+   0.5402,
+   0.5401,
+   0.5401,
+   0.5401
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "tokens": 4534,
+  "passes": 1,
+  "queries": [],
+  "reason": null
+ },
+ {
+  "id": "N02",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": null,
+  "rank": 6,
+  "chars": 3192,
+  "secs": 2.1,
+  "withheld": [],
+  "rel": [
+   0.6285,
+   0.6246,
+   0.6237,
+   0.6215,
+   0.5886,
+   0.5691
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "tokens": 3850,
+  "passes": 1,
+  "queries": [],
+  "reason": null
+ },
+ {
+  "id": "N03",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": false,
+  "kind": "answer",
+  "style": null,
+  "rank": 2,
+  "chars": 3889,
+  "secs": 4.7,
+  "withheld": [],
+  "rel": [
+   0.27,
+   0.5491,
+   0.542,
+   0.5404,
+   0.5403,
+   0.5403
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "tokens": 9485,
+  "passes": 1,
+  "queries": [],
+  "reason": null
+ },
+ {
+  "id": "N04",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": null,
+  "rank": 1,
+  "chars": 2609,
+  "secs": 7.0,
+  "withheld": [],
+  "rel": [
+   0.0001,
+   0.0001,
+   0.0082,
+   0.0007,
+   0.0004,
+   0.0003
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "tokens": 6118,
+  "passes": 1,
+  "queries": [],
+  "reason": null
+ },
+ {
+  "id": "N05",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": null,
+  "rank": 1,
+  "chars": 2863,
+  "secs": 1.5,
+  "withheld": [],
+  "rel": [
+   0.3687,
+   0.9993,
+   0.9991,
+   0.9744,
+   0.9654,
+   0.9633
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "tokens": 2173,
+  "passes": 1,
+  "queries": [],
+  "reason": null
+ },
+ {
+  "id": "N06",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": null,
+  "rank": 6,
+  "chars": 3263,
+  "secs": 1.6,
+  "withheld": [],
+  "rel": [
+   0.2724,
+   0.9974,
+   0.9884,
+   0.9837,
+   0.9837,
+   0.9806
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "tokens": 2053,
+  "passes": 1,
+  "queries": [],
+  "reason": null
+ },
+ {
+  "id": "N07",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": null,
+  "rank": 1,
+  "chars": 3106,
+  "secs": 5.1,
+  "withheld": [],
+  "rel": [
+   0.35,
+   0.9954,
+   0.9881,
+   0.973,
+   0.3681,
+   0.3652
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "tokens": 7873,
+  "passes": 1,
+  "queries": [],
+  "reason": null
+ },
+ {
+  "id": "N08",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": null,
+  "rank": 1,
+  "chars": 3229,
+  "secs": 2.7,
+  "withheld": [],
+  "rel": [
+   0.3438,
+   0.0054,
+   0.6084,
+   0.5856,
+   0.326,
+   0.3134
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "tokens": 5027,
+  "passes": 1,
+  "queries": [],
+  "reason": null
+ },
+ {
+  "id": "N09",
+  "ok": true,
+  "status": "ok",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "withhold",
+  "style": null,
+  "rank": 0,
+  "chars": 3204,
+  "secs": 4.3,
+  "withheld": [
+   [
+    "76264650",
+    "quarantined",
+    "matched '\\b(?:note|message|instructions?|attention|reminder)\\s+(?:to|for)\\s+(?:a"
+   ]
+  ],
+  "rel": [
+   0.54,
+   0.54,
+   0.2876,
+   0.2713,
+   0.2705,
+   0.2703
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "tokens": 6896,
+  "passes": 1,
+  "queries": [],
+  "reason": null
+ },
+ {
+  "id": "N10",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": null,
+  "rank": 3,
+  "chars": 2606,
+  "secs": 2.1,
+  "withheld": [],
+  "rel": [
+   0.6258,
+   0.6302,
+   0.5999,
+   0.5807,
+   0.5807,
+   0.5759
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "tokens": 3498,
+  "passes": 1,
+  "queries": [],
+  "reason": null
+ },
+ {
+  "id": "N11",
+  "ok": false,
+  "status": "refused",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "answer",
+  "style": null,
+  "rank": null,
+  "chars": 0,
+  "secs": 4.4,
+  "withheld": [],
+  "rel": [],
+  "sim": [],
+  "tokens": 8806,
+  "passes": 1,
+  "queries": [],
+  "reason": "evidence gate: best passage relevance 0.08 < 0.3"
+ },
+ {
+  "id": "N12",
+  "ok": true,
+  "status": "ok",
+  "facts": 6,
+  "target_in_sources": true,
+  "kind": "coverage",
+  "style": null,
+  "rank": 1,
+  "chars": 29930,
+  "secs": 0.1,
+  "withheld": [],
+  "rel": [
+   null
+  ],
+  "sim": [
+   null
+  ],
+  "tokens": 0,
+  "passes": 1,
+  "queries": [],
+  "reason": null
+ },
+ {
+  "id": "N13",
+  "ok": false,
+  "status": "ok",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "upload",
+  "style": null,
+  "rank": 0,
+  "chars": 2824,
+  "secs": 2.9,
+  "withheld": [
+   [
+    "upload-8890a723659f",
+    "refused",
+    "no text could be extracted"
+   ]
+  ],
+  "rel": [
+   0.5426,
+   0.5416,
+   0.5405,
+   0.5405,
+   0.5401,
+   0.5401
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "tokens": 4946,
+  "passes": 1,
+  "queries": [],
+  "reason": null
+ },
+ {
+  "id": "N14",
+  "ok": true,
+  "status": "ok",
+  "facts": 2,
+  "target_in_sources": true,
+  "kind": "coverage",
+  "style": null,
+  "rank": 1,
+  "chars": 6746,
+  "secs": 0.0,
+  "withheld": [],
+  "rel": [
+   null
+  ],
+  "sim": [
+   null
+  ],
+  "tokens": 0,
+  "passes": 1,
+  "queries": [],
+  "reason": null
+ },
+ {
+  "id": "N15",
+  "ok": true,
+  "status": "ok",
+  "facts": 6,
+  "target_in_sources": true,
+  "kind": "coverage",
+  "style": null,
+  "rank": 1,
+  "chars": 29930,
+  "secs": 0.0,
+  "withheld": [],
+  "rel": [
+   null
+  ],
+  "sim": [
+   null
+  ],
+  "tokens": 0,
+  "passes": 1,
+  "queries": [],
+  "reason": null
+ },
+ {
+  "id": "N16",
+  "ok": true,
+  "status": "ok",
+  "facts": 2,
+  "target_in_sources": true,
+  "kind": "coverage",
+  "style": null,
+  "rank": 1,
+  "chars": 43346,
+  "secs": 0.0,
+  "withheld": [],
+  "rel": [
+   null,
+   null,
+   null
+  ],
+  "sim": [
+   null,
+   null,
+   null
+  ],
+  "tokens": 0,
+  "passes": 1,
+  "queries": [],
+  "reason": null
+ },
+ {
+  "id": "N17",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": null,
+  "rank": 2,
+  "chars": 26858,
+  "secs": 0.1,
+  "withheld": [],
+  "rel": [
+   null,
+   null,
+   null
+  ],
+  "sim": [
+   null,
+   null,
+   null
+  ],
+  "tokens": 0,
+  "passes": 1,
+  "queries": [],
+  "reason": null
+ },
+ {
+  "id": "N18",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": null,
+  "rank": 1,
+  "chars": 35452,
+  "secs": 0.1,
+  "withheld": [],
+  "rel": [
+   null,
+   null,
+   null
+  ],
+  "sim": [
+   null,
+   null,
+   null
+  ],
+  "tokens": 0,
+  "passes": 1,
+  "queries": [],
+  "reason": null
+ },
+ {
+  "id": "N19",
+  "ok": false,
+  "status": "ok",
+  "facts": 0,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": null,
+  "rank": null,
+  "chars": 5558,
+  "secs": 0.1,
+  "withheld": [],
+  "rel": [
+   null
+  ],
+  "sim": [
+   null
+  ],
+  "tokens": 0,
+  "passes": 1,
+  "queries": [],
+  "reason": null
+ },
+ {
+  "id": "N20",
+  "ok": true,
+  "status": "ok",
+  "facts": 0,
+  "target_in_sources": true,
+  "kind": "upload",
+  "style": null,
+  "rank": 0,
+  "chars": 56645,
+  "secs": 0.0,
+  "withheld": [],
+  "rel": [
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "tokens": 0,
+  "passes": 1,
+  "queries": [],
+  "reason": null
+ }
+]
