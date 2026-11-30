@@ -11,3 +11,5 @@ tokens/
 console-tokens/
 dist/
 .DS_Store
+.claude/
+.specify/
