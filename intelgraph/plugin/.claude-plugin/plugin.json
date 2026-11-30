@@ -1,0 +1,6 @@
+{
+  "name": "intelgraph",
+  "version": "0.2.0",
+  "description": "One graph over code, Jira and Confluence: feature cards, impact, and drafted epics/stories/pages from code.",
+  "license": "Apache-2.0"
+}

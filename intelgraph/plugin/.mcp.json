@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "intelgraph": { "command": "intelgraph", "args": ["serve"] }
+  }
+}

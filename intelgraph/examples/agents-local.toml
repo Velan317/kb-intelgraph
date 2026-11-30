@@ -1,0 +1,38 @@
+# Central server over the local agent repos (paths are used as-is; no cloning).
+# Run:  INTELGRAPH_TOKEN=... intelgraph --config examples/agents-local.toml central
+db = "~/.intelgraph/central/graph.db"
+project_keys = []
+
+[server]
+host = "127.0.0.1"
+port = 8750
+users = "~/.intelgraph/central/users.json"
+poll_minutes = 0          # no external sources configured here
+gold = "../gold/agents.json"
+
+[[repos]]
+name = "agent-kit"
+path = "~/Projects/agent-kit"
+[[repos]]
+name = "deployment-agent"
+path = "~/Projects/deployment-agent"
+[[repos]]
+name = "deployment-validation-agent"
+path = "~/Projects/deployment-validation-agent"
+[[repos]]
+name = "release-impact-agent"
+path = "~/Projects/release-impact-agent"
+[[repos]]
+name = "requirement-agent-release"
+path = "~/Projects/_work/requirement-agent-release"
+[[repos]]
+name = "test-case-agent"
+path = "~/Projects/test-case-agent"
+[[repos]]
+name = "vulnerability-agent"
+path = "~/Projects/vulnerability-agent"
+[[repos]]                 # read through the GitHub API only: never cloned, nothing written to disk
+name = "knackforge-website"
+remote = true
+github = "KnackForge-Inc/knackforge-website"
+branch = "main"

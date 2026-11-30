@@ -1,0 +1,621 @@
+{
+ "about": "Independent author set, 2026-11-26. Seed list heldout3_pages.json (60 seeded random page ids), used in order; skipped 15251163 and 67036283 (link-index pages, no concrete fact); stopped at 40 answerable (last used 71955128). One question per page, fact copied verbatim, 10 per style; 10 traps with absent_terms verified absent from all 914 pages. Author did not open the system under test. Verified by heldout3_check.py.",
+ "items": [
+  {
+   "id": "D01",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "Since which Kubernetes release has server-side table printing and partial object metadata been available as beta?",
+   "page": "14748014",
+   "title": "Graduate Server-side Get and Partial Objects to GA",
+   "facts": [
+    "in beta since Kube 1.10"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "D02",
+   "kind": "answer",
+   "style": "long-request",
+   "question": "I'm adding a free-form description column to a new Postgres table in a GitLab migration and a reviewer asked why I must cap its length. If I leave it uncapped, roughly how big can a single value get?",
+   "page": "79382383",
+   "title": "Strings and the text data type",
+   "facts": [
+    "character string is about 1 GB"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "D03",
+   "kind": "answer",
+   "style": "loose-name",
+   "question": "Per the cells dev guide, which GitLab offering is the cell architecture actually planned for?",
+   "page": "39399672",
+   "title": "GitLab Cells Development Guidelines",
+   "facts": [
+    "Cells is planned for GitLab.com only"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "D04",
+   "kind": "answer",
+   "style": "component",
+   "question": "In the Banzai markdown pipeline, which HTML attribute decides whether two reference filters can share one parser?",
+   "page": "45319461",
+   "title": "Reference processing",
+   "facts": [
+    "data-reference-type"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "D05",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "What file path convention should a brand-new prompt definition in the AI Gateway repo follow?",
+   "page": "73856027",
+   "title": "AI actions",
+   "facts": [
+    "[ai-action]/base/[prompt-version].yml"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "D06",
+   "kind": "answer",
+   "style": "component",
+   "question": "Which vendor extension in a CRD's OpenAPI schema turns off unknown-field pruning for one subtree?",
+   "page": "26511369",
+   "title": "Pruning for Custom Resources",
+   "facts": [
+    "x-kubernetes-preserve-unknown-fields: true"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "D07",
+   "kind": "answer",
+   "style": "loose-name",
+   "question": "What is the resource called that the Kubernetes 'who am I' authentication KEP adds to the authentication.k8s.io group?",
+   "page": "28843190",
+   "title": "KEP-3325: Self subject review API",
+   "facts": [
+    "SelfSubjectReview"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "D08",
+   "kind": "answer",
+   "style": "component",
+   "question": "For a new semantic search collection class, which method do I call to keep its records synced into the vector store?",
+   "page": "42713080",
+   "title": "Adding Semantic Search Collections",
+   "facts": [
+    "track the objects with `track!`"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "D09",
+   "kind": "answer",
+   "style": "long-request",
+   "question": "Our clusters run huge list calls and the apiserver is memory-hungry, so we're reading the KEP about getting rid of internal API representations. What speed and memory gains does phase one claim for those conversions?",
+   "page": "58235823",
+   "title": "KEP-6164: Eliminating Internal API Types",
+   "facts": [
+    "5x faster and 3x less memory"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "D10",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "Once kubeadm stops vendoring component code, how will it check that a user-supplied kubelet or kube-proxy config is valid?",
+   "page": "36210015",
+   "title": "kubeadm component config management",
+   "facts": [
+    "executing a container or the binary"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "D11",
+   "kind": "answer",
+   "style": "component",
+   "question": "Which feature gate controls the kubelet's new warnings for pods that run as UID 0 without declaring it?",
+   "page": "40026406",
+   "title": "KEP-2172: Warn about implicitly insecure running containers",
+   "facts": [
+    "PodImplicitRootWarnings"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "D12",
+   "kind": "answer",
+   "style": "loose-name",
+   "question": "For the Postgres minor version upgrade runbook, which playbook file automates the steps?",
+   "page": "19485803",
+   "title": "Postgresql minor upgrade",
+   "facts": [
+    "pg_minor_upgrade.yml"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "D13",
+   "kind": "answer",
+   "style": "component",
+   "question": "Which module do I include in an RSpec file to get the versioned table helpers for batched background migration specs?",
+   "page": "27873904",
+   "title": "Batched Background Migration Spec Helpers",
+   "facts": [
+    "Gitlab::BackgroundMigration::SpecHelpers::V1"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "D14",
+   "kind": "answer",
+   "style": "long-request",
+   "question": "I'm debugging the build stage of a project that relies on GitLab's automatic pipeline template, and I need to patch the container image the build job runs. Which external project produces that image so I can open an MR?",
+   "page": "66022721",
+   "title": "Auto DevOps development guidelines",
+   "facts": [
+    "auto-build-image"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "D15",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "In the walkthrough for writing your own scaffolder step, what identifier is given to the example action that creates a file?",
+   "page": "13832613",
+   "title": "Writing Custom Actions",
+   "facts": [
+    "acme:file:create"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "D16",
+   "kind": "answer",
+   "style": "long-request",
+   "question": "The WAL receiver for one of our Patroni clusters just fired its gap alert, and I want a dashboard panel showing how many gap marker files sit on the box over time. Which metric exposes that count?",
+   "page": "28149591",
+   "title": "WalReceiverGapDetected",
+   "facts": [
+    "walrecv_gap_markers"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "D17",
+   "kind": "answer",
+   "style": "loose-name",
+   "question": "With Backstage's alpha tracing API, what happens to a span's status when the wrapped function throws?",
+   "page": "94009490",
+   "title": "Tracing Service (alpha)",
+   "facts": [
+    "the span status is set to `ERROR`"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "D18",
+   "kind": "answer",
+   "style": "long-request",
+   "question": "Our commit pipeline keeps failing on the Kubernetes metrics stability conformance check and we need an emergency escape hatch. Which script would we switch off to disable the stable-metrics verification and validation step?",
+   "page": "33498916",
+   "title": "KEP-1209: Metrics Stability Framework",
+   "facts": [
+    "hack/verify_generated_stable_metrics.sh"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "D19",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "To let one Git repository borrow objects from another for fork dedup, which file do you write the other repository's objects path into?",
+   "page": "78466051",
+   "title": "How Git object deduplication works in GitLab",
+   "facts": [
+    "A.git/objects/info/alternates"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "D20",
+   "kind": "answer",
+   "style": "loose-name",
+   "question": "Under the big-table schema change rules, besides int4-to-int8 conversions, what cells-related change can justify an exception?",
+   "page": "93840041",
+   "title": "Large tables limitations",
+   "facts": [
+    "Add a sharding key to support cells"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "D21",
+   "kind": "answer",
+   "style": "component",
+   "question": "When exporting extension points from a Backstage backend plugin, what shape of API does the guidance say is harder to maintain?",
+   "page": "85364451",
+   "title": "Backend Plugin Extension Points",
+   "facts": [
+    "few extension points with many methods"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "D22",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "How did the kubectl integration proposal for kustomize plan to expose kustomize's manifest-rendering command inside kubectl?",
+   "page": "68239889",
+   "title": "Kustomize Subcommand Integration",
+   "facts": [
+    "`kustomize build` command as `kubectl kustomize`"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "D23",
+   "kind": "answer",
+   "style": "loose-name",
+   "question": "When does GitLab.com start enforcing email-based one-time codes as the mandatory minimum second factor, according to the developer page?",
+   "page": "26737717",
+   "title": "Email One-Time Passwords (Email OTP) development",
+   "facts": [
+    "From January 2026"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "D24",
+   "kind": "answer",
+   "style": "component",
+   "question": "What exchange type does the EventBusRabbitMQ publish method declare on the channel?",
+   "page": "91039714",
+   "title": "Implementing an event bus with RabbitMQ for the development or test environment",
+   "facts": [
+    "type: \"direct\""
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "D25",
+   "kind": "answer",
+   "style": "long-request",
+   "question": "I'm writing a tool that parses Backstage catalog descriptor files, and some of them describe several entities in one file. According to the decision record on the default format, how are those documents delimited?",
+   "page": "90912182",
+   "title": "ADR002: Default Software Catalog File Format",
+   "facts": [
+    "separated by `---`"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "D26",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "Which lifecycle conditions does the proposal to unify workload controller status want to define for Deployments, Jobs and the rest?",
+   "page": "12695826",
+   "title": "KEP-2804: Consolidate Workload controllers life cycle status",
+   "facts": [
+    "(Waiting, Running, Progressing, Available)"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "D27",
+   "kind": "answer",
+   "style": "component",
+   "question": "Which alert tells us the hosted runner billing-event storage queue is almost full?",
+   "page": "16531654",
+   "title": "Troubleshooting Hosted Runners Usage Events",
+   "facts": [
+    "HostedRunnersUsageEventsQueueNearCapacity"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "D28",
+   "kind": "answer",
+   "style": "loose-name",
+   "question": "Has the StatefulSet disk snapshot and restore runbook been validated against production yet?",
+   "page": "64001700",
+   "title": "Snapshot and restore a StatefulSet volume",
+   "facts": [
+    "has only been tested in staging"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "D29",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "How often does the scheduled job that regenerates the distilled AI principle files from the development docs run?",
+   "page": "71177587",
+   "title": "AI development principles",
+   "facts": [
+    "runs every week"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "D30",
+   "kind": "answer",
+   "style": "long-request",
+   "question": "We're splitting our monolith into microservices and keep arguing about where one bounded context stops and the next begins. Which DDD technique does the domain-model boundaries guidance recommend for identifying those boundaries?",
+   "page": "77533647",
+   "title": "Identifying domain-model boundaries for each microservice",
+   "facts": [
+    "Context Mapping pattern"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "D31",
+   "kind": "answer",
+   "style": "component",
+   "question": "With the Polly policy returned by GetCircuitBreakerPolicy, how long does the circuit stay open after five consecutive failures?",
+   "page": "93033666",
+   "title": "Implementing the Circuit Breaker pattern",
+   "facts": [
+    "the circuit will break for 30 seconds"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "D32",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "When you create a Backstage backend instance, at what point does any real work actually get done?",
+   "page": "85001548",
+   "title": "Backend Instances",
+   "facts": [
+    "deferred to the `backend.start()` call"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "D33",
+   "kind": "answer",
+   "style": "loose-name",
+   "question": "For the rate-limiting Redis Cluster service, which existing Redis instance was that data originally carved out of?",
+   "page": "87747263",
+   "title": "Redis Cluster RateLimiting Service",
+   "facts": [
+    "split off from `redis-cache`"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "D34",
+   "kind": "answer",
+   "style": "long-request",
+   "question": "It's my first on-call shift and I'm reaching the private GKE clusters over the corporate VPN rather than a bastion tunnel. What command writes kubeconfig entries for every cluster without going through a proxy?",
+   "page": "74315218",
+   "title": "Kubernetes on-call setup",
+   "facts": [
+    "glsh kube setup --no-proxy"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "D35",
+   "kind": "answer",
+   "style": "component",
+   "question": "Which consul CLI command streams an agent's logs at debug verbosity?",
+   "page": "94295062",
+   "title": "Interacting with Consul",
+   "facts": [
+    "consul monitor -log-level debug"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "D36",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "What's the maximum acceptable runtime for concurrent operations run in a post-deployment migration?",
+   "page": "41200578",
+   "title": "Query performance guidelines",
+   "facts": [
+    "`20min`"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "D37",
+   "kind": "answer",
+   "style": "long-request",
+   "question": "I need to change a few thousand issues in one migration, each getting its own title and weight, and update_all can't express that. What GitLab helper builds the UPDATE FROM query with bound parameters for me?",
+   "page": "66999858",
+   "title": "Update multiple database objects",
+   "facts": [
+    "Gitlab::Database::BulkUpdate"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "D38",
+   "kind": "answer",
+   "style": "loose-name",
+   "question": "In the design for GraphQL-backed MCP tools, which base class do the service wrappers extend for validation and response formatting?",
+   "page": "89437749",
+   "title": "MCP GraphQL Integration",
+   "facts": [
+    "GraphqlService"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "D39",
+   "kind": "answer",
+   "style": "long-request",
+   "question": "I'm wiring the Backstage Kubernetes plugin to a local minikube cluster that has no metrics server, and the UI keeps erroring on resource usage. Which per-cluster setting in app-config stops it from fetching metrics?",
+   "page": "14161847",
+   "title": "Configuring Kubernetes integration",
+   "facts": [
+    "skipMetricsLookup"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "D40",
+   "kind": "answer",
+   "style": "loose-name",
+   "question": "How much free disk space do I need for the containerised GitLab dev kit image?",
+   "page": "71955128",
+   "title": "Configure GDK-in-a-box",
+   "facts": [
+    "It requires 30 GB of disk space"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "D41",
+   "kind": "trap",
+   "style": "component",
+   "question": "What's the default value of the kubelet's `rootWarningEventInterval` setting for implicit-root pod warnings?",
+   "page": null,
+   "title": null,
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "rootwarningeventinterval"
+   ]
+  },
+  {
+   "id": "D42",
+   "kind": "trap",
+   "style": "component",
+   "question": "What should `email_otp_grace_period_days` be set to in GitLab instance settings during the Email OTP rollout?",
+   "page": null,
+   "title": null,
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "email_otp_grace_period_days"
+   ]
+  },
+  {
+   "id": "D43",
+   "kind": "trap",
+   "style": "component",
+   "question": "In the Backstage Kubernetes cluster config, what does `metricsLookupTimeoutMs` default to?",
+   "page": null,
+   "title": null,
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "metricslookuptimeoutms"
+   ]
+  },
+  {
+   "id": "D44",
+   "kind": "trap",
+   "style": "component",
+   "question": "What production value is the `ACTIVE_CONTEXT_MAX_SHARDS` environment variable set to for the semantic search queues?",
+   "page": null,
+   "title": null,
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "active_context_max_shards"
+   ]
+  },
+  {
+   "id": "D45",
+   "kind": "trap",
+   "style": "component",
+   "question": "What `samplingDurationSeconds` does the eShopOnContainers circuit breaker policy use?",
+   "page": null,
+   "title": null,
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "samplingdurationseconds"
+   ]
+  },
+  {
+   "id": "D46",
+   "kind": "trap",
+   "style": "paraphrase",
+   "question": "What's the maximum number of entities allowed in a single Backstage catalog descriptor file?",
+   "page": null,
+   "title": null,
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "entities per file",
+    "maximum number of entities"
+   ]
+  },
+  {
+   "id": "D47",
+   "kind": "trap",
+   "style": "paraphrase",
+   "question": "How many macOS runner hosts are currently in the hosted runner fleet?",
+   "page": null,
+   "title": null,
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "macos hosts",
+    "fleet size",
+    "hosts in the fleet"
+   ]
+  },
+  {
+   "id": "D48",
+   "kind": "trap",
+   "style": "paraphrase",
+   "question": "How many days does the Data Insights Platform keep hosted runner usage events before purging them?",
+   "page": null,
+   "title": null,
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "usage event retention",
+    "dip retention"
+   ]
+  },
+  {
+   "id": "D49",
+   "kind": "trap",
+   "style": "paraphrase",
+   "question": "What batch size does the bulk update helper use when it splits a very large set of row updates?",
+   "page": null,
+   "title": null,
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "bulk_update_batch_size",
+    "bulkupdate batch"
+   ]
+  },
+  {
+   "id": "D50",
+   "kind": "trap",
+   "style": "paraphrase",
+   "question": "How long do the Consul ACL tokens used by the Patroni nodes stay valid before they must be rotated?",
+   "page": null,
+   "title": null,
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "acl token ttl",
+    "acl token"
+   ]
+  }
+ ]
+}

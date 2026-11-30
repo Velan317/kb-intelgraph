@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KB console</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --ink: #1b1f24; --muted: #5d6673; --line: #e3e6ea;
+    --accent: #2b5fd9; --ok: #1f7a4d; --okbg: #e6f4ec; --warn: #9a5b00; --warnbg: #fdf1dd; --bad: #b3261e; --badbg: #fbe9e7;
+    --graph: #2b5fd9; --search: #7a5af5; --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #111418; --panel: #1a1e24; --ink: #e8eaed; --muted: #9aa3ad; --line: #2b3038;
+      --accent: #7ea2ff; --ok: #6fd3a0; --okbg: #15291f; --warn: #f0b860; --warnbg: #2d2414; --bad: #ff8a80; --badbg: #2e1816;
+      --graph: #7ea2ff; --search: #b39dff; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+  header { padding: 18px 28px; border-bottom: 1px solid var(--line); background: var(--panel); display: flex; gap: 16px; align-items: baseline; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 18px; } header .sub { color: var(--muted); font-size: 13px; }
+  main { max-width: 1240px; margin: 0 auto; padding: 22px 28px 60px; }
+  .ask { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  textarea { width: 100%; min-height: 64px; resize: vertical; font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+  select { max-width: 100%; flex: 1 1 320px; text-overflow: ellipsis; }
+  select, button { font: inherit; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); padding: 7px 10px; }
+  button.go { background: var(--accent); color: #fff; border-color: var(--accent); padding: 8px 18px; font-weight: 600; cursor: pointer; }
+  button.go:disabled { opacity: .55; cursor: wait; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg label { padding: 7px 12px; cursor: pointer; font-size: 14px; } .seg input { display: none; }
+  .seg input:checked + span { color: var(--accent); font-weight: 600; }
+  .hint { color: var(--muted); font-size: 13px; }
+  .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 18px 0; }
+  .step { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .step b { display: block; font-size: 13px; } .step span { color: var(--muted); font-size: 12px; } .step .t { font-family: var(--mono); font-size: 13px; color: var(--ink); }
+  .answer { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; margin-bottom: 18px; }
+  .pill { display: inline-block; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; letter-spacing: .02em; }
+  .pill.ok { background: var(--okbg); color: var(--ok); } .pill.partial { background: var(--warnbg); color: var(--warn); } .pill.refused { background: var(--badbg); color: var(--bad); }
+  .answer p { font-size: 17px; margin: 12px 0 4px; }
+  .cite { color: var(--accent); cursor: pointer; font-weight: 600; text-decoration: none; }
+  .expect { margin-top: 8px; font-size: 13px; color: var(--muted); }
+  .grid { display: grid; grid-template-columns: 1fr 1.4fr; gap: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .card h2 { font-size: 14px; margin: 0 0 10px; } .card h3 { font-size: 12px; color: var(--muted); margin: 12px 0 6px; text-transform: uppercase; letter-spacing: .05em; }
+  ul.plain { list-style: none; padding: 0; margin: 0; } ul.plain li { padding: 5px 0; border-bottom: 1px dashed var(--line); font-size: 14px; }
+  .tag { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px; margin-right: 6px; }
+  .tag.g { color: var(--graph); border: 1px solid var(--graph); } .tag.s { color: var(--search); border: 1px solid var(--search); }
+  .why { color: var(--muted); font-size: 12px; font-family: var(--mono); }
+  .src { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
+  .src.hl { outline: 2px solid var(--accent); }
+  .src .top { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+  .bar { flex: 0 0 90px; height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; } .bar i { display: block; height: 100%; background: var(--accent); }
+  .src pre { white-space: pre-wrap; font: 13px/1.45 var(--mono); color: var(--muted); margin: 8px 0 0; max-height: 9.5em; overflow: auto; }
+  .claim { display: flex; gap: 8px; padding: 6px 0; border-bottom: 1px dashed var(--line); font-size: 14px; }
+  .claim .m { font-weight: 700; } .claim.ok .m { color: var(--ok); } .claim.no .m { color: var(--bad); } .claim.no .x { text-decoration: line-through; color: var(--muted); }
+  .muted { color: var(--muted); } footer { color: var(--muted); font-size: 12px; margin-top: 16px; }
+  @media (max-width: 860px) { .grid, .steps { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>KB console</h1>
+  <span class="sub">How an agent gets an answer from Confluence: graph-first retrieval, checks, a local model, and verification of every sentence</span>
+</header>
+<main>
+  <section class="ask">
+    <textarea id="q" placeholder="Ask what an engineer would ask the Requirement Agent…"></textarea>
+    <div class="row">
+      <select id="ex" aria-label="Example questions"><option value="">Try an example…</option></select>
+      <span class="seg" role="radiogroup" aria-label="Retrieval route">
+        <label><input type="radio" name="route" value="graph" checked><span>Graph-first</span></label>
+        <label><input type="radio" name="route" value="search"><span>Search only</span></label>
+      </span>
+      <label class="hint"><input type="checkbox" id="agentic"> Retry search on thin evidence</label>
+      <button class="go" id="go">Ask</button>
+      <span class="hint" id="status"></span>
+    </div>
+  </section>
+
+  <div id="out" hidden>
+    <div class="steps">
+      <div class="step"><b>1 · Find pages</b><span>graph + keyword search, live fetch</span><div class="t muted">timed with step 2</div></div>
+      <div class="step"><b>2 · Check &amp; rank</b><span>scans, passages, evidence gate</span><div class="t" id="t1"></div></div>
+      <div class="step"><b>3 · Write answer</b><span>local model, cite every sentence</span><div class="t" id="t2"></div></div>
+      <div class="step"><b>4 · Verify answer</b><span>unsupported sentences removed</span><div class="t" id="t3"></div></div>
+    </div>
+
+    <div class="answer">
+      <span class="pill" id="pill"></span>
+      <p id="final"></p>
+      <div class="muted" id="reason"></div>
+      <div class="expect" id="expect"></div>
+    </div>
+
+    <div class="grid">
+      <div>
+        <div class="card"><h2>Pages chosen</h2>
+          <h3>Knowledge graph (top 3)</h3><ul class="plain" id="gpages"></ul>
+          <h3>Keyword search</h3><ul class="plain" id="spages"></ul>
+          <h3>Withheld by security scans</h3><ul class="plain" id="withheld"></ul>
+        </div>
+        <div class="card" style="margin-top:16px"><h2>Answer check</h2><div id="claims"></div></div>
+      </div>
+      <div class="card"><h2>Evidence the model saw</h2><div id="sources"></div></div>
+    </div>
+    <footer id="foot"></footer>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+let examples = [];
+
+fetch("/api/examples").then(r => r.json()).then(xs => {
+  examples = xs;
+  const ex = $("ex");
+  const group = (label, kind) => {
+    const g = document.createElement("optgroup"); g.label = label;
+    xs.forEach((x, i) => { if (x.kind === kind) { const o = document.createElement("option"); o.value = i; o.textContent = x.question; g.appendChild(o); } });
+    ex.appendChild(g);
+  };
+  group("Answerable", "answer"); group("Not in the knowledge base (should refuse)", "trap");
+});
+$("ex").onchange = e => { if (e.target.value !== "") $("q").value = examples[e.target.value].question; };
+
+function withCites(text) {  // [S1] -> clickable, highlights that passage
+  return esc(text).replace(/\[(S\d+)\]/g, '<a class="cite" data-s="$1">[$1]</a>');
+}
+
+async function ask() {
+  const q = $("q").value.trim(); if (!q) return;
+  const route = document.querySelector('input[name=route]:checked').value;
+  $("go").disabled = true; $("status").textContent = "Working… (the first question loads the models)";
+  try {
+    const r = await fetch("/api/ask", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({question: q, route, agentic: $("agentic").checked})});
+    if (!r.ok) throw new Error(await r.text());
+    show(await r.json(), q);
+    $("status").textContent = "";
+  } catch (e) { $("status").textContent = "Error: " + e.message; }
+  finally { $("go").disabled = false; }
+}
+
+function show(d, q) {
+  $("out").hidden = false;
+  $("t1").textContent = (d.ms.retrieve / 1000).toFixed(2) + " s"; $("t2").textContent = (d.ms.answer / 1000).toFixed(2) + " s"; $("t3").textContent = (d.ms.check / 1000).toFixed(2) + " s";
+  const st = d.final.status, pill = $("pill");
+  pill.className = "pill " + (st === "answered" ? "ok" : st === "partial" ? "partial" : "refused");
+  pill.textContent = st === "answered" ? "ANSWERED" : st === "partial" ? "PARTLY ANSWERED (unsupported sentences removed)" : "REFUSED";
+  $("final").innerHTML = d.final.answer ? withCites(d.final.answer) : '<span class="muted">No answer shipped.</span>';
+  $("reason").textContent = st === "refused" ? "Why: " + (d.final.refusal || d.retrieval.refusal || "") : "";
+  const ex = examples.find(x => x.question === q);
+  $("expect").innerHTML = ex ? (ex.kind === "trap" ? "Expected: refuse (this is not in the knowledge base)." :
+    `Expected fact: <b>${esc(ex.expect)}</b> (page “${esc(ex.page)}”) — ${d.final.answer.toLowerCase().includes((ex.expect || "").toLowerCase()) ? "✓ in the answer" : "not in the answer"}`) : "";
+  $("gpages").innerHTML = d.route === "search" ? '<li class="muted">Off (search-only route)</li>' :
+    (d.graph_pages.map(p => `<li><span class="tag g">GRAPH</span>${esc(p.title)}<div class="why">${esc(p.why.join(" · "))}</div></li>`).join("") || '<li class="muted">No graph match</li>');
+  $("spages").innerHTML = d.search_pages.map(t => `<li><span class="tag s">SEARCH</span>${esc(t)}</li>`).join("") || '<li class="muted">None</li>';
+  $("withheld").innerHTML = d.withheld.map(w => `<li>${esc(w.title)} <span class="muted">(${esc(w.verdict)})</span></li>`).join("") || '<li class="muted">None</li>';
+  $("sources").innerHTML = d.retrieval.sources.map(s => `<div class="src" id="src-${s.label}"><div class="top"><b>${s.label}</b><span>${esc(s.title)}</span>
+      <span class="bar" title="relevance ${s.relevance}"><i style="width:${Math.round((s.relevance || 0) * 100)}%"></i></span><span class="why">${(s.relevance ?? 0).toFixed(2)}</span></div>
+      <pre>${esc(s.text)}</pre></div>`).join("") || `<p class="muted">No evidence passed: ${esc(d.retrieval.refusal || "")}</p>`;
+  $("claims").innerHTML = d.final.claims.map(c => `<div class="claim ${c.ok ? "ok" : "no"}"><span class="m">${c.ok ? "✓" : "✗"}</span>
+      <span><span class="x">${withCites(c.text)}</span>${c.ok ? "" : `<div class="why">${esc(c.why.join("; "))}</div>`}</span></div>`).join("")
+      || '<p class="muted">Nothing to check (no answer was written).</p>';
+  $("foot").textContent = `Answer model ${d.model} · re-ranker ${d.reranker} · ${d.tokens.calls} model calls · ${d.tokens.in} tokens in, ${d.tokens.out} out · route: ${d.route === "search" ? "search only" : "graph-first"}`
+    + ((d.passes || []).length > 1 ? ` · ${d.passes.length} search passes: ` + d.passes.slice(1).map(p => `“${p.query}” → ${p.status}`).join(", ") : "");
+  document.querySelectorAll(".cite").forEach(a => a.onclick = () => {
+    document.querySelectorAll(".src").forEach(x => x.classList.remove("hl"));
+    const el = $("src-" + a.dataset.s); if (el) { el.classList.add("hl"); el.scrollIntoView({behavior: "smooth", block: "center"}); }
+  });
+}
+$("go").onclick = ask;
+const qs = new URLSearchParams(location.search);  // shareable demo links: ?q=...&route=search
+if (qs.get("route") === "search") document.querySelector('input[value=search]').checked = true;
+if (qs.get("q")) { $("q").value = qs.get("q"); ask(); }
+$("q").addEventListener("keydown", e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) ask(); });
+</script>
+</body>
+</html>

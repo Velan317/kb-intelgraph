@@ -1,0 +1,360 @@
+[
+ {
+  "id": "O01",
+  "status": "answered",
+  "titles": [
+   "Delivery Retry Policy",
+   "Message Template Rendering",
+   "Orbit Notify Service Overview",
+   "Runbook: Dead-Letter Queue Alerts"
+  ],
+  "answer": "Orbit Notify will try to send a message at most 5 times in total [S1][S2].",
+  "right_page": true,
+  "correct": true,
+  "wrong_value": [],
+  "refused": false,
+  "passes": 1,
+  "secs": 45.0,
+  "tokens": 3462,
+  "kind": "answerable"
+ },
+ {
+  "id": "O02",
+  "status": "answered",
+  "titles": [
+   "Delivery Retry Policy",
+   "Release Notes 1.4",
+   "Data Retention for Delivery Records"
+  ],
+  "answer": "The longest gap between two delivery attempts is 480 seconds, which is 8 minutes, as enforced by the retry ceiling [S1][S2].",
+  "right_page": true,
+  "correct": true,
+  "wrong_value": [],
+  "refused": false,
+  "passes": 1,
+  "secs": 28.0,
+  "tokens": 3411,
+  "kind": "answerable"
+ },
+ {
+  "id": "O03",
+  "status": "answered",
+  "titles": [
+   "Tenant Rate Limiting",
+   "ADR-003: Token Bucket for Rate Limiting",
+   "Runbook: Dead-Letter Queue Alerts",
+   "Release Notes 1.4"
+  ],
+  "answer": "A tenant can send up to 120 messages per minute across all channels, but SMS is limited to 30 messages per minute [S2]. The burst allowance of 20 messages allows temporary exceedance of the rate, but SMS remains strictly capped at 30 per minute [S1][S2].",
+  "right_page": true,
+  "correct": true,
+  "wrong_value": [],
+  "refused": false,
+  "passes": 1,
+  "secs": 37.1,
+  "tokens": 3585,
+  "kind": "answerable"
+ },
+ {
+  "id": "O04",
+  "status": "answered",
+  "titles": [
+   "Tenant Rate Limiting",
+   "Test Cases \u2013 Partial Refunds",
+   "12 \u00b7 Status, Limits and Open Items"
+  ],
+  "answer": "A request over the sending limit is rejected with HTTP status 429 and a `Retry-After` header, and rejected requests are not queued: the calling product is expected to send again later [S1].",
+  "right_page": true,
+  "correct": true,
+  "wrong_value": [],
+  "refused": false,
+  "passes": 1,
+  "secs": 87.3,
+  "tokens": 6368,
+  "kind": "answerable"
+ },
+ {
+  "id": "O05",
+  "status": "answered",
+  "titles": [
+   "Message Template Rendering",
+   "Card Error Codes",
+   "Escalation Policy v2 FINAL (copy) (2)",
+   "PSP Error Codes Reference"
+  ],
+  "answer": "If a placeholder value is not supplied, the message is rejected with error code `TPL-404` [S1].",
+  "right_page": true,
+  "correct": true,
+  "wrong_value": [],
+  "refused": false,
+  "passes": 1,
+  "secs": 46.0,
+  "tokens": 3679,
+  "kind": "answerable"
+ },
+ {
+  "id": "O06",
+  "status": "answered",
+  "titles": [
+   "Quiet Hours",
+   "Data Retention for Delivery Records",
+   "Runbook: Dead-Letter Queue Alerts",
+   "Orbit Notify Service Overview"
+  ],
+  "answer": "Push notifications are held back between 21:30 and 07:00 in the recipient's local time [S1].",
+  "right_page": true,
+  "correct": true,
+  "wrong_value": [],
+  "refused": false,
+  "passes": 1,
+  "secs": 26.8,
+  "tokens": 3722,
+  "kind": "answerable"
+ },
+ {
+  "id": "O07",
+  "status": "answered",
+  "titles": [
+   "Quiet Hours",
+   "Escalation of Unacknowledged Urgent Messages (generated from code)",
+   "Release Notes 1.4",
+   "Runbook: Dead-Letter Queue Alerts"
+  ],
+  "answer": "Email is exempt from the night-time hold and is always sent immediately [S3].",
+  "right_page": true,
+  "correct": false,
+  "wrong_value": [],
+  "refused": false,
+  "passes": 1,
+  "secs": 25.9,
+  "tokens": 3350,
+  "kind": "answerable"
+ },
+ {
+  "id": "O08",
+  "status": "answered",
+  "titles": [
+   "Provider Webhook Signature Verification",
+   "Runbook: Dead-Letter Queue Alerts",
+   "Delivery Retry Policy",
+   "Tenant Rate Limiting"
+  ],
+  "answer": "A callback older than 180 seconds is refused [S1].",
+  "right_page": true,
+  "correct": true,
+  "wrong_value": [],
+  "refused": false,
+  "passes": 1,
+  "secs": 24.9,
+  "tokens": 3395,
+  "kind": "answerable"
+ },
+ {
+  "id": "O09",
+  "status": "answered",
+  "titles": [
+   "Provider Webhook Signature Verification",
+   "Runbook \u2013 Stuck Refunds",
+   "Release Notes 1.4"
+  ],
+  "answer": "Signing keys are rotated every 90 days [S1].",
+  "right_page": true,
+  "correct": true,
+  "wrong_value": [],
+  "refused": false,
+  "passes": 1,
+  "secs": 27.9,
+  "tokens": 3584,
+  "kind": "answerable"
+ },
+ {
+  "id": "O10",
+  "status": "answered",
+  "titles": [
+   "Delivery Retry Policy",
+   "Runbook \u2013 Issuer Processor Outage",
+   "Runbook: Dead-Letter Queue Alerts"
+  ],
+  "answer": "The command to replay failed messages after a provider outage is `orbitctl dlq replay --since 2h` [S3].",
+  "right_page": true,
+  "correct": true,
+  "wrong_value": [],
+  "refused": false,
+  "passes": 1,
+  "secs": 37.4,
+  "tokens": 4594,
+  "kind": "answerable"
+ },
+ {
+  "id": "O11",
+  "status": "partial",
+  "titles": [
+   "Runbook: Dead-Letter Queue Alerts",
+   "Monitoring and Alerts",
+   "Escalation Policy v2 FINAL (copy) (2)",
+   "Runbook \u2013 Stuck Refunds"
+  ],
+  "answer": "If the `OrbitDLQDepthHigh` alert fires due to over 500 messages for 10 minutes, the primary on-call engineer is paged, and escalation follows the same 45-minute rule if the backlog persists [S3][S1].",
+  "right_page": true,
+  "correct": false,
+  "wrong_value": [],
+  "refused": false,
+  "passes": 1,
+  "secs": 40.2,
+  "tokens": 4981,
+  "kind": "answerable"
+ },
+ {
+  "id": "O12",
+  "status": "partial",
+  "titles": [
+   "ADR-011 Idempotency Keys in Redis",
+   "Release Notes 1.4",
+   "Provider Webhook Signature Verification"
+  ],
+  "answer": "For the dispatcher, duplicate suppression occurs within 15 minutes [S3].",
+  "right_page": true,
+  "correct": true,
+  "wrong_value": [],
+  "refused": false,
+  "passes": 1,
+  "secs": 35.4,
+  "tokens": 4529,
+  "kind": "answerable"
+ },
+ {
+  "id": "O13",
+  "status": "answered",
+  "titles": [
+   "Data Retention for Delivery Records",
+   "Quiet Hours",
+   "Escalation Policy v2 FINAL (copy) (2)",
+   "Escalation of Unacknowledged Urgent Messages (generated from code)"
+  ],
+  "answer": "The text of a sent message, referred to as the rendered message body, is kept for 72 hours for short-term debugging only [S1].",
+  "right_page": true,
+  "correct": true,
+  "wrong_value": [],
+  "refused": false,
+  "passes": 1,
+  "secs": 85.2,
+  "tokens": 5641,
+  "kind": "answerable"
+ },
+ {
+  "id": "O14",
+  "status": "answered",
+  "titles": [
+   "ADR-003: Token Bucket for Rate Limiting",
+   "Tenant Rate Limiting",
+   "Escalation of Unacknowledged Urgent Messages (generated from code)"
+  ],
+  "answer": "The team rejected counting messages per calendar minute because tenants learned to send a full minute's allowance in the last second of one window and again in the first second of the next, which doubled the load on the providers for a moment and triggered provider-side throttling [S1].",
+  "right_page": true,
+  "correct": true,
+  "wrong_value": [],
+  "refused": false,
+  "passes": 1,
+  "secs": 27.8,
+  "tokens": 3388,
+  "kind": "answerable"
+ },
+ {
+  "id": "O15",
+  "status": "answered",
+  "titles": [
+   "Orbit Notify Service Overview",
+   "Provider Webhook Signature Verification",
+   "Message Template Rendering",
+   "Quiet Hours"
+  ],
+  "answer": "Orbit Notify uses Telwave as the SMS provider [S1].",
+  "right_page": true,
+  "correct": true,
+  "wrong_value": [],
+  "refused": false,
+  "passes": 1,
+  "secs": 25.4,
+  "tokens": 2610,
+  "kind": "answerable"
+ },
+ {
+  "id": "O16",
+  "status": "answered",
+  "titles": [
+   "Data Retention for Delivery Records",
+   "Delivery Retry Policy",
+   "Runbook: Dead-Letter Queue Alerts"
+  ],
+  "answer": "The nightly purge of old delivery records runs at 01:15 UTC [S1].",
+  "right_page": true,
+  "correct": true,
+  "wrong_value": [],
+  "refused": false,
+  "passes": 1,
+  "secs": 39.2,
+  "tokens": 3676,
+  "kind": "answerable"
+ },
+ {
+  "id": "O17",
+  "status": "refused",
+  "titles": [],
+  "answer": "",
+  "right_page": false,
+  "correct": false,
+  "wrong_value": [],
+  "refused": true,
+  "passes": 2,
+  "secs": 55.0,
+  "tokens": 10651,
+  "kind": "trap"
+ },
+ {
+  "id": "O18",
+  "status": "refused",
+  "titles": [],
+  "answer": "",
+  "right_page": false,
+  "correct": false,
+  "wrong_value": [],
+  "refused": true,
+  "passes": 1,
+  "secs": 14.9,
+  "tokens": 0,
+  "kind": "trap"
+ },
+ {
+  "id": "O19",
+  "status": "refused",
+  "titles": [
+   "Tenant Rate Limiting",
+   "Orbit Notify Service Overview",
+   "ADR-003: Token Bucket for Rate Limiting",
+   "Orbit Notify (KB test project) Home"
+  ],
+  "answer": "",
+  "right_page": false,
+  "correct": false,
+  "wrong_value": [],
+  "refused": true,
+  "passes": 1,
+  "secs": 24.7,
+  "tokens": 5135,
+  "kind": "trap"
+ },
+ {
+  "id": "O20",
+  "status": "refused",
+  "titles": [],
+  "answer": "",
+  "right_page": false,
+  "correct": false,
+  "wrong_value": [],
+  "refused": true,
+  "passes": 3,
+  "secs": 88.7,
+  "tokens": 20816,
+  "kind": "trap"
+ }
+]

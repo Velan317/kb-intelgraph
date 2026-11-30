@@ -1,0 +1,40 @@
+# Databricks Apps runtime config (docs: dev-tools/databricks-apps/app-runtime). Not run in a shell, so
+# only DATABRICKS_APP_PORT is substituted in `command`; everything else comes from `env` below.
+command: ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "$DATABRICKS_APP_PORT", "--workers", "1"]
+env:
+  - name: KB_EMBEDDING_BACKEND
+    value: "local"
+  - name: KB_MODEL_THREADS
+    value: "2"                      # Medium size = 2 vCPU
+  - name: KB_POLICY_PATH
+    value: "data/zerotrust_policy.json"
+  - name: KB_SIGNING_KEY            # secret resource: HMAC key shared with the calling agents
+    valueFrom: "kb-signing-key"
+  - name: KB_AGENT_PRINCIPALS       # secret resource: {"<agent service principal>": "<agent name>", ...}
+    valueFrom: "kb-agent-principals"
+  - name: KB_ASSET_VOLUME           # UC volume resource, read-only: models/, vectors.db, graph.db (CR-08 / D-15 open)
+    valueFrom: "kb-assets"
+  - name: KB_AUDIT_VOLUME           # UC volume resource, writable: audit/ only
+    valueFrom: "kb-audit"
+  # Durable audit chain in Lakebase (recommended; otherwise a local chain is copied to the volume).
+  # Attach the Lakebase database as resource "kb-lakebase"; the app's service principal needs a role on it.
+  # - name: LAKEBASE_HOST
+  #   valueFrom: "kb-lakebase"
+  # - name: LAKEBASE_DATABASE
+  #   value: "databricks_postgres"
+  # - name: LAKEBASE_USER
+  #   value: "<the app service principal's client id>"
+  # - name: LAKEBASE_ENDPOINT_NAME
+  #   value: "<lakebase instance name>"
+  # Optional, off by default (needs resource "kb-llm" in databricks.yml: CAN_QUERY on the serving endpoint).
+  # `valueFrom: "kb-llm"` would give the bare endpoint name; these two settings need a prefix, so the name
+  # is written out here and must match the resource. Calls use the app's own service principal.
+  - name: KB_LLM                  # agentic search: /api/read with "agentic": true may retry with rewritten search words
+    value: "databricks:databricks-qwen3-next-80b-a3b-instruct"
+  - name: KB_RERANKER             # passages scored by the model on EVERY read (cost and latency on every request)
+    value: "llm:databricks-qwen3-next-80b-a3b-instruct"
+  # - name: KB_AGENTIC_PASSES       # extra passes per agentic read: 0-2, default 2
+  #   value: "2"
+health_check:
+  path: /api/health
+  timeout_seconds: 300              # first start copies the models from the volume

@@ -1,0 +1,620 @@
+{
+ "about": "Independent held-out question set written 2026-11-26 by an independent agent with no access to the system under test. Answerable items F01-F40 take one page each, in order, from heldout2_pages.json (60 seeded-random page ids: 62844650, 59717017, 13465117, 77642604, 81792422, 18429387, 40490770, 45345554, 79226054, 34025218, 78492022, 77978182, 41263221, 20846613, 55594942, 48134425, 35938921, 69790245, 92877595, 23192330, 68924896, 80308218, 72074503, 55379167, 54233077, 84607943, 50812890, 51354612, 32478681, 64686699, 18166247, 72517385, 87481793, 35217024, 86353371, 91286878, 93106911, 21254436, 48883601, 75733023, 54716456, 36283676, 67958646, 50516502, 36801190, 13893385, 56654585, 41330243, 12656204, 28963691, 61116608, 47068681, 29973205, 23762725, 23997381, 33096597, 77621994, 47526045, 93142880, 97803224); the first 40 pages were all usable, so none were skipped. Each fact is copied verbatim from its page; fact_other_pages counts other pages in the 914-page KB containing the fact (case-insensitive). Styles: 10 each of paraphrase, loose-name, component, long-request. Traps F41-F50 ask for details on covered topics that appear on no page; absent_terms verified absent from all 914 pages. Verified by heldout2_check.py.",
+ "items": [
+  {
+   "id": "F01",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "Which GitLab issue number is linked for letting engineers push themselves into a particular experiment variant during UAT and staging checks?",
+   "page": "62844650",
+   "title": "Experimentation Framework Roadmap",
+   "facts": [
+    "579133"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "F02",
+   "kind": "answer",
+   "style": "loose-name",
+   "question": "The onboarding doc for new DB reviewers mentions a PostgreSQL book we have a licensed copy of. Which book is it?",
+   "page": "59717017",
+   "title": "Database Reviewer Guidelines",
+   "facts": [
+    "The Art of PostgreSQL"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "F03",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "Our migration pipeline report showed the database growing slightly after a migration that shouldn't change size. What size bump is typically seen in that case?",
+   "page": "13465117",
+   "title": "Database migration pipeline",
+   "facts": [
+    "8.00 KiB"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "F04",
+   "kind": "answer",
+   "style": "component",
+   "question": "When a transaction only touches rows of a single table, which ActiveRecord transaction block do our guidelines recommend calling instead of ApplicationRecord?",
+   "page": "77642604",
+   "title": "Transaction guidelines",
+   "facts": [
+    "Model.transaction"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "F05",
+   "kind": "answer",
+   "style": "component",
+   "question": "In the daily partitioning example, what value is retain_detached_partitions_for set to?",
+   "page": "81792422",
+   "title": "Date range partitioning",
+   "facts": [
+    "2.days"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "F06",
+   "kind": "answer",
+   "style": "component",
+   "question": "What target duration does the :high request urgency correspond to for the Rails request apdex SLI?",
+   "page": "18429387",
+   "title": "Rails request SLIs (service level indicators)",
+   "facts": [
+    "0.25s"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "F07",
+   "kind": "answer",
+   "style": "long-request",
+   "question": "We're updating our node selectors and tolerations ahead of the kubeadm change that drops the old 'master' naming. What is the new label key that replaces node-role.kubernetes.io/master on control plane nodes?",
+   "page": "40490770",
+   "title": "KEP-2067: Rename the kubeadm \"master\" label and taint",
+   "facts": [
+    "node-role.kubernetes.io/control-plane"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "F08",
+   "kind": "answer",
+   "style": "component",
+   "question": "For the Backstage Okta provider, which annotation does the emailMatchingUserEntityAnnotation resolver compare against the user's email?",
+   "page": "45345554",
+   "title": "Okta Authentication Provider",
+   "facts": [
+    "okta.com/email"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "F09",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "Under our plugin package naming convention, which package is meant to hold the isomorphic, platform-agnostic models and clients for a plugin?",
+   "page": "79226054",
+   "title": "ADR011: Plugin Package Structure",
+   "facts": [
+    "x-common"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "F10",
+   "kind": "answer",
+   "style": "component",
+   "question": "If I don't set indexPath on the root HTTP router, where do unmatched requests get forwarded by default?",
+   "page": "34025218",
+   "title": "Root Http Router Service",
+   "facts": [
+    "/api/app"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "F11",
+   "kind": "answer",
+   "style": "loose-name",
+   "question": "In the permissions tutorial's todo-list sample app, which endpoint is used to edit an existing todo item?",
+   "page": "78492022",
+   "title": "1. Tutorial setup",
+   "facts": [
+    "PUT /todos"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "F12",
+   "kind": "answer",
+   "style": "long-request",
+   "question": "I'm building a CI check that registers catalog locations but must not persist anything, only validate and show which entities would be created. Which query parameter on the add-location call makes it a validation-only run?",
+   "page": "77978182",
+   "title": "API",
+   "facts": [
+    "?dryRun=true"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "F13",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "The on-prem Docker registry service that Docker ships for enterprises comes bundled as part of which product?",
+   "page": "41263221",
+   "title": "Docker terminology",
+   "facts": [
+    "Docker Datacenter"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "F14",
+   "kind": "answer",
+   "style": "loose-name",
+   "question": "Per the Chef accounts runbook, what command do I run on the Chef server to create a new user?",
+   "page": "20846613",
+   "title": "Managing Chef User Accounts",
+   "facts": [
+    "chef-server-ctl user-create"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "F15",
+   "kind": "answer",
+   "style": "component",
+   "question": "In the HPA v2 GA graduation, what was the Disabled select-policy value renamed to?",
+   "page": "55594942",
+   "title": "Graduate v2beta2 Autoscaling API to GA",
+   "facts": [
+    "ScalingDisabled"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "F16",
+   "kind": "answer",
+   "style": "loose-name",
+   "question": "The container design principles section of the microservices architecture guide suggests a tool for running several processes inside one container. Which tool?",
+   "page": "48134425",
+   "title": "Architecting container and microservice-based applications",
+   "facts": [
+    "Supervisor"
+   ],
+   "fact_other_pages": 3
+  },
+  {
+   "id": "F17",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "What function from the backend plugin API do I use to load backend features conditionally based on system state?",
+   "page": "35938921",
+   "title": "Backend Feature Loaders",
+   "facts": [
+    "createBackendFeatureLoader"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "F18",
+   "kind": "answer",
+   "style": "loose-name",
+   "question": "The Rails/RSpec gotchas page says app/assets breaks in production for some non-precompiled images. Which folder should those go in instead?",
+   "page": "69790245",
+   "title": "Gotchas",
+   "facts": [
+    "lib/assets"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "F19",
+   "kind": "answer",
+   "style": "long-request",
+   "question": "Gitaly is alerting on elevated errors and the version tracker shows builds differing only by build time tag. Which upstream issue says to ignore that tag until it is resolved?",
+   "page": "92877595",
+   "title": "Gitaly error rate is too high",
+   "facts": [
+    "gitlab-org/gitaly#388"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "F20",
+   "kind": "answer",
+   "style": "long-request",
+   "question": "The container registry is alerting that its database load balancer has no healthy replicas. Before deciding severity I need to know the impact: what does the registry do with queries when the replica pool is empty?",
+   "page": "23192330",
+   "title": "ContainerRegistryDBLoadBalancerReplicaPoolSize",
+   "facts": [
+    "all queries are directed to primary"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "F21",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "How are Azure availability zones written in Kubernetes zone labels? Give an example value.",
+   "page": "68924896",
+   "title": "Azure Availability Zones",
+   "facts": [
+    "centralus-1"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "F22",
+   "kind": "answer",
+   "style": "component",
+   "question": "Which class emits the error_response_received event when a Duo Chat streaming request fails?",
+   "page": "80308218",
+   "title": "Logged events",
+   "facts": [
+    "Gitlab::Llm::Chain::Requests::Anthropic"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "F23",
+   "kind": "answer",
+   "style": "long-request",
+   "question": "We want to scale an Indexed Job up and down while it's running for our training workload. What condition must hold between completions and parallelism for the API server to accept the update?",
+   "page": "72074503",
+   "title": "KEP-3715: Elastic Indexed Job",
+   "facts": [
+    "spec.completions=spec.parallelism"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "F24",
+   "kind": "answer",
+   "style": "loose-name",
+   "question": "The Docker app dev workflow chapter mentions how long building the whole eShopOnContainers solution in Linux containers takes. Roughly how long?",
+   "page": "55379167",
+   "title": "Development workflow for Docker apps",
+   "facts": [
+    "22 minutes"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "F25",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "When configuring a GitHub App connection, which field holds the secret used to check incoming webhook payloads?",
+   "page": "54233077",
+   "title": "GitHub connections",
+   "facts": [
+    "webhookSecret"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "F26",
+   "kind": "answer",
+   "style": "long-request",
+   "question": "We've split new tables off into their own decomposed database and locked writes on main. To clear out main's leftover copy of those tables, which rake task do we run after the lock-writes task?",
+   "page": "84607943",
+   "title": "Stand up a new decomposed database",
+   "facts": [
+    "gitlab:db:truncate_legacy_tables:main"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "F27",
+   "kind": "answer",
+   "style": "component",
+   "question": "Which method on the kubernetesAuthStrategyExtensionPoint lets integrators register their own Kubernetes auth strategy?",
+   "page": "50812890",
+   "title": "Kubernetes Authentication Strategies",
+   "facts": [
+    "addAuthStrategy"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "F28",
+   "kind": "answer",
+   "style": "loose-name",
+   "question": "The key takeaways summary of the .NET microservices guide names the key vendors backing Docker containers alongside Microsoft. Which ones?",
+   "page": "51354612",
+   "title": ".NET Microservices Architecture key takeaways",
+   "facts": [
+    "Amazon AWS, Google, and IBM"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "F29",
+   "kind": "answer",
+   "style": "long-request",
+   "question": "We're investigating slow deep-page listing queries and considering the CTE-based optimization. How many index entries does the original, unoptimized offset query read before returning rows?",
+   "page": "32478681",
+   "title": "Offset pagination optimization",
+   "facts": [
+    "OFFSET + LIMIT"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "F30",
+   "kind": "answer",
+   "style": "loose-name",
+   "question": "In the Topology Service Spanner restore runbook, which script performs the restore?",
+   "page": "64686699",
+   "title": "Topology Service Database Restore Runbook",
+   "facts": [
+    "spanner-restore.sh"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "F31",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "Since there's no easy way to know when query statistics were last cleared, which Postgres function can I call to zero them?",
+   "page": "18166247",
+   "title": "How to evaluate load from queries",
+   "facts": [
+    "pg_stat_statements_reset()"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "F32",
+   "kind": "answer",
+   "style": "component",
+   "question": "To avoid storing class names in STI records, which concern can be combined with an enum type column?",
+   "page": "72517385",
+   "title": "Single table inheritance",
+   "facts": [
+    "EnumInheritance"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "F33",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "What is the central file in a cloud native application bundle that defines what the bundle contains?",
+   "page": "87481793",
+   "title": "Cloud Native Application Bundles",
+   "facts": [
+    "bundle.json"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "F34",
+   "kind": "answer",
+   "style": "long-request",
+   "question": "A vulnerability was reported in GitLab Shell and I'm preparing the security merge requests plus backports. In which repository does the fix itself go, as opposed to the main GitLab repository?",
+   "page": "35217024",
+   "title": "Processes for GitLab Shell",
+   "facts": [
+    "gitlab-org/security/gitlab-shell"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "F35",
+   "kind": "answer",
+   "style": "component",
+   "question": "Which worker kicks off ProcessPipelineService automatically when a pipeline is first created?",
+   "page": "86353371",
+   "title": "CI/CD development guidelines",
+   "facts": [
+    "Ci::InitialPipelineProcessWorker"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "F36",
+   "kind": "answer",
+   "style": "long-request",
+   "question": "I'm writing a custom permission rule for catalog entities and want proper type-safety with the catalog backend. Which helper does the catalog plugin export from its alpha entry point for defining such rules?",
+   "page": "91286878",
+   "title": "Defining custom permission rules",
+   "facts": [
+    "createCatalogPermissionRule"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "F37",
+   "kind": "answer",
+   "style": "loose-name",
+   "question": "According to the Duo terms glossary, in which table are the documentation embeddings stored?",
+   "page": "93106911",
+   "title": "GitLab Duo Glossary",
+   "facts": [
+    "vertex_gitlab_docs"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "F38",
+   "kind": "answer",
+   "style": "paraphrase",
+   "question": "Where on disk are the configuration files for the primary DB connection pooler kept?",
+   "page": "21254436",
+   "title": "PGBouncer Primary Database Pool Service",
+   "facts": [
+    "/var/opt/gitlab/pgbouncer"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "F39",
+   "kind": "answer",
+   "style": "loose-name",
+   "question": "The microservices architecture intro lists what's needed to succeed in production. What is the first item on that list?",
+   "page": "48883601",
+   "title": "Microservices architecture",
+   "facts": [
+    "Monitoring and health checks"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "F40",
+   "kind": "answer",
+   "style": "long-request",
+   "question": "An SRE on my team needs to sync and manage apps in Argo CD but must not be able to delete anything. Which Lumos role should they request for that near-full access level?",
+   "page": "75733023",
+   "title": "ArgoCD Service",
+   "facts": [
+    "app.argocd.sre"
+   ],
+   "fact_other_pages": 0
+  },
+  {
+   "id": "F41",
+   "kind": "trap",
+   "style": "component",
+   "question": "What does the retain_partitions_offset option do in a partitioned_by declaration, and what's its default?",
+   "page": null,
+   "title": null,
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "retain_partitions_offset"
+   ]
+  },
+  {
+   "id": "F42",
+   "kind": "trap",
+   "style": "component",
+   "question": "What is ARGOCD_SYNC_TIMEOUT_SECONDS set to on our Argo CD deployment?",
+   "page": null,
+   "title": null,
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "argocd_sync_timeout_seconds"
+   ]
+  },
+  {
+   "id": "F43",
+   "kind": "trap",
+   "style": "component",
+   "question": "How do I use backend.csp.reportOnlyPercent in Backstage to sample CSP violation reports?",
+   "page": null,
+   "title": null,
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "reportonlypercent"
+   ]
+  },
+  {
+   "id": "F44",
+   "kind": "trap",
+   "style": "component",
+   "question": "What value should GITLAB_SHELL_SSH_IDLE_TIMEOUT be set to on GitLab Shell nodes?",
+   "page": null,
+   "title": null,
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "gitlab_shell_ssh_idle_timeout"
+   ]
+  },
+  {
+   "id": "F45",
+   "kind": "trap",
+   "style": "component",
+   "question": "What does the --restore-parallelism flag of the Spanner restore script control?",
+   "page": null,
+   "title": null,
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "restore-parallelism",
+    "spanner_restore_parallelism"
+   ]
+  },
+  {
+   "id": "F46",
+   "kind": "trap",
+   "style": "paraphrase",
+   "question": "What is the maximum number of client connections each PgBouncer node for the primary database accepts?",
+   "page": null,
+   "title": null,
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "max_client_conn",
+    "max client connections"
+   ]
+  },
+  {
+   "id": "F47",
+   "kind": "trap",
+   "style": "paraphrase",
+   "question": "How long does a Chef user's generated password stay valid before it has to be rotated?",
+   "page": null,
+   "title": null,
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "password rotation",
+    "password expir"
+   ]
+  },
+  {
+   "id": "F48",
+   "kind": "trap",
+   "style": "paraphrase",
+   "question": "What's the maximum job duration allowed on the macOS runners before the job VM is killed?",
+   "page": null,
+   "title": null,
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "max job duration",
+    "maximum job duration"
+   ]
+  },
+  {
+   "id": "F49",
+   "kind": "trap",
+   "style": "paraphrase",
+   "question": "What minimum sample size must an experiment reach before we're allowed to conclude it?",
+   "page": null,
+   "title": null,
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "experiment sample size",
+    "minimum sample size for experiments"
+   ]
+  },
+  {
+   "id": "F50",
+   "kind": "trap",
+   "style": "paraphrase",
+   "question": "How long does an Okta sign-in session last in Backstage before users have to sign in again?",
+   "page": null,
+   "title": null,
+   "facts": [],
+   "fact_other_pages": 0,
+   "absent_terms": [
+    "okta session"
+   ]
+  }
+ ]
+}

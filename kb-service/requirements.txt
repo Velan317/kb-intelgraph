@@ -1,0 +1,9 @@
+pydantic>=2.0
+pytest>=8.0
+cryptography>=42.0
+fastembed>=0.9  # local embedding + re-ranking models (kb.local_models); ONNX, CPU, no external API
+pypdf>=7.0  # upload intake: per-page PDF text (kb.file_intake)
+python-docx>=1.2  # upload intake: Word text
+rapidocr_onnxruntime==1.4.4  # OCR for scanned PDFs and page diagrams (kb.ocr); CPU, models inside the wheel, offline
+httpx>=0.28  # local LLM client (kb.generation)
+reportlab>=5.0  # tests only: builds PDF fixtures
