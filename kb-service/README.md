@@ -28,13 +28,13 @@ Nine pipeline stages (M1–M9, numbered after the architecture diagram this was 
 | M8 — Generation | The agent actually writing an answer using an LLM | ✅ Built with a **local** LLM (Ollama, qwen2.5:7b-instruct — nothing leaves the machine), behind 4 hallucination controls: evidence gate → cite-every-sentence prompt → per-sentence verification (citation, verbatim literals, judge) → enforcement (unsupported removed + disclosed, or refuse). The approved production model (CR-12) is still open; it swaps into `kb.generation.chat()` |
 | M9 — Governance | Audit logging, cache invalidation, dependency tracking | ✅ Built & tested |
 | Zero-Trust Gateway | Authenticates/authorizes every agent query to the KB | ✅ Built & tested |
-| Databricks/Lakebase integration | Real production backends for the above | ⚠️ Written against real documented APIs, **never connected to a live workspace** |
+| Databricks/Lakebase integration | Real production backends for the above | ⚠️ Deployed as an app to a Databricks dev workspace (2026-11-30); the scheduled refresh job has not run there yet |
 
-**Accuracy:** being re-measured; no figures are quoted in this README. Results will be recorded in the evaluation workspace (`~/Projects/kb-intelgraph-eval`; open observations in `orbit/OBSERVATIONS.md`).
+**Accuracy:** no figures are quoted in this README. Results are in `eval/` in this repository (open observations in `eval/orbit/OBSERVATIONS.md`).
 
-**Test suite: 273 tests, all passing** (2026-11-30, `KB_EMBEDDING_BACKEND=hash PYTHONPATH=src pytest tests`; the ClamAV tests need `clamd` running; the model tests download ~150 MB of local models once). Every module has a runnable self-check in addition to its test file.
+**Test suite: 293 tests, all passing** (2026-11-30, `KB_EMBEDDING_BACKEND=hash PYTHONPATH=src pytest tests`; the ClamAV tests need `clamd` running; the model tests download ~150 MB of local models once). Every module has a runnable self-check in addition to its test file.
 
-**What would make a manager nervous, said plainly:** nothing here has touched a real Databricks workspace or a real LLM. It's a fully working, well-tested *design proof* — the logic, the security model, and the interfaces are real and would plug into production Databricks services with a backend swap, not a rewrite. But "runs on my laptop against fixture data" and "runs in production against the client's real documents" are two different claims, and only the first one is true today.
+**What would make a manager nervous, said plainly:** the Databricks side has run only as an app in a dev workspace, and nothing here has touched a real LLM. It's a fully working, well-tested *design proof* — the logic, the security model, and the interfaces are real and would plug into production Databricks services with a backend swap, not a rewrite. But "runs on my laptop against fixture data" and "runs in production against the client's real documents" are two different claims, and only the first one is true today.
 
 ---
 
@@ -100,7 +100,7 @@ This is the most important section for understanding what you're actually lookin
 | Audit trail (M9) | A real cryptographic hash chain (tamper-evident) with optional digital signing | Currently a local file — production would write this to Databricks' Lakebase database |
 | Zero-trust security | Real certificate-based identity verification (the same cryptographic standard, SPIFFE, that companies like Google use internally), real access-control policy, real revocation | Runs as one program on one machine — a real deployment needs the search index to be a genuinely separate, network-isolated service, not code in the same process |
 | Vector search (M6) | Real, correct search logic (ranking, filtering, combining with keyword search) | The "AI understanding" of document meaning is currently a mathematical stand-in (word-overlap hashing), not a real language-understanding AI model — swapping in a real one is a backend change, not a rewrite, but it hasn't happened because no AI model has been approved for this project yet |
-| Databricks/Lakebase modules | Real code, written against Databricks' actual published documentation and verified against the real software libraries | Never connected to an actual Databricks workspace — this machine doesn't have one. Untested in the sense that matters: nobody has watched it actually talk to a live server |
+| Databricks/Lakebase modules | Real code, written against Databricks' actual published documentation and verified against the real software libraries | Deployed as an app to a Databricks dev workspace (2026-11-30). The scheduled job has not run there yet |
 | Scale | Tested and correct at the scale of a small pilot (tens of thousands of documents) | Not yet tested at "hundreds of millions of documents" scale — that requires the real Databricks backends above, not more work on this code |
 
 **The short version to repeat to your manager:** the *design* is production-grade and the *logic* is genuinely tested. The *infrastructure it's meant to run on* hasn't been connected yet, and one piece (the AI model itself) is still waiting on a company-wide decision outside this team's control.
@@ -136,7 +136,7 @@ src/kb/
 ├── fixtures/                                     Sample test documents (safe, synthetic)
 └── metrics.py, generate_dashboard.py             Pipeline health dashboard generator
 
-tests/            One test file per module — 273 tests (2026-11-30)
+tests/            One test file per module — 293 tests (2026-11-30)
 requirements.txt  Core dependencies
 requirements-databricks.txt   Only needed once a real Databricks workspace exists
 ```
