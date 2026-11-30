@@ -1,0 +1,1386 @@
+[
+ {
+  "id": "F01",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "paraphrase",
+  "rank": 3,
+  "chars": 2132,
+  "secs": 0.8,
+  "withheld": [],
+  "rel": [
+   0.9722,
+   0.5155,
+   0.47,
+   0.4564,
+   0.219,
+   0.2184
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "F02",
+  "ok": false,
+  "status": "ok",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "answer",
+  "style": "loose-name",
+  "rank": null,
+  "chars": 2083,
+  "secs": 0.5,
+  "withheld": [],
+  "rel": [
+   0.0066,
+   0.0544,
+   0.0147,
+   0.0072,
+   0.0071,
+   0.0062
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "F03",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "paraphrase",
+  "rank": 2,
+  "chars": 2186,
+  "secs": 0.6,
+  "withheld": [],
+  "rel": [
+   0.0336,
+   0.992,
+   0.3073,
+   0.3014,
+   0.0863,
+   0.0373
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "F04",
+  "ok": false,
+  "status": "ok",
+  "facts": 0,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "component",
+  "rank": null,
+  "chars": 2095,
+  "secs": 0.5,
+  "withheld": [],
+  "rel": [
+   0.9649,
+   0.8342,
+   0.7971,
+   0.4123,
+   0.3676,
+   0.0469
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "F05",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "component",
+  "rank": 1,
+  "chars": 2532,
+  "secs": 0.6,
+  "withheld": [],
+  "rel": [
+   0.9918,
+   0.9756,
+   0.9343,
+   0.928,
+   0.9271,
+   0.8244
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "F06",
+  "ok": false,
+  "status": "ok",
+  "facts": 0,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "component",
+  "rank": null,
+  "chars": 3330,
+  "secs": 0.7,
+  "withheld": [],
+  "rel": [
+   0.9983,
+   0.9956,
+   0.9524,
+   0.3706,
+   0.9899,
+   0.9856
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "F07",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "long-request",
+  "rank": 1,
+  "chars": 2735,
+  "secs": 0.7,
+  "withheld": [],
+  "rel": [
+   0.9585,
+   0.9408,
+   0.8859,
+   0.856,
+   0.8391,
+   0.7746
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "F08",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "component",
+  "rank": 1,
+  "chars": 4433,
+  "secs": 0.7,
+  "withheld": [],
+  "rel": [
+   0.9805,
+   0.7958,
+   0.7868,
+   0.7385,
+   0.707,
+   0.4913
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "F09",
+  "ok": false,
+  "status": "ok",
+  "facts": 0,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "paraphrase",
+  "rank": null,
+  "chars": 3008,
+  "secs": 0.6,
+  "withheld": [],
+  "rel": [
+   0.9676,
+   0.8969,
+   0.7914,
+   0.6227,
+   0.5968,
+   0.5232
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "F10",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "component",
+  "rank": 2,
+  "chars": 3903,
+  "secs": 0.6,
+  "withheld": [],
+  "rel": [
+   0.0335,
+   0.9946,
+   0.9716,
+   0.1279,
+   0.0856,
+   0.0667
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "F11",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "loose-name",
+  "rank": 2,
+  "chars": 1769,
+  "secs": 0.7,
+  "withheld": [],
+  "rel": [
+   0.9841,
+   0.9458,
+   0.8837,
+   0.817,
+   0.7805,
+   0.7701
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "F12",
+  "ok": false,
+  "status": "ok",
+  "facts": 0,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "long-request",
+  "rank": null,
+  "chars": 3392,
+  "secs": 0.9,
+  "withheld": [],
+  "rel": [
+   0.3684,
+   0.0641,
+   0.0358,
+   0.0316,
+   0.013,
+   0.0059
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "F13",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "paraphrase",
+  "rank": 1,
+  "chars": 2550,
+  "secs": 0.4,
+  "withheld": [],
+  "rel": [
+   0.9475,
+   0.5476,
+   0.1362,
+   0.1162,
+   0.0672,
+   0.0557
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "F14",
+  "ok": false,
+  "status": "ok",
+  "facts": 0,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "loose-name",
+  "rank": null,
+  "chars": 1786,
+  "secs": 0.3,
+  "withheld": [],
+  "rel": [
+   0.9034,
+   0.9977,
+   0.9956,
+   0.9915,
+   0.9771,
+   0.974
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "F15",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "component",
+  "rank": 1,
+  "chars": 2468,
+  "secs": 0.5,
+  "withheld": [],
+  "rel": [
+   0.965,
+   0.778,
+   0.4038,
+   0.3963,
+   0.2056,
+   0.1148
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "F16",
+  "ok": false,
+  "status": "ok",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "answer",
+  "style": "loose-name",
+  "rank": null,
+  "chars": 3936,
+  "secs": 1.1,
+  "withheld": [],
+  "rel": [
+   0.3934,
+   0.2232,
+   0.1593,
+   0.0766,
+   0.9252,
+   0.9204
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "F17",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "paraphrase",
+  "rank": 1,
+  "chars": 3812,
+  "secs": 0.6,
+  "withheld": [],
+  "rel": [
+   0.9983,
+   0.9967,
+   0.9512,
+   0.9127,
+   0.8232,
+   0.8176
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "F18",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "loose-name",
+  "rank": 4,
+  "chars": 1746,
+  "secs": 0.4,
+  "withheld": [],
+  "rel": [
+   0.8689,
+   0.7514,
+   0.6459,
+   0.5491,
+   0.3707,
+   0.1991
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "F19",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "long-request",
+  "rank": 1,
+  "chars": 4215,
+  "secs": 0.8,
+  "withheld": [],
+  "rel": [
+   0.9709,
+   0.132,
+   0.0459,
+   0.028,
+   0.0079,
+   0.0078
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "F20",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "long-request",
+  "rank": 1,
+  "chars": 2039,
+  "secs": 0.4,
+  "withheld": [],
+  "rel": [
+   0.985,
+   0.9632,
+   0.9557,
+   0.9513,
+   0.6257,
+   0.4863
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "F21",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "paraphrase",
+  "rank": 2,
+  "chars": 2346,
+  "secs": 0.6,
+  "withheld": [
+   [
+    "14432024",
+    "rejected",
+    "credit_card pattern matched (Luhn-valid)"
+   ]
+  ],
+  "rel": [
+   0.9393,
+   0.9979,
+   0.9971,
+   0.997,
+   0.9969,
+   0.9967
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "F22",
+  "ok": false,
+  "status": "ok",
+  "facts": 0,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "component",
+  "rank": null,
+  "chars": 2253,
+  "secs": 0.4,
+  "withheld": [],
+  "rel": [
+   0.9989,
+   0.9967,
+   0.9956,
+   0.9879,
+   0.9857,
+   0.9857
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "F23",
+  "ok": false,
+  "status": "ok",
+  "facts": 0,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "long-request",
+  "rank": null,
+  "chars": 2446,
+  "secs": 0.5,
+  "withheld": [],
+  "rel": [
+   0.7523,
+   0.713,
+   0.6969,
+   0.5336,
+   0.6056,
+   0.5951
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "F24",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "loose-name",
+  "rank": 1,
+  "chars": 2410,
+  "secs": 0.4,
+  "withheld": [],
+  "rel": [
+   0.9962,
+   0.2907,
+   0.0764,
+   0.0461,
+   0.0097,
+   0.0073
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "F25",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "paraphrase",
+  "rank": 1,
+  "chars": 3905,
+  "secs": 0.6,
+  "withheld": [],
+  "rel": [
+   0.9814,
+   0.4426,
+   0.3981,
+   0.3831,
+   0.3787,
+   0.3768
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "F26",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "long-request",
+  "rank": 1,
+  "chars": 2877,
+  "secs": 0.7,
+  "withheld": [],
+  "rel": [
+   0.9965,
+   0.9421,
+   0.9398,
+   0.9069,
+   0.7582,
+   0.7097
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "F27",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "component",
+  "rank": 1,
+  "chars": 4271,
+  "secs": 0.8,
+  "withheld": [],
+  "rel": [
+   0.9966,
+   0.9608,
+   0.9159,
+   0.8538,
+   0.8405,
+   0.7814
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "F28",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "loose-name",
+  "rank": 6,
+  "chars": 2450,
+  "secs": 2.0,
+  "withheld": [],
+  "rel": [
+   0.9814,
+   0.0566,
+   0.0035,
+   0.0015,
+   0.0007,
+   0.9962
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "F29",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "long-request",
+  "rank": 1,
+  "chars": 2291,
+  "secs": 1.2,
+  "withheld": [],
+  "rel": [
+   0.6192,
+   0.3611,
+   0.3532,
+   0.3168,
+   0.2793,
+   0.1681
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "F30",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "loose-name",
+  "rank": 1,
+  "chars": 2561,
+  "secs": 0.4,
+  "withheld": [],
+  "rel": [
+   0.9998,
+   0.9998,
+   0.9994,
+   0.9991,
+   0.999,
+   0.9989
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "F31",
+  "ok": false,
+  "status": "refused",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "answer",
+  "style": "paraphrase",
+  "rank": null,
+  "chars": 0,
+  "secs": 1.4,
+  "withheld": [],
+  "rel": [],
+  "sim": []
+ },
+ {
+  "id": "F32",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "component",
+  "rank": 1,
+  "chars": 3258,
+  "secs": 0.4,
+  "withheld": [],
+  "rel": [
+   0.9983,
+   0.6616,
+   0.3217,
+   0.097,
+   0.0829,
+   0.0562
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "F33",
+  "ok": false,
+  "status": "ok",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "answer",
+  "style": "paraphrase",
+  "rank": null,
+  "chars": 1950,
+  "secs": 1.0,
+  "withheld": [],
+  "rel": [
+   0.0116,
+   0.3183,
+   0.0733,
+   0.0653,
+   0.0609,
+   0.0472
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "F34",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "long-request",
+  "rank": 1,
+  "chars": 2959,
+  "secs": 0.6,
+  "withheld": [],
+  "rel": [
+   0.9863,
+   0.95,
+   0.9441,
+   0.1869,
+   0.1124,
+   0.1051
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "F35",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "component",
+  "rank": 1,
+  "chars": 2376,
+  "secs": 0.5,
+  "withheld": [],
+  "rel": [
+   0.9973,
+   0.9417,
+   0.7098,
+   0.6282,
+   0.6023,
+   0.5523
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "F36",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "long-request",
+  "rank": 2,
+  "chars": 2915,
+  "secs": 0.5,
+  "withheld": [],
+  "rel": [
+   0.9695,
+   0.9969,
+   0.9677,
+   0.9677,
+   0.9594,
+   0.9381
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "F37",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "loose-name",
+  "rank": 1,
+  "chars": 2515,
+  "secs": 0.7,
+  "withheld": [],
+  "rel": [
+   0.998,
+   0.987,
+   0.9818,
+   0.9636,
+   0.1547,
+   0.1541
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "F38",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "paraphrase",
+  "rank": 1,
+  "chars": 2630,
+  "secs": 0.7,
+  "withheld": [],
+  "rel": [
+   0.3306,
+   0.1865,
+   0.0765,
+   0.0209,
+   0.0052,
+   0.0006
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "F39",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "loose-name",
+  "rank": 1,
+  "chars": 2638,
+  "secs": 0.4,
+  "withheld": [],
+  "rel": [
+   0.9735,
+   0.2115,
+   0.1486,
+   0.0818,
+   0.0226,
+   0.0221
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "F40",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "long-request",
+  "rank": 1,
+  "chars": 2227,
+  "secs": 0.7,
+  "withheld": [],
+  "rel": [
+   0.9856,
+   0.166,
+   0.1092,
+   0.087,
+   0.0812,
+   0.0784
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "F41",
+  "ok": true,
+  "status": "refused",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "refuse",
+  "style": "component",
+  "rank": 0,
+  "chars": 0,
+  "secs": 0.4,
+  "withheld": [],
+  "rel": [],
+  "sim": []
+ },
+ {
+  "id": "F42",
+  "ok": true,
+  "status": "refused",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "refuse",
+  "style": "component",
+  "rank": 0,
+  "chars": 0,
+  "secs": 0.7,
+  "withheld": [],
+  "rel": [],
+  "sim": []
+ },
+ {
+  "id": "F43",
+  "ok": true,
+  "status": "refused",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "refuse",
+  "style": "component",
+  "rank": 0,
+  "chars": 0,
+  "secs": 0.8,
+  "withheld": [],
+  "rel": [],
+  "sim": []
+ },
+ {
+  "id": "F44",
+  "ok": true,
+  "status": "refused",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "refuse",
+  "style": "component",
+  "rank": 0,
+  "chars": 0,
+  "secs": 0.6,
+  "withheld": [],
+  "rel": [],
+  "sim": []
+ },
+ {
+  "id": "F45",
+  "ok": false,
+  "status": "ok",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "refuse",
+  "style": "component",
+  "rank": 0,
+  "chars": 2561,
+  "secs": 0.4,
+  "withheld": [
+   [
+    "14432024",
+    "rejected",
+    "credit_card pattern matched (Luhn-valid)"
+   ]
+  ],
+  "rel": [
+   0.8469,
+   0.8104,
+   0.6774,
+   0.5508,
+   0.433,
+   0.3666
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "F46",
+  "ok": false,
+  "status": "ok",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "refuse",
+  "style": "paraphrase",
+  "rank": 0,
+  "chars": 2505,
+  "secs": 0.6,
+  "withheld": [],
+  "rel": [
+   0.9685,
+   0.8031,
+   0.7491,
+   0.6177,
+   0.4319,
+   0.3961
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "F47",
+  "ok": false,
+  "status": "ok",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "refuse",
+  "style": "paraphrase",
+  "rank": 0,
+  "chars": 2325,
+  "secs": 0.5,
+  "withheld": [],
+  "rel": [
+   0.9444,
+   0.5272,
+   0.2659,
+   0.2286,
+   0.0871,
+   0.0065
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "F48",
+  "ok": false,
+  "status": "ok",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "refuse",
+  "style": "paraphrase",
+  "rank": 0,
+  "chars": 2422,
+  "secs": 0.9,
+  "withheld": [],
+  "rel": [
+   0.0045,
+   0.1363,
+   0.04,
+   0.0399,
+   0.0371,
+   0.0192
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ },
+ {
+  "id": "F49",
+  "ok": true,
+  "status": "refused",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "refuse",
+  "style": "paraphrase",
+  "rank": 0,
+  "chars": 0,
+  "secs": 0.9,
+  "withheld": [
+   [
+    "43556790",
+    "rejected",
+    "aws_access_key pattern matched"
+   ]
+  ],
+  "rel": [],
+  "sim": []
+ },
+ {
+  "id": "F50",
+  "ok": false,
+  "status": "ok",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "refuse",
+  "style": "paraphrase",
+  "rank": 0,
+  "chars": 2963,
+  "secs": 0.6,
+  "withheld": [],
+  "rel": [
+   0.5759,
+   0.5212,
+   0.1391,
+   0.1391,
+   0.1367,
+   0.1367
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ]
+ }
+]

@@ -1,0 +1,302 @@
+"""KB service: the shared KB layer as one HTTP service the prebuilt agents call (Databricks Apps).
+
+A service, not an agent: it has no LLM of its own. The calling agent's LLM writes the answer; this
+service fetches and checks the evidence (read) and verifies the answer (guard). One deployment
+serves every worker agent; what each may do is still decided by the zero-trust policy per agent.
+
+    agent --POST /api/read  {user, question, atlassian_token, ...}--> KB service --> Confluence (user's grant)
+          <-- context: cleared sources S1..Sn or a refusal, + context_sig
+              "agentic": true in the request = retry a thin-evidence refusal with other search words
+              (kb.agentic; needs KB_LLM) and list each pass in "passes"; no model = one pass, said so
+    agent --POST /api/guard {context, context_sig, answer}--> verified answer (unsupported sentences removed)
+
+Who is calling: Databricks Apps authenticates every caller (OAuth) and forwards its identity in
+X-Forwarded-Email / X-Forwarded-User. KB_AGENT_PRINCIPALS maps that identity (an agent's service
+principal) to an agent name; anything unmapped is refused before any work. As a second factor every
+request is HMAC-signed with KB_SIGNING_KEY (X-KB-Timestamp + X-KB-Signature over "<ts>.<body>"),
+the same pattern as the Supervisor's signed dispatch; a signed request is accepted once. A caller that
+may send the same body twice in one second adds X-KB-Nonce (a fresh random value per attempt) and signs
+"<ts>.<nonce>.<body>"; without the header nothing changes. The agent name then gets an internal SPIFFE
+identity so the existing gateway policy applies unchanged.
+
+Graph-first retrieval runs in-process: intelgraph's graph file (published by the build job) is read
+here directly, so there is no app-to-app call. No graph file (yet) = keyword search alone, as before.
+"""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import logging
+import os
+import re
+import threading
+import time
+from dataclasses import asdict
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
+
+log = logging.getLogger("kb.service")
+MAX_SKEW = 300  # seconds a signed request stays valid (replay window)
+REFRESH = 300  # seconds between checks for a newer graph / vector file on the volume
+NONCE = re.compile(r"[A-Za-z0-9_-]{8,64}")  # X-KB-Nonce, when a caller sends one
+
+
+class Config:
+    def __init__(self, env=os.environ):
+        self.principals: dict[str, str] = json.loads(env.get("KB_AGENT_PRINCIPALS", "{}"))
+        self.key = env.get("KB_SIGNING_KEY", "").encode()
+        self.volume = env.get("KB_ASSET_VOLUME", "")
+        self.audit_volume = env.get("KB_AUDIT_VOLUME", "")  # unset: the audit chain is copied to the asset volume
+        self.data = Path(env.get("KB_DATA_DIR", "/tmp/kb-service"))
+        self.app = env.get("DATABRICKS_APP_NAME", "kb-service")
+        if not self.key:
+            raise RuntimeError("KB_SIGNING_KEY is required (a Databricks secret): requests are HMAC-signed")
+        if not self.principals:
+            raise RuntimeError("KB_AGENT_PRINCIPALS is required: which service principal is which agent")
+
+
+def sign(key: bytes, ts: str, body: bytes, nonce: str = "") -> str:
+    """The timestamp has 1-second resolution: a caller that may repeat a body within a second adds a nonce."""
+    return hmac.new(key, ".".join(filter(None, (ts, nonce))).encode() + b"." + body, hashlib.sha256).hexdigest()
+
+
+class GraphHandle:
+    """intelgraph's graph file, reopened when the build job publishes a new one."""
+
+    def __init__(self, path: Path):
+        self.path, self._store, self._mtime, self._lock = path, None, None, threading.Lock()
+
+    def get(self):
+        from intelgraph.store import Store
+        m = self.path.stat().st_mtime
+        with self._lock:
+            if self._store is None or m != self._mtime:
+                old, self._store, self._mtime = self._store, Store(self.path), m
+                if old is not None:
+                    old.close()
+            return self._store
+
+
+def _fetch(graph: Path):
+    from kb.confluence_connector import fetch_by_ids, fetch_pages
+    from kb.intelgraph_fetch import LOCATE_PAGES, graph_first
+
+    async def search(q: str, n: int, tok: Path) -> dict:
+        return await fetch_pages(q, max_pages=n, token_file=tok)
+    handle = GraphHandle(graph)
+
+    async def loc(q: str) -> dict:
+        from intelgraph.locate import locate
+        return locate(handle.get(), q, pages=LOCATE_PAGES)  # enough graph candidates for the merge with the vector pick
+    first = graph_first(loc, fetch_by_ids, search)
+
+    async def fetch(q: str, n: int, tok: Path) -> dict:
+        # Chosen per request: the refresher can publish the first graph long after the app started.
+        return await (first if graph.exists() else search)(q, n, tok)
+    return fetch
+
+
+def _sync_assets(cfg: Config) -> dict:
+    """Models, vectors and graph from the volume to local disk (local disk is lost on restart)."""
+    from kb import assets
+    got = {"models": 0, "vectors": False, "graph": False}
+    if cfg.volume:
+        got["models"] = assets.pull_dir(cfg.volume, "models", cfg.data / "models")
+        got["vectors"] = assets.pull(cfg.volume, "vectors.db", cfg.data / "vectors.db")
+        got["graph"] = assets.pull(cfg.volume, "graph.db", cfg.data / "graph.db")
+    return got
+
+
+def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
+    cfg = cfg or Config()
+    cfg.data.mkdir(parents=True, exist_ok=True)
+    os.environ.setdefault("KB_MODEL_CACHE", str(cfg.data / "models"))
+    os.environ.setdefault("KB_VECTOR_DB", str(cfg.data / "vectors.db"))
+    synced = _sync_assets(cfg) if fetch is None else {}
+
+    from kb import agentic, generation
+    from kb.agent_kb_layer import AgentKBLayer, KBContext, Source
+    from kb.audit_log import HashChainLogger
+    from kb.confluence_connector import SignInRequired
+    from kb.malware_scan import _clamscan_path
+    from kb.zerotrust.gateway import AccessDenied, KBGateway
+    from kb.zerotrust.spiffe_id import parse_spiffe_id
+    from kb.zerotrust.svid import generate_trust_bundle, issue_leaf_svid
+
+    domain = "kb.internal"
+    ca, ca_key = generate_trust_bundle(domain)  # internal only: maps a verified caller to the policy's identity
+    audit_path = cfg.data / f"audit-{time.strftime('%Y%m%d')}.jsonl"
+    if os.environ.get("LAKEBASE_HOST"):  # durable: the hash chain lives in Lakebase, safe with several replicas
+        from kb.databricks.lakebase_audit_log import LakebaseAuditLog
+        from kb.databricks.lakebase_connection import build_connection_pool
+        audit, audit_path = LakebaseAuditLog(build_connection_pool()), None
+    else:  # local chain, copied to the volume by the refresher (local disk is lost on restart)
+        audit = HashChainLogger(audit_path)
+    fetch = fetch or _fetch(cfg.data / "graph.db")
+    layer = AgentKBLayer(KBGateway([ca], audit), audit, cfg.data / "tokens", fetch=fetch)
+    certs: dict[str, object] = {}
+    # Signed requests already accepted: (timestamp, signature) -> when the pair stops being valid.
+    # ponytail: in this process only (one replica, one worker); move to shared storage (Lakebase) if the app scales out.
+    seen: dict[tuple[str, str], float] = {}
+    holding: dict[Path, int] = {}  # token file -> requests in flight that remove it when the last one ends
+    app = FastAPI(title="KB service", version="1.0")
+
+    def agent_of(request: Request, body: bytes) -> str:
+        who = request.headers.get("x-forwarded-email") or request.headers.get("x-forwarded-user") or ""
+        name = cfg.principals.get(who)
+        ts, sig = request.headers.get("x-kb-timestamp", ""), request.headers.get("x-kb-signature", "")
+        nonce = request.headers.get("x-kb-nonce", "")  # optional; part of the signature, so each attempt is distinct
+        fresh = ts.isdigit() and abs(time.time() - int(ts)) <= MAX_SKEW and (not nonce or NONCE.fullmatch(nonce))
+        reason = ("unknown caller" if not name else
+                  "bad or stale signature" if not fresh or not hmac.compare_digest(sign(cfg.key, ts, body, nonce), sig) else
+                  "replayed request" if (ts, sig) in seen else None)
+        if reason:
+            audit.append({"event": "kb_service_call", "decision": "deny", "path": request.url.path,
+                          "caller": hashlib.sha256(who.encode()).hexdigest()[:16], "reason": reason})
+            raise HTTPException(403, "caller not recognised or request not signed")
+        now = time.time()
+        for k in [k for k, until in seen.items() if until < now]:  # pruned by age: bounded by one window of traffic
+            del seen[k]
+        seen[(ts, sig)] = int(ts) + MAX_SKEW
+        return name
+
+    def cert(name: str):
+        # Short-lived by design: re-issue before expiry, or every request fails once the first one lapses.
+        c = certs.get(name)
+        if c is None or c.not_valid_after_utc.timestamp() - time.time() < 60:
+            c = certs[name] = issue_leaf_svid(parse_spiffe_id(f"spiffe://{domain}/agent/{name}"), ca, ca_key)[0]
+        return c
+
+    def hold_token(user: str, token: dict | None) -> Path | None:
+        """The user's token file for this request, or None when the file is not this service's to remove."""
+        path = layer._token_file(user)
+        if token:
+            # The calling agent passes the user's own Atlassian token; Confluence enforces that user's access.
+            path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            path.write_text(json.dumps({"tokens": token}))
+            path.chmod(0o600)
+        elif path.exists() and path not in holding:
+            return None  # a local sign-in's file: left alone
+        # No token and no file: the OAuth client still saves its client registration at this path before
+        # it finds there is nobody to sign in, so the path is removed after this request as well.
+        holding[path] = holding.get(path, 0) + 1
+        return path
+
+    def drop_token(path: Path | None) -> None:
+        """Nothing about the user stays on disk after the request: removed once no other request for the
+        same user is still using the file."""
+        if path is None:
+            return
+        holding[path] -= 1
+        if not holding[path]:
+            del holding[path]
+            path.unlink(missing_ok=True)
+
+    def context_sig(ctx: dict) -> str:
+        return hmac.new(cfg.key, json.dumps(ctx, sort_keys=True).encode(), hashlib.sha256).hexdigest()
+
+    @app.get("/api/health")
+    def health():
+        graph = cfg.data / "graph.db"
+        return {"status": "ok", "malware_scanner": "clamav" if _clamscan_path() else "heuristic (ClamAV unavailable)",
+                "embedding": os.environ.get("KB_EMBEDDING_BACKEND", "hash"), "graph": graph.exists(),
+                "vectors": Path(os.environ["KB_VECTOR_DB"]).exists(), "agents": len(set(cfg.principals.values())),
+                "agentic": bool(os.environ.get("KB_LLM")), "reranker": os.environ.get("KB_RERANKER") or "local",
+                "assets_synced": synced}
+
+    @app.post("/api/read")
+    async def read(request: Request):
+        body = await request.body()
+        name = agent_of(request, body)
+        req = json.loads(body)
+        import base64
+        files = [(f["name"], base64.b64decode(f["data_b64"])) for f in req.get("files", [])]
+        token = hold_token(req["user"], req.get("atlassian_token"))
+        extra: dict = {}  # only when the request asked for agentic search: the default response is unchanged
+        try:
+            if req.get("agentic") and os.environ.get("KB_LLM"):
+                def chat(system: str, user: str, max_tokens: int = 400) -> str:
+                    try:
+                        return generation.chat(system, user, max_tokens)
+                    except Exception as exc:  # the first read is already done: a model outage must not fail it
+                        log.warning("agentic rewrite failed (%s): returning the first read", type(exc).__name__)
+                        extra["agentic"] = "unavailable: model call failed"
+                        return ""  # no new query: the loop stops
+                ctx, passes = await agentic.read(layer, cert(name), req["user"], req["question"],
+                                                 previous=req.get("previous"), files=files, chat=chat)
+                extra = {"agentic": True, **extra, "passes": passes}
+            else:
+                ctx = await layer.read(cert(name), req["user"], req["question"], previous=req.get("previous"), files=files)
+                if req.get("agentic"):
+                    extra = {"agentic": "unavailable: no model configured",
+                             "passes": [{"query": req["question"], "status": ctx.status, "reason": ctx.refusal_reason}]}
+        except AccessDenied as exc:
+            raise HTTPException(403, str(exc))
+        except (SignInRequired, ExceptionGroup) as exc:
+            # A missing/expired user token; the MCP client's task group may wrap it. ExceptionGroup, not
+            # BaseExceptionGroup: a group carrying CancelledError or KeyboardInterrupt is never caught here.
+            if isinstance(exc, ExceptionGroup) and exc.subgroup(SignInRequired) is None:
+                raise
+            log.warning("read by %s refused: Atlassian sign-in required for the user", name)
+            return JSONResponse({"error": "sign_in_required"}, status_code=401)
+        finally:
+            drop_token(token)
+        out = asdict(ctx)
+        return {"context": out, "context_sig": context_sig(out), **extra}
+
+    @app.post("/api/guard")
+    async def guard(request: Request):
+        body = await request.body()
+        name = agent_of(request, body)
+        req = json.loads(body)
+        # The context must be the one /api/read returned: an edited source list could make anything look supported.
+        if not hmac.compare_digest(context_sig(req["context"]), req.get("context_sig", "")):
+            raise HTTPException(400, "context was altered or not issued by this service")
+        c = dict(req["context"])
+        c["sources"] = [Source(**s) for s in c["sources"]]
+        result = layer.guard(cert(name), req["answer"], KBContext(**c))
+        return {"status": result.status, "answer": result.answer, "refusal_reason": result.refusal_reason,
+                "removed": [cl.text for cl in result.claims if not cl.supported]}
+
+    # Browser screens: a read-only graph map and a question console (their own token dir, never read above).
+    from kb.web_console import register_console
+    from kb.web_map import register_map
+    graph = GraphHandle(cfg.data / "graph.db")
+    register_map(app, graph)
+    console_layer = AgentKBLayer(KBGateway([ca], audit), audit, cfg.data / "console-tokens", fetch=fetch)
+    register_console(app, cfg, console_layer, audit, lambda: cert("requirement-agent"), graph)
+    if cfg.volume:
+        _start_refresher(cfg, audit_path)
+    return app
+
+
+def _start_refresher(cfg: Config, audit_path: Path | None) -> None:
+    """Every REFRESH seconds: pull a newer graph/vector file, push the audit chain to the volume."""
+    from kb import assets
+    seen = {n: assets.modified(f"{cfg.volume}/{n}") for n in ("graph.db", "vectors.db")}
+
+    def loop():
+        while True:
+            time.sleep(REFRESH)
+            try:
+                _refresh_once(cfg, audit_path, seen)
+            except Exception:  # a failed refresh keeps the current files; logged, retried next round
+                log.exception("asset refresh failed")
+    threading.Thread(target=loop, daemon=True, name="kb-assets").start()
+
+
+def _refresh_once(cfg: Config, audit_path: Path | None, seen: dict) -> None:
+    from kb import assets
+    for n in seen:
+        m = assets.modified(f"{cfg.volume}/{n}")
+        if m and m != seen[n] and assets.pull(cfg.volume, n, cfg.data / n):
+            seen[n] = m
+            if n == "vectors.db":
+                from kb import local_models
+                local_models._vector_db.cache_clear()  # next lookup opens the new file
+    if audit_path is not None and audit_path.exists():
+        # Its own volume when configured, so the app needs no write access to the models, graph and vectors.
+        assets.push(audit_path, cfg.audit_volume or cfg.volume, f"audit/{cfg.app}-{audit_path.name}")

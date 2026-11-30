@@ -1,0 +1,498 @@
+<title>KB Health Loop</title>
+<script type="application/json" id="metrics-data">{"generated_at": "2026-08-28T07:29:55.501580+00:00", "ingestion": {"total_ingested": 9, "by_source": {"jira": 3, "confluence": 3, "git": 3}}, "security_validation": {"verdict_counts": {"cleared": 9}, "findings_by_check": {}, "quarantine_rate": 0.0}, "storage": {"bronze_count": 9, "review_queue_count": 0, "audit_entry_count": 9, "audit_chain_intact": true}, "understanding_and_organization": {"doc_type_counts": {"jira_issue": 3, "confluence_page": 3, "java_source": 1, "yaml_config": 1, "sql_script": 1}, "chunk_counts_by_doctype": {"jira_issue": 9, "confluence_page": 6, "java_source": 4, "yaml_config": 3, "sql_script": 3}, "total_chunks": 25, "vector_routed_chunks": 25, "bm25_routed_chunks": 10, "partition_counts": {"issue-tracker": 3, "documentation": 3, "source-code": 3}, "unique_entities": 19, "linked_artifacts": 2, "relationship_graph": {"jira-PROJ-101": ["confluence-5501"], "jira-PROJ-104": [], "jira-PROJ-108": [], "confluence-5501": ["jira-PROJ-101"], "confluence-5502": [], "confluence-5503": [], "git-AuthenticationService.java": [], "git-application-prod.yaml": [], "git-schema.sql": []}}, "embedding_storage": {"vector_store_size": 25, "embedding_dim": 128}, "retrieval": {"sample_queries": [{"query": "authenticateUser", "query_type": "identifier_lookup", "elapsed_ms": 0.109, "result_count": 3}, {"query": "invalidateSession", "query_type": "identifier_lookup", "elapsed_ms": 0.091, "result_count": 3}, {"query": "How does authentication work?", "query_type": "conceptual", "elapsed_ms": 0.09, "result_count": 3}, {"query": "billing retry idempotency", "query_type": "conceptual", "elapsed_ms": 0.088, "result_count": 3}]}, "dependency_cascade_sample": {"changed_artifact_id": "jira-PROJ-101", "affected_artifact_ids": ["confluence-5501"]}, "synthetic_scale_benchmark": {"points": [{"n_chunks": 1000, "vector_query_ms": 2.85, "bm25_query_ms": 1.18}, {"n_chunks": 10000, "vector_query_ms": 29.11, "bm25_query_ms": 11.52}, {"n_chunks": 50000, "vector_query_ms": 145.06, "bm25_query_ms": 58.52}]}, "_dashboard_read_from": "local_file"}</script>
+
+<style>
+  :root {
+    --surface-page: #fcfcfb;
+    --surface-card: #ffffff;
+    --surface-card-hover: #f5f5f3;
+    --border: #e4e3de;
+    --text-primary: #0b0b0b;
+    --text-secondary: #52514e;
+    --text-muted: #8a8981;
+    --accent: #2a78d6;
+    --accent-ink: #ffffff;
+    --status-good: #0ca30c;
+    --status-warning: #fab219;
+    --status-serious: #ec835a;
+    --status-critical: #d03b3b;
+    --series-1: #2a78d6; /* blue   */
+    --series-2: #eb6834; /* orange */
+    --series-3: #1baf7a; /* aqua   */
+    --series-4: #eda100; /* yellow */
+    --series-5: #e87ba4; /* magenta*/
+    --shadow: 0 1px 2px rgba(11,11,11,0.04), 0 4px 12px rgba(11,11,11,0.05);
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --surface-page: #1a1a19;
+      --surface-card: #232322;
+      --surface-card-hover: #2a2a28;
+      --border: #38372f;
+      --text-primary: #ffffff;
+      --text-secondary: #c3c2b7;
+      --text-muted: #8d8c82;
+      --accent: #3987e5;
+      --accent-ink: #ffffff;
+      --status-good: #0ca30c;
+      --status-warning: #fab219;
+      --status-serious: #ec835a;
+      --status-critical: #d03b3b;
+      --series-1: #3987e5;
+      --series-2: #d95926;
+      --series-3: #199e70;
+      --series-4: #c98500;
+      --series-5: #d55181;
+      --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 4px 16px rgba(0,0,0,0.35);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --surface-page: #1a1a19;
+    --surface-card: #232322;
+    --surface-card-hover: #2a2a28;
+    --border: #38372f;
+    --text-primary: #ffffff;
+    --text-secondary: #c3c2b7;
+    --text-muted: #8d8c82;
+    --accent: #3987e5;
+    --accent-ink: #ffffff;
+    --status-good: #0ca30c;
+    --status-warning: #fab219;
+    --status-serious: #ec835a;
+    --status-critical: #d03b3b;
+    --series-1: #3987e5;
+    --series-2: #d95926;
+    --series-3: #199e70;
+    --series-4: #c98500;
+    --series-5: #d55181;
+    --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 4px 16px rgba(0,0,0,0.35);
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--surface-page);
+    color: var(--text-primary);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.45;
+  }
+  .mono {
+    font-family: ui-monospace, "SF Mono", "Cascadia Code", "Roboto Mono", Menlo, Consolas, monospace;
+  }
+  .eyebrow {
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+  a { color: var(--accent); }
+  a:focus-visible, button:focus-visible, [tabindex]:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .masthead {
+    background: var(--surface-card);
+    border-bottom: 1px solid var(--border);
+    padding: 20px clamp(16px, 4vw, 40px);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .masthead h1 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .masthead .sub {
+    margin-top: 2px;
+    font-size: 13px;
+    color: var(--text-secondary);
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .pill-good { background: color-mix(in srgb, var(--status-good) 16%, transparent); color: var(--status-good); }
+  .pill-critical { background: color-mix(in srgb, var(--status-critical) 16%, transparent); color: var(--status-critical); }
+  .pill::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  main {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: clamp(16px, 4vw, 40px);
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+  }
+  .stat-tile {
+    background: var(--surface-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    box-shadow: var(--shadow);
+  }
+  .stat-tile .label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; }
+  .stat-tile .value { font-size: 26px; font-weight: 700; margin-top: 4px; font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+  .stat-tile .value.small { font-size: 18px; }
+
+  section {
+    background: var(--surface-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px clamp(16px, 3vw, 28px);
+    box-shadow: var(--shadow);
+  }
+  section h2 {
+    margin: 0 0 4px 0;
+    font-size: 16px;
+    font-weight: 700;
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+  }
+  section h2 .module-tag {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent);
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
+    padding: 2px 7px;
+    border-radius: 5px;
+  }
+  section p.desc { margin: 2px 0 16px 0; font-size: 13px; color: var(--text-secondary); max-width: 65ch; }
+
+  .charts-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 24px;
+  }
+  .chart-block { min-width: 0; }
+  .chart-block h3 { margin: 0 0 10px 0; font-size: 12px; font-weight: 700; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.04em; }
+
+  .bar-chart { display: flex; flex-direction: column; gap: 8px; }
+  .bar-row { display: grid; grid-template-columns: 108px 1fr 52px; align-items: center; gap: 10px; font-size: 13px; }
+  .bar-row .bar-label { color: var(--text-secondary); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar-track { position: relative; height: 14px; background: var(--surface-card-hover); border-radius: 999px; overflow: hidden; }
+  .bar-fill { position: absolute; inset: 0 auto 0 0; border-radius: 999px; transition: width 0.4s ease; }
+  .bar-row .bar-value { font-family: ui-monospace, "SF Mono", Menlo, monospace; text-align: right; color: var(--text-primary); }
+
+  .empty-state { font-size: 13px; color: var(--text-muted); padding: 10px 0; }
+
+  table.data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.data-table th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); padding: 0 10px 8px 0; font-weight: 600; }
+  table.data-table td { padding: 7px 10px 7px 0; border-top: 1px solid var(--border); vertical-align: middle; }
+  .qtype-badge { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--surface-card-hover); color: var(--text-secondary); }
+
+  .table-scroll { overflow-x: auto; }
+
+  svg.linechart { width: 100%; height: auto; overflow: visible; }
+  .axis-label { font-size: 10px; fill: var(--text-muted); font-family: ui-monospace, monospace; }
+  .grid-line { stroke: var(--border); stroke-width: 1; }
+  .legend { display: flex; gap: 16px; font-size: 12px; color: var(--text-secondary); margin-top: 10px; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 6px; }
+  .legend-swatch { width: 10px; height: 10px; border-radius: 2px; }
+
+  .cascade-link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 13px;
+    padding: 10px 14px;
+    background: var(--surface-card-hover);
+    border-radius: 8px;
+    flex-wrap: wrap;
+  }
+  .cascade-link .arrow { color: var(--accent); font-weight: 700; }
+
+  footer {
+    font-size: 12px;
+    color: var(--text-muted);
+    text-align: center;
+    padding: 8px 16px 32px;
+  }
+  footer code { background: var(--surface-card-hover); padding: 2px 6px; border-radius: 4px; }
+
+  [data-tooltip] { position: relative; cursor: default; }
+  .tooltip-box {
+    position: fixed;
+    pointer-events: none;
+    background: var(--text-primary);
+    color: var(--surface-page);
+    font-size: 12px;
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-family: ui-monospace, monospace;
+    opacity: 0;
+    transition: opacity 0.1s ease;
+    z-index: 10;
+    white-space: nowrap;
+  }
+  .tooltip-box.visible { opacity: 1; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .bar-fill { transition: none; }
+  }
+</style>
+
+<div class="masthead">
+  <div>
+    <h1>KB Health Loop</h1>
+    <div class="sub">Requirement Agent knowledge base — M1&ndash;M9 pipeline, generated <span id="generated-at" class="mono"></span> &middot; source: <span id="data-source" class="mono"></span></div>
+  </div>
+  <div id="integrity-pill"></div>
+</div>
+
+<main>
+  <div class="stat-grid" id="stat-grid"></div>
+
+  <section>
+    <h2><span class="module-tag">M1&ndash;M2</span> Ingestion &amp; Security Validation</h2>
+    <p class="desc">Every artifact pulled this run, classified by source, then scanned before anything reaches Bronze.</p>
+    <div class="charts-row">
+      <div class="chart-block">
+        <h3>Ingested by source</h3>
+        <div class="bar-chart" id="chart-sources"></div>
+      </div>
+      <div class="chart-block">
+        <h3>Verdict breakdown</h3>
+        <div class="bar-chart" id="chart-verdicts"></div>
+      </div>
+      <div class="chart-block">
+        <h3>Findings by check</h3>
+        <div id="chart-findings"></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="module-tag">M4&ndash;M5</span> Understanding &amp; Organization</h2>
+    <p class="desc">Classification, adaptive chunking, and routing — every chunk goes to the vector store; only Java/SQL/YAML content also goes to BM25.</p>
+    <div class="charts-row">
+      <div class="chart-block">
+        <h3>Chunks by document type</h3>
+        <div class="bar-chart" id="chart-chunks-doctype"></div>
+      </div>
+      <div class="chart-block">
+        <h3>Partitions (LOB / policy tag)</h3>
+        <div class="bar-chart" id="chart-partitions"></div>
+      </div>
+      <div class="chart-block">
+        <h3>Routing</h3>
+        <div class="bar-chart" id="chart-routing"></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="module-tag">M7</span> Retrieval Performance</h2>
+    <p class="desc">Sample queries against the current dataset, plus how the local (non-indexed) vector/BM25 stand-ins scale on synthetic data — the ceiling belongs to the stand-in, not the architecture.</p>
+    <div class="charts-row">
+      <div class="chart-block">
+        <h3>Sample query latency</h3>
+        <div class="table-scroll">
+          <table class="data-table" id="table-queries"></table>
+        </div>
+      </div>
+      <div class="chart-block">
+        <h3>Query latency vs. corpus size (synthetic benchmark)</h3>
+        <svg class="linechart" id="chart-scaling" viewBox="0 0 460 240" preserveAspectRatio="xMidYMid meet"></svg>
+        <div class="legend" id="scaling-legend"></div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2><span class="module-tag">M9</span> Governance &amp; Dependency Cascade</h2>
+    <p class="desc">Audit chain integrity and a live sample of the entity-linked reprocessing cascade.</p>
+    <div id="cascade-content"></div>
+  </section>
+</main>
+
+<footer>
+  Regenerate from local state: <code>PYTHONPATH=src .venv/bin/python src/kb/metrics.py &amp;&amp; PYTHONPATH=src .venv/bin/python src/kb/generate_dashboard.py</code><br>
+  With <code>LAKEBASE_HOST</code> (and related env vars) set, the same two commands emit to and read from Lakebase's <code>kb_metrics_snapshots</code> table instead — still a re-publish, not a live feed.
+</footer>
+
+<div class="tooltip-box" id="tooltip"></div>
+
+<script>
+(function () {
+  const data = JSON.parse(document.getElementById('metrics-data').textContent);
+  const seriesColors = ['var(--series-1)', 'var(--series-2)', 'var(--series-3)', 'var(--series-4)', 'var(--series-5)'];
+  const tooltip = document.getElementById('tooltip');
+
+  function showTooltip(evt, text) {
+    tooltip.textContent = text;
+    tooltip.style.left = (evt.clientX + 12) + 'px';
+    tooltip.style.top = (evt.clientY + 12) + 'px';
+    tooltip.classList.add('visible');
+  }
+  function hideTooltip() { tooltip.classList.remove('visible'); }
+
+  function fmtTime(iso) {
+    const d = new Date(iso);
+    return d.toISOString().replace('T', ' ').replace(/\.\d+Z$/, ' UTC');
+  }
+
+  document.getElementById('generated-at').textContent = fmtTime(data.generated_at);
+  const sourceLabels = { lakebase: 'Lakebase (kb_metrics_snapshots)', local_file: 'local file' };
+  document.getElementById('data-source').textContent = sourceLabels[data._dashboard_read_from] || 'local file';
+
+  const pillEl = document.getElementById('integrity-pill');
+  const intact = data.storage.audit_chain_intact;
+  pillEl.innerHTML = '<span class="pill ' + (intact ? 'pill-good' : 'pill-critical') + '">' +
+    (intact ? 'Audit chain verified' : 'Audit chain BROKEN') + '</span>';
+
+  const stats = [
+    ['Total ingested', data.ingestion.total_ingested, ''],
+    ['Cleared → Bronze', data.storage.bronze_count, ''],
+    ['Review queue', data.storage.review_queue_count, ''],
+    ['Total chunks', data.understanding_and_organization.total_chunks, ''],
+    ['Vector store size', data.embedding_storage.vector_store_size, ''],
+    ['Quarantine rate', (data.security_validation.quarantine_rate * 100).toFixed(1), '%'],
+    ['Unique entities', data.understanding_and_organization.unique_entities, ''],
+    ['Linked artifacts', data.understanding_and_organization.linked_artifacts, ''],
+  ];
+  document.getElementById('stat-grid').innerHTML = stats.map(function (s) {
+    return '<div class="stat-tile"><div class="label">' + s[0] + '</div><div class="value">' + s[1] + s[2] + '</div></div>';
+  }).join('');
+
+  function renderBarChart(containerId, entries, colorFn) {
+    const el = document.getElementById(containerId);
+    if (!entries.length) { el.innerHTML = '<div class="empty-state">No data yet.</div>'; return; }
+    const max = Math.max.apply(null, entries.map(function (e) { return e[1]; })) || 1;
+    el.innerHTML = entries.map(function (e, i) {
+      const pct = (e[1] / max) * 100;
+      return '<div class="bar-row" data-tooltip>' +
+        '<div class="bar-label">' + e[0] + '</div>' +
+        '<div class="bar-track"><div class="bar-fill" style="width:' + pct + '%; background:' + colorFn(i, e) + '"></div></div>' +
+        '<div class="bar-value">' + e[1] + '</div>' +
+        '</div>';
+    }).join('');
+    el.querySelectorAll('.bar-row').forEach(function (row, i) {
+      row.addEventListener('mouseenter', function (evt) { showTooltip(evt, entries[i][0] + ': ' + entries[i][1]); });
+      row.addEventListener('mousemove', function (evt) { showTooltip(evt, entries[i][0] + ': ' + entries[i][1]); });
+      row.addEventListener('mouseleave', hideTooltip);
+    });
+  }
+
+  renderBarChart('chart-sources', Object.entries(data.ingestion.by_source), function (i) { return seriesColors[i % 5]; });
+
+  const verdictColorMap = { cleared: 'var(--status-good)', quarantined: 'var(--status-warning)', rejected: 'var(--status-critical)' };
+  renderBarChart('chart-verdicts', Object.entries(data.security_validation.verdict_counts), function (i, e) { return verdictColorMap[e[0]] || 'var(--accent)'; });
+
+  const findingsEntries = Object.entries(data.security_validation.findings_by_check);
+  if (!findingsEntries.length) {
+    document.getElementById('chart-findings').innerHTML = '<div class="empty-state">No findings — every artifact this run was clean.</div>';
+  } else {
+    renderBarChart('chart-findings', findingsEntries, function (i) { return seriesColors[i % 5]; });
+  }
+
+  renderBarChart('chart-chunks-doctype', Object.entries(data.understanding_and_organization.chunk_counts_by_doctype), function (i) { return seriesColors[i % 5]; });
+  renderBarChart('chart-partitions', Object.entries(data.understanding_and_organization.partition_counts), function (i) { return seriesColors[i % 5]; });
+  renderBarChart('chart-routing', [
+    ['Vector (all)', data.understanding_and_organization.vector_routed_chunks],
+    ['BM25 (restricted)', data.understanding_and_organization.bm25_routed_chunks],
+  ], function (i) { return seriesColors[i % 5]; });
+
+  const qTable = document.getElementById('table-queries');
+  qTable.innerHTML = '<thead><tr><th>Query</th><th>Type</th><th>Latency</th></tr></thead><tbody>' +
+    data.retrieval.sample_queries.map(function (q) {
+      return '<tr><td class="mono">' + q.query + '</td><td><span class="qtype-badge">' + q.query_type.replace('_', ' ') + '</span></td>' +
+        '<td class="mono">' + q.elapsed_ms.toFixed(3) + ' ms</td></tr>';
+    }).join('') + '</tbody>';
+
+  (function renderScalingChart() {
+    const points = data.synthetic_scale_benchmark.points;
+    const svg = document.getElementById('chart-scaling');
+    const W = 460, H = 240, padL = 46, padB = 28, padT = 10, padR = 12;
+    const plotW = W - padL - padR, plotH = H - padT - padB;
+    const xs = points.map(function (p) { return p.n_chunks; });
+    const maxY = Math.max.apply(null, points.map(function (p) { return Math.max(p.vector_query_ms, p.bm25_query_ms); }));
+    const logMinX = Math.log10(xs[0]), logMaxX = Math.log10(xs[xs.length - 1]);
+
+    function xPos(n) { return padL + ((Math.log10(n) - logMinX) / (logMaxX - logMinX)) * plotW; }
+    function yPos(v) { return padT + plotH - (v / maxY) * plotH; }
+
+    let svgContent = '';
+    for (let i = 0; i <= 4; i++) {
+      const y = padT + (plotH * i) / 4;
+      const val = (maxY * (4 - i) / 4).toFixed(0);
+      svgContent += '<line class="grid-line" x1="' + padL + '" y1="' + y + '" x2="' + (W - padR) + '" y2="' + y + '"/>';
+      svgContent += '<text class="axis-label" x="' + (padL - 8) + '" y="' + (y + 3) + '" text-anchor="end">' + val + '</text>';
+    }
+    points.forEach(function (p) {
+      svgContent += '<text class="axis-label" x="' + xPos(p.n_chunks) + '" y="' + (H - 8) + '" text-anchor="middle">' + p.n_chunks.toLocaleString() + '</text>';
+    });
+
+    function seriesPath(key, color) {
+      const path = points.map(function (p, i) { return (i === 0 ? 'M' : 'L') + xPos(p.n_chunks) + ',' + yPos(p[key]); }).join(' ');
+      let out = '<path d="' + path + '" fill="none" stroke="' + color + '" stroke-width="2" stroke-linecap="round"/>';
+      points.forEach(function (p) {
+        out += '<circle class="pt" data-key="' + key + '" data-n="' + p.n_chunks + '" data-v="' + p[key] + '" cx="' + xPos(p.n_chunks) + '" cy="' + yPos(p[key]) + '" r="4" fill="' + color + '"/>';
+      });
+      return out;
+    }
+    svgContent += seriesPath('vector_query_ms', 'var(--series-1)');
+    svgContent += seriesPath('bm25_query_ms', 'var(--series-3)');
+    svg.innerHTML = svgContent;
+
+    svg.querySelectorAll('.pt').forEach(function (circle) {
+      circle.addEventListener('mouseenter', function (evt) {
+        const label = circle.dataset.key === 'vector_query_ms' ? 'Vector' : 'BM25';
+        showTooltip(evt, label + ' @ ' + Number(circle.dataset.n).toLocaleString() + ' chunks: ' + Number(circle.dataset.v).toFixed(1) + ' ms');
+      });
+      circle.addEventListener('mousemove', function (evt) {
+        const label = circle.dataset.key === 'vector_query_ms' ? 'Vector' : 'BM25';
+        showTooltip(evt, label + ' @ ' + Number(circle.dataset.n).toLocaleString() + ' chunks: ' + Number(circle.dataset.v).toFixed(1) + ' ms');
+      });
+      circle.addEventListener('mouseleave', hideTooltip);
+    });
+
+    document.getElementById('scaling-legend').innerHTML =
+      '<div class="legend-item"><span class="legend-swatch" style="background:var(--series-1)"></span>Vector store</div>' +
+      '<div class="legend-item"><span class="legend-swatch" style="background:var(--series-3)"></span>BM25 index</div>';
+  })();
+
+  (function renderCascade() {
+    const el = document.getElementById('cascade-content');
+    const sample = data.dependency_cascade_sample;
+    if (!sample) {
+      el.innerHTML = '<div class="empty-state">No entity-linked artifacts in this run — nothing to cascade.</div>';
+      return;
+    }
+    el.innerHTML = '<div class="cascade-link">' +
+      '<span>' + sample.changed_artifact_id + '</span>' +
+      '<span class="arrow">changes → reprocess</span>' +
+      sample.affected_artifact_ids.map(function (id) { return '<span>' + id + '</span>'; }).join('<span class="arrow">,</span>') +
+      '</div>';
+  })();
+})();
+</script>

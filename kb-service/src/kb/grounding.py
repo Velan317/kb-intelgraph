@@ -1,0 +1,190 @@
+"""Hallucination controls around M8 (layers 1, 3 and 4 — see kb.generation).
+
+A claim survives only if ALL of these hold, each checked independently:
+  a. citation   — it cites at least one source that exists;
+  b. anchors    — every literal it asserts (numbers, endpoints, topic/table
+                  names, identifiers, ALL-CAPS terms) appears verbatim in the
+                  cited source text. Deterministic: a fabricated number or
+                  name fails here no matter how plausible it sounds;
+  c. entailment — a separate judge call confirms the cited text states it.
+
+Nothing here can make hallucination impossible — the judge is itself a
+model — but an unsupported sentence has to defeat three independent checks
+to reach the user, and every removal is disclosed, never silent.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+
+from kb import generation
+
+EVIDENCE_GATE = 0.30  # min re-ranker relevance of the best passage to attempt an answer at all
+
+_CITATION = re.compile(r"\[(S\d+)\]")
+_DISCLAIMER = re.compile(
+    r"\b(do(?:es)? not|don't|doesn't|not)\s+(?:explicitly\s+)?(specify|specified|mention|mentioned|cover|covered|state|stated|say|provide|provided|include|included)\b",
+    re.I,
+)
+_ANCHOR_PATTERNS = [
+    re.compile(r"`([^`]+)`"),  # anything the model put in backticks
+    re.compile(r"(?<![\w/])/[\w{}\-]+(?:/[\w{}\-]+)+"),  # endpoints: /payment/refund/initiate
+    re.compile(r"\b[A-Za-z]+(?:[-_][A-Za-z0-9]+)+\b"),  # kebab/snake names: payment-success-receipt, fare_quote_audit
+    re.compile(r"\b[a-z]+[A-Z][A-Za-z0-9]*\b"),  # camelCase: createRefund
+    re.compile(r"\b[A-Z][a-z]+[A-Z][A-Za-z0-9]*\b"),  # PascalCase compounds: PostgreSQL, ScyllaDB
+    re.compile(r"\b[A-Z]{2,}[A-Z0-9_]*\b"),  # ALL-CAPS terms: OTP, AVAILABLE, TPL_RIDE_ARRIVING
+    re.compile(r"\b\d+(?:\.\d+)?\b"),  # numbers
+    re.compile(r"(?<=[a-z,;:)] )[A-Z][a-z]{2,}\b"),  # proper nouns mid-sentence: vendors/products (Twilio, Kafka, Redis)
+]
+_SPECULATION = re.compile(r"\b(but|however|although|likely|probably|typically|usually|generally|presumably|may be|might be|could be)\b", re.I)
+_SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9`\"(*-])|\n+")
+_BULLET = re.compile(r"^\s*(?:[-*•]|\d+[.)])\s+")
+
+
+@dataclass
+class ClaimCheck:
+    text: str
+    citations: list[str]
+    anchors: list[str]
+    missing_anchors: list[str] = field(default_factory=list)
+    entailed: bool | None = None
+    disclaimer: bool = False
+    auto_cited: bool = False
+    reasons: list[str] = field(default_factory=list)
+
+    @property
+    def supported(self) -> bool:
+        return not self.reasons
+
+
+@dataclass
+class GroundingResult:
+    status: str  # answered | partial | refused
+    answer: str
+    claims: list[ClaimCheck]
+    refusal_reason: str | None = None
+
+
+def evidence_gate(best_relevance: float) -> bool:
+    return best_relevance >= EVIDENCE_GATE
+
+
+def split_claims(answer: str) -> list[str]:
+    # citation placed after the full stop ("... ledger. [S1]") -> keep it with its sentence
+    text = re.sub(r"([.!?])\s*((?:\[S\d+\])+)", r" \2\1", answer)
+    parts = (_BULLET.sub("", p).strip() for p in _SENTENCE_SPLIT.split(text))
+    return [p for p in parts if re.search(r"[A-Za-z]{3}", _CITATION.sub("", p))]
+
+
+def extract_anchors(claim: str) -> list[str]:
+    body = _CITATION.sub(" ", claim)
+    found: list[str] = []
+    for pattern in _ANCHOR_PATTERNS:
+        for m in pattern.finditer(body):
+            token = (m.group(1) if m.groups() else m.group()).strip()
+            if token and token not in found:
+                found.append(token)
+    return found
+
+
+def _normalize(text: str) -> str:
+    return re.sub(r"\s+", " ", text.replace("`", "").replace("**", "")).lower()
+
+
+_JUDGE_PROMPT = """You are a strict fact-checker. Decide whether the CLAIM is fully stated by the SOURCE text.
+- SUPPORTED: every part of the claim is explicitly stated in, or a direct restatement of, the source.
+- NOT_SUPPORTED: any part is missing from the source, contradicts it, or needs outside knowledge or guessing.
+Reply with exactly one word: SUPPORTED or NOT_SUPPORTED."""
+
+
+def _entailed(claim: str, source_text: str) -> bool:
+    verdict = generation.chat(_JUDGE_PROMPT, f"SOURCE:\n{source_text}\n\nCLAIM:\n{_CITATION.sub('', claim).strip()}", max_tokens=5)
+    return verdict.strip().upper().startswith("SUPPORTED")
+
+
+def _has_word(literal: str, normalized_text: str) -> bool:  # whole words only: a made-up "5" is not excused by "15"
+    return bool(re.search(rf"(?<!\w){re.escape(_normalize(literal))}(?!\w)", normalized_text))
+
+
+def _stated(anchor: str, normalized: str) -> bool:
+    """Is the literal in the (normalized) source text? A number must match as a whole number:
+    a made-up "4" is not stated by a passage that says "45" or "240"."""
+    a = _normalize(anchor)
+    if re.fullmatch(r"\d+(?:\.\d+)?", a):
+        return re.search(rf"(?<![\d.]){re.escape(a)}(?!\d|\.\d)", normalized) is not None
+    return a in normalized
+
+
+def check_claim(claim: str, sources: dict[str, str], question: str = "", titles: dict[str, str] | None = None) -> ClaimCheck:
+    citations = list(dict.fromkeys(_CITATION.findall(claim)))
+    # A literal the user's own question used ("LLD", "MR", "Docker") is a restatement, not a new
+    # fact, so it need not appear verbatim in the source. The judge still checks the whole claim.
+    asked = _normalize(question)
+    anchors = [a for a in extract_anchors(claim) if not (asked and _has_word(a, asked))]
+    check = ClaimCheck(text=claim, citations=citations, anchors=anchors)
+    if not citations and _DISCLAIMER.search(claim) and not _SPECULATION.search(claim):
+        # "The sources do not specify a WhatsApp vendor." asserts nothing — allowed.
+        # Any hedge/contrast ("..., but it is likely Twilio") makes it a claim again.
+        check.disclaimer = True
+        return check
+    valid = [c for c in citations if c in sources]
+    if not valid:
+        if citations:
+            check.reasons.append(f"cites unknown source {citations}")
+            return check
+        return _auto_cite(check, sources)
+    cited_text = "\n\n".join(sources[c] for c in valid)
+    normalized = _normalize(cited_text)
+    # The answering model is shown each passage under its page title (generation.format_sources), and a
+    # passage often leaves the page's subject unnamed ("the queue"). A NAME taken from the cited page's own
+    # title is therefore that source's wording, not an invention. Numbers never get this: passage only.
+    headed = _normalize(" ".join((titles or {}).get(c, "") for c in valid))
+    check.missing_anchors = [a for a in anchors if not _stated(a, normalized)
+                             and not (re.search(r"[A-Za-z]", a) and _has_word(a, headed))]
+    if check.missing_anchors:
+        # Already unsupported: a judge call could not change the outcome, only cost tokens.
+        check.reasons.append(f"not in cited source: {', '.join(check.missing_anchors)}")
+        return check
+    shown = "\n\n".join(f"(from: {titles[c]})\n{sources[c]}" if titles and titles.get(c) else sources[c] for c in valid)
+    check.entailed = _entailed(claim, shown)  # the judge reads what the answering model read
+    if not check.entailed:
+        check.reasons.append("judge: cited source does not state this")
+    return check
+
+
+def _auto_cite(check: ClaimCheck, sources: dict[str, str]) -> ClaimCheck:
+    """The model forgot a citation. Rescue the sentence only if one source passes
+    the SAME bar a cited sentence must: every literal verbatim in it, and the judge
+    confirms it states the claim. Needs >=1 anchor so a vague sentence can't attach
+    to whatever source a lenient judge happens to accept. Hedged or disclaimer-
+    shaped sentences ("not specified, but likely Twilio") are never rescued: a
+    guess that happens to name something in the sources is still a guess."""
+    if _SPECULATION.search(check.text) or _DISCLAIMER.search(check.text):
+        check.reasons.append("uncited speculation")
+        return check
+    if check.anchors:
+        for label, text in sources.items():
+            normalized = _normalize(text)
+            if all(_stated(a, normalized) for a in check.anchors) and _entailed(check.text, text):
+                check.citations, check.entailed = [label], True
+                check.text = f"{check.text.rstrip(' .')} [{label}]."
+                check.auto_cited = True
+                return check
+    check.reasons.append("no valid citation")
+    return check
+
+
+def verify(answer: str, sources: dict[str, str], question: str = "", titles: dict[str, str] | None = None) -> list[ClaimCheck]:
+    return [check_claim(c, sources, question, titles) for c in split_claims(answer)]
+
+
+def enforce(answer: str, sources: dict[str, str], question: str = "", titles: dict[str, str] | None = None) -> GroundingResult:
+    """titles: {label: page title} exactly as the answering model was shown them; optional."""
+    if answer.strip().startswith(generation.REFUSAL) or not answer.strip():
+        return GroundingResult("refused", "", [], "model: sources do not contain the answer")
+    claims = verify(answer, sources, question, titles)
+    kept = [c for c in claims if c.supported]
+    if not any(not c.disclaimer for c in kept):
+        return GroundingResult("refused", "", claims, "no claim survived verification")
+    status = "answered" if len(kept) == len(claims) else "partial"
+    return GroundingResult(status, " ".join(c.text for c in kept), claims)

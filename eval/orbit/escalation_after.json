@@ -1,0 +1,96 @@
+[
+ {
+  "id": "E1",
+  "status": "partial",
+  "titles": [
+   "Escalation of Unacknowledged Urgent Messages (generated from code)",
+   "Escalation Policy v2 FINAL (copy) (2)",
+   "escalation stuff (OLD?? check w/ platform lead)",
+   "Notes 12/03 sync"
+  ],
+  "answer": "Orbit Notify waits 240 seconds (4 minutes) before escalating an unacknowledged urgent message to the next channel [S1].",
+  "right_page": false,
+  "correct": true,
+  "wrong_value": [],
+  "refused": false,
+  "passes": 1,
+  "secs": 43.5,
+  "tokens": 3239,
+  "kind": "answerable"
+ },
+ {
+  "id": "E2",
+  "status": "answered",
+  "titles": [
+   "Escalation of Unacknowledged Urgent Messages (generated from code)",
+   "escalation stuff (OLD?? check w/ platform lead)",
+   "Escalation Policy v2 FINAL (copy) (2)"
+  ],
+  "answer": "The channels are tried in the order: `push`, `sms`, `voice` [S1].",
+  "right_page": false,
+  "correct": true,
+  "wrong_value": [],
+  "refused": false,
+  "passes": 1,
+  "secs": 25.9,
+  "tokens": 3239,
+  "kind": "answerable"
+ },
+ {
+  "id": "E3",
+  "status": "refused",
+  "titles": [
+   "Escalation of Unacknowledged Urgent Messages (generated from code)",
+   "Escalation Policy v2 FINAL (copy) (2)",
+   "escalation stuff (OLD?? check w/ platform lead)",
+   "Runbook: Dead-Letter Queue Alerts"
+  ],
+  "answer": "",
+  "right_page": false,
+  "correct": false,
+  "wrong_value": [],
+  "refused": true,
+  "passes": 1,
+  "secs": 33.9,
+  "tokens": 3479,
+  "kind": "answerable"
+ },
+ {
+  "id": "E4",
+  "status": "partial",
+  "titles": [
+   "Escalation of Unacknowledged Urgent Messages (generated from code)",
+   "Escalation Policy v2 FINAL (copy) (2)",
+   "escalation stuff (OLD?? check w/ platform lead)",
+   "Runbook: Dead-Letter Queue Alerts"
+  ],
+  "answer": "No, voice calls are not placed for normal-priority messages during escalation, as a voice call is only initiated if the message priority is exactly \"urgent\" [S1]. Normal messages never trigger a voice call [S1]. Therefore, normal-priority messages do not trigger voice calls [S1].",
+  "right_page": false,
+  "correct": true,
+  "wrong_value": [],
+  "refused": false,
+  "passes": 1,
+  "secs": 65.8,
+  "tokens": 4529,
+  "kind": "answerable"
+ },
+ {
+  "id": "E5",
+  "status": "refused",
+  "titles": [
+   "Escalation of Unacknowledged Urgent Messages (generated from code)",
+   "escalation stuff (OLD?? check w/ platform lead)",
+   "Escalation Policy v2 FINAL (copy) (2)",
+   "Runbook: Dead-Letter Queue Alerts"
+  ],
+  "answer": "",
+  "right_page": false,
+  "correct": false,
+  "wrong_value": [],
+  "refused": true,
+  "passes": 1,
+  "secs": 22.0,
+  "tokens": 2910,
+  "kind": "answerable"
+ }
+]

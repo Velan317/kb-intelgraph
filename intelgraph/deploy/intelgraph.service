@@ -1,0 +1,19 @@
+# systemd unit for the central server. Secrets live in /etc/intelgraph/env (chmod 600), one KEY=value per line:
+#   ATLASSIAN_EMAIL, ATLASSIAN_API_TOKEN, GITHUB_TOKEN, INTELGRAPH_GITHUB_SECRET, INTELGRAPH_JIRA_SECRET, ...
+[Unit]
+Description=intelgraph central server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=intelgraph
+EnvironmentFile=/etc/intelgraph/env
+ExecStart=/opt/intelgraph/venv/bin/intelgraph --config /etc/intelgraph/intelgraph.toml central
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/intelgraph
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

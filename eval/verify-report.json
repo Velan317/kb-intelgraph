@@ -1,0 +1,60 @@
+{
+ "at": "2026-11-26T16:37:07",
+ "checks": [
+  {
+   "check": "virus scanner (clamd) running",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "check": "unit tests: KB layer",
+   "ok": true,
+   "detail": "250 passed, 0 failed, peak 978 MB"
+  },
+  {
+   "check": "retrieval heldout/graph",
+   "ok": true,
+   "detail": "answers 35 (min 35), traps refused 3 (min 3), fails ['H04', 'H05', 'H14', 'H19', 'H28', 'H43', 'H44', 'H45', 'H46', 'H47']"
+  },
+  {
+   "check": "retrieval heldout/search-only",
+   "ok": true,
+   "detail": "answers 25 (min 25), traps refused 7 (min 6), fails ['H04', 'H05', 'H07', 'H09', 'H14', 'H15', 'H16', 'H19', 'H22', 'H26', 'H28', 'H29', 'H31', 'H34', 'H35', 'H45']"
+  },
+  {
+   "check": "retrieval lab/graph",
+   "ok": true,
+   "detail": "answers 31 (min 31), traps refused 1 (min 1), fails ['N02', 'N13', 'N19']"
+  },
+  {
+   "check": "retrieval lab/search-only",
+   "ok": true,
+   "detail": "answers 32 (min 32), traps refused 1 (min 1), fails ['N13', 'N19']"
+  },
+  {
+   "check": "latency (pre-embedded pages)",
+   "ok": true,
+   "detail": "median 0.70 s/question (max 2.0)"
+  },
+  {
+   "check": "memory per run",
+   "ok": true,
+   "detail": "peak 1937 MB (max 3072)"
+  },
+  {
+   "check": "pre-embedding used",
+   "ok": true,
+   "detail": "0 passages embedded at question time on the held-out graph run (max 50)"
+  },
+  {
+   "check": "graph down -> search-only fallback",
+   "ok": true,
+   "detail": "graph down: 25 answers / 7 traps; search-only: 25 / 7"
+  },
+  {
+   "check": "audit hash chains intact",
+   "ok": true,
+   "detail": "every replay ends with audit.verify()"
+  }
+ ]
+}

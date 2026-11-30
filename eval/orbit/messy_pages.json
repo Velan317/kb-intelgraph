@@ -1,0 +1,23 @@
+[
+ {
+  "id": "41648130",
+  "title": "escalation stuff (OLD?? check w/ platform lead)",
+  "url": null,
+  "match": "graph",
+  "body": "ok so dumping what we agreed, pls dont treat as final!!\n\nescalaton = when urgent msg not acked. we said 10 min wait then go next channel?? or was it 10 for sms only, cant remember. the order is SMS first then email then push i think (email is cheap so maybe first, TBD)\n\ncode is in `orbit/escalate.py` (or maybe its under dispatcher now, someone moved it)\n\n- max 5 escalations a day per person\n- voice calls - NOT doing these, too expensive, dropped in planning\n- lunch order for thursday: 6 veg 4 non veg\n- after last channel -\\> nothing happens, we just log it\n\nALSO unrelated: the staging database password needs rotating, ask ops. and the retro is moved to 3pm.\n\nTODO finish this page\n\nTODO ask about normal priority msgs, do they escalate?? i think yes all of them\n"
+ },
+ {
+  "id": "41615409",
+  "title": "Escalation Policy v2 FINAL (copy) (2)",
+  "url": null,
+  "match": "graph",
+  "body": "## Escalation Policy\n\nThis supersedes v1. (Does it? v3 draft is in someone's personal space.)\n\n### Timing\n\nAn unacknowledged urgent message escalates after 6 minutes. In the pilot this was 90 seconds, and some tenants still have 90 seconds.\n\n### Channels\n\nPush, then email, then SMS. There are two levels of escalation only.\n\n### Limits\n\nNo limit on escalations per recipient. Update: there is a limit, it is 10 per hour. Update 2: see ticket, number unknown.\n\n### Voice\n\nVoice calls are placed for every message that reaches the last level, whatever its priority.\n\n### Open questions\n\n- Who gets told at the end? The account manager? Nobody?\n- Is ORB-10 this or the other escalation thing?\n\nSection 4 intentionally left blank.\n\nlorem ipsum placeholder for the diagram\n"
+ },
+ {
+  "id": "41680897",
+  "title": "Notes 12/03 sync",
+  "url": null,
+  "match": "graph",
+  "body": "attendees: everyone except the two on leave\n\n1\\. roadmap - skipped\n\n2\\. escalation: decided wait time is 15 mins, final answer. (later in the meeting changed to 2 mins for the demo tenant.) duty contact gets an email ONLY IF the tenant is on the gold plan.\n\n3\\. somebody asked if quiet hours block escalation. answer was yes, then no. parked.\n\n4\\. office move - desks assigned by friday\n\n5\\. AOB: the build is slow. coffee machine broken again.\n\naction items: none recorded\n"
+ }
+]

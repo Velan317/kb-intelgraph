@@ -1,0 +1,7 @@
+# Optional install group for the real Databricks/Lakebase/Vector Search
+# backends in src/kb/databricks/ — kept separate from requirements.txt
+# because none of this can be exercised without a real workspace (checked:
+# no `databricks` CLI, no ~/.databrickscfg, no SDK on this machine).
+databricks-sdk>=0.89.0
+psycopg[binary,pool]>=3.1.0
+databricks-ai-search>=0.78

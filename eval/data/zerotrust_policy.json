@@ -1,0 +1,12 @@
+[
+  {
+    "spiffe_id": "spiffe://kb.internal/agent/requirement-agent",
+    "resource": "kb.retrieval",
+    "action": "retrieve"
+  },
+  {
+    "spiffe_id": "spiffe://kb.internal/pipeline/ingestion",
+    "resource": "kb.bronze",
+    "action": "write"
+  }
+]

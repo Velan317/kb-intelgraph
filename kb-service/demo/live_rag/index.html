@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HW-KB Live RAG</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%232b5fd9'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1b1f24;--mute:#5d6672;--line:#dfe3e8;--acc:#2b5fd9;--ok:#1a7f37;--warn:#9a6700;--bad:#cf222e;--code:#f1f3f6}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1216;--card:#171b21;--ink:#e6e9ee;--mute:#9aa4b1;--line:#2a313a;--acc:#6d9bff;--ok:#3fb950;--warn:#d29922;--bad:#f85149;--code:#1f252d}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:24px 16px 60px}
+h1{font-size:20px;margin:0 0 4px}.sub{color:var(--mute);margin:0 0 20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
+textarea{width:100%;min-height:96px;resize:vertical;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
+select,button{font:inherit;padding:7px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+button.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600;cursor:pointer}button:disabled{opacity:.6;cursor:wait}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.chip{font-size:12px;padding:3px 9px;border:1px solid var(--line);border-radius:99px;cursor:pointer;color:var(--mute)}
+.chip:hover{border-color:var(--acc);color:var(--acc)}
+.pipe{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.stage{border:1px solid var(--line);border-radius:8px;padding:10px}.stage b{display:block;font-size:12px;color:var(--mute);font-weight:600}
+.stage .v{font-size:16px;font-weight:600}.stage .ms{font-size:12px;color:var(--mute)}
+.tag{font-size:11px;padding:1px 7px;border-radius:99px;font-weight:600;border:1px solid currentColor}
+.cleared,.allow{color:var(--ok)}.quarantined{color:var(--warn)}.rejected,.deny{color:var(--bad)}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--mute);font-weight:600}
+.hit{border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:10px}.hit h3{margin:0;font-size:14px}.hit a{color:var(--acc);text-decoration:none}
+.meta{font-size:12px;color:var(--mute);margin:2px 0 8px}.bar{height:4px;background:var(--code);border-radius:2px;margin-bottom:8px}.bar i{display:block;height:100%;background:var(--acc);border-radius:2px}
+pre{white-space:pre-wrap;word-break:break-word;background:var(--code);padding:10px;border-radius:6px;font-size:12px;max-height:240px;overflow:auto;margin:0}
+h2{font-size:15px;margin:0 0 10px}.note{font-size:12px;color:var(--mute)}.err{color:var(--bad);font-weight:600}
+code{background:var(--code);padding:1px 5px;border-radius:4px;font-size:12px}
+.drop{display:block;border:2px dashed var(--line);border-radius:8px;padding:18px;text-align:center;color:var(--mute);cursor:pointer}
+.drop.over{border-color:var(--acc);color:var(--acc)}
+.frow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line)}
+.frow .note{flex:1}button.small{padding:3px 9px;font-size:12px;cursor:pointer}
+.src{font-size:11px;padding:1px 7px;border-radius:99px;border:1px solid var(--line);color:var(--mute);margin-left:6px}
+</style>
+</head>
+<body>
+<main>
+  <h1>HW-KB — Live RAG</h1>
+  <p class="sub">Type a requirement. The KB fetches live from Confluence through its own read-only MCP client, scans, chunks, indexes, and retrieves through the zero-trust gateway. Every number below is from this run.</p>
+
+  <div class="card">
+    <textarea id="req" placeholder="e.g. The system must process card payments securely and refund failed transactions">The payment service must handle refunds and keep an immutable transaction ledger</textarea>
+    <div class="chips" id="chips"></div>
+    <div class="row">
+      <label class="note">Caller identity
+        <select id="identity">
+          <option value="requirement-agent">requirement-agent (in policy)</option>
+          <option value="unregistered-service">unregistered-service (valid cert, not in policy)</option>
+        </select>
+      </label>
+      <label class="note">Top-k <select id="topk"><option>3</option><option selected>5</option><option>8</option></select></label>
+      <button class="primary" id="go">Retrieve</button>
+      <span class="note" id="status"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Your files <span class="note" style="font-weight:400">(this tab only; removed after 60 min idle or when you close the tab)</span></h2>
+    <label id="drop" class="drop">
+      <input type="file" id="file" accept=".pdf,.docx,.txt,.md" multiple hidden>
+      Drop PDF, Word (.docx) or text files here, or <u>browse</u>. Max 10 MB each.
+    </label>
+    <div id="files"></div>
+    <p class="note">Every file is checked first: real file type, no macros, encryption or remote templates, antivirus, secret-leak and prompt-injection scans. Questions then search your files and Confluence together.</p>
+  </div>
+
+  <div id="out"></div>
+</main>
+<script>
+const examples=["The payment service must handle refunds and keep an immutable transaction ledger",
+"Riders must receive OTP notifications with retry and dead-letter handling",
+"The agent must only retrieve documents the user has permission to see",
+"Dynamic surge pricing must stay under 100 ms latency",
+"Passwords must be hashed and never logged"];
+const $=s=>document.querySelector(s), esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+examples.forEach(e=>{const c=document.createElement("span");c.className="chip";c.textContent=e;c.onclick=()=>{$("#req").value=e};$("#chips").append(c)});
+
+// Session-only uploads: a fresh id per tab load, so reloading starts clean.
+const SESSION=crypto.randomUUID(), FILES=[];
+const hdr=extra=>({"X-KB-Session":SESSION,"X-KB-Identity":$("#identity").value,...extra});
+function drawFiles(){
+  $("#files").innerHTML=FILES.map((f,i)=>`<div class="frow"><span>📄 <b>${esc(f.name)}</b></span>
+    <span class="note">${f.state==="ok"?`${f.kind.toUpperCase()} · ${f.pages} page${f.pages>1?"s":""} · ${f.chunks} chunks · <span class="allow">scanned clean</span>`:f.state==="busy"?"checking and indexing…":`<span class="deny">refused</span>: ${esc(f.error)}`}</span>
+    ${f.state!=="busy"?`<button class="small" onclick="removeFile(${i})">Remove</button>`:""}</div>`).join("");
+}
+async function upload(file){
+  const entry={name:file.name,state:"busy"};FILES.push(entry);drawFiles();
+  try{
+    const r=await fetch("/upload",{method:"POST",headers:hdr({"X-Filename":encodeURIComponent(file.name)}),body:file});
+    const d=await r.json(); if(!r.ok) throw new Error(d.error||r.status);
+    Object.assign(entry,d,{state:"ok"});
+  }catch(e){Object.assign(entry,{state:"error",error:e.message})}
+  drawFiles();
+}
+async function removeFile(i){
+  const f=FILES[i]; if(f.file_id) await fetch("/upload",{method:"DELETE",headers:hdr({"X-File-Id":f.file_id})});
+  FILES.splice(i,1);drawFiles();
+}
+$("#file").onchange=e=>{[...e.target.files].forEach(upload);e.target.value=""};
+const drop=$("#drop");
+["dragover","dragenter"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add("over")}));
+["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove("over")}));
+drop.addEventListener("drop",e=>[...e.dataTransfer.files].forEach(upload));
+addEventListener("pagehide",()=>{if(FILES.some(f=>f.file_id))fetch("/upload",{method:"DELETE",headers:{"X-KB-Session":SESSION},keepalive:true})});
+
+$("#go").onclick=async()=>{
+  const btn=$("#go");btn.disabled=true;$("#status").textContent="Running live: Confluence → scan → chunk → embed → gateway → retrieve…";$("#out").innerHTML="";
+  try{
+    const r=await fetch("/query",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({requirement:$("#req").value,identity:$("#identity").value,top_k:+$("#topk").value,session_id:SESSION})});
+    const d=await r.json(); if(d.error) throw new Error(d.error); render(d);
+    $("#status").textContent=`Done in ${(d.total_ms/1000).toFixed(1)} s`;
+  }catch(e){$("#out").innerHTML=`<div class="card err">${esc(e.message)}</div>`;$("#status").textContent=""}
+  finally{btn.disabled=false}
+};
+
+function render(d){
+  const s=d.stages, cleared=s.m2.verdicts.filter(v=>v.verdict==="cleared").length, allow=s.m7.decision==="allow";
+  const best=d.hits.length?Math.max(...d.hits.map(h=>h.relevance)):0, m8=s.m8||{claims:[]};
+  $("#out").innerHTML=`${answerCard(m8,d.hits)}
+  <div class="card"><h2>Pipeline trace</h2><div class="pipe">
+    ${st("M1 · Live fetch (MCP)",`${s.m1.fetched} pages`,Object.entries(s.m1.hit_counts).map(([k,v])=>`${k} ${v}`).join(" · ")||"not sent",s.m1.ms)}
+    ${st("M2 · Security scan",`${cleared}/${s.m2.verdicts.length} cleared`,"ClamAV · exploit · DLP · injection",s.m2.ms)}
+    ${st("M4–M6 · Chunk & embed",`${s.m4_m6.chunks} chunks${s.m4_m6.upload_chunks?` + ${s.m4_m6.upload_chunks} from your files`:""}`,`${s.m4_m6.chunk_chars?`${s.m4_m6.chunk_chars.min}–${s.m4_m6.chunk_chars.max} chars · ${s.m4_m6.newly_embedded} newly embedded · `:""}${esc(s.m4_m6.embedding??"")}`,s.m4_m6.ms)}
+    ${st("Zero-trust gateway",`<span class="${allow?"allow":"deny"}">${allow?"ALLOW":"DENY"}</span>`,esc(s.m7.identity),null)}
+    ${st("M7 · Hybrid shortlist",`${s.m7.shortlist??0} candidates`,`${s.m7.query_type} · vec ${s.m7.weights.vector} / bm25 ${s.m7.weights.bm25}`,s.m7.ms)}
+    ${st("M7 · Re-rank",`${d.hits.length} kept`,esc(s.m7.reranker??"-"),s.m7.rerank_ms??null)}
+    ${st("M9 · Audit chain",d.audit.chain_verified?'<span class="allow">verified</span>':'<span class="deny">BROKEN</span>',`${d.audit.entries} entries`,null)}
+  </div>
+  <p class="note" style="margin:10px 0 0">CQL sent via MCP, in order (later passes only fill free slots): ${Object.entries(s.m1.cql).map(([k,v])=>`${k} <code>${esc(v)}</code>`).join(" → ")}</p></div>
+
+  ${allow?"":`<div class="card"><h2 class="deny">Access denied</h2><p>${esc(s.m7.decision)}</p><p class="note">The caller's certificate is valid, but its identity isn't in the policy, so default-deny applies. The denial was written to the audit chain.</p></div>`}
+
+  <div class="card"><h2>Retrieved chunks</h2>
+    <p class="note">Relevance is the re-ranker's absolute judgement (0–1) of whether the chunk answers the requirement. It is not rescaled per query, so a weak match looks weak.</p>
+    ${allow&&d.hits.length&&best<0.5?`<p class="deny"><b>No strongly relevant passage found</b>: best relevance ${best.toFixed(2)}. Confluence may not cover this requirement.</p>`:""}
+    ${d.hits.length?d.hits.map((h,i)=>`<div class="hit"><h3>${i+1}. ${titleLink(h)}</h3>
+      <div class="meta">${esc(h.space)} · ${esc(h.chunk_id)} · <b>relevance ${h.relevance.toFixed(2)}</b> · was #${h.retrieval_rank} in hybrid shortlist (score ${h.retrieval_score})</div>
+      <div class="bar"><i style="width:${Math.max(2,h.relevance*100)}%"></i></div><pre>${esc(h.text)}</pre></div>`).join(""):'<p class="note">No chunks returned.</p>'}
+  </div>
+
+  <div class="card"><h2>Security scan per page</h2>
+    <p class="note">Quarantined pages never reach the index — they go to the human review queue.</p>
+    <table><tr><th>Page</th><th>Verdict</th><th>Size</th><th>Findings</th></tr>
+    ${s.m2.verdicts.map(v=>`<tr><td>${esc(v.title)} <span class="note">(${v.match})</span></td><td><span class="tag ${v.verdict}">${v.verdict}</span></td><td>${v.chars.toLocaleString()} ch</td><td class="note">${v.findings.map(esc).join("<br>")||"—"}</td></tr>`).join("")}
+  </table></div>
+
+  <div class="card"><h2>Claim verification</h2>
+    <p class="note">Every sentence the model wrote, checked against the source it cites: citation present, every name/number/endpoint verbatim in that source, and an independent judge call.</p>
+    ${m8.claims&&m8.claims.length?`<table><tr><th>Sentence</th><th>Result</th><th>Why</th></tr>${m8.claims.map(c=>`<tr><td>${esc(c.text)}</td><td><span class="tag ${c.supported?"cleared":"rejected"}">${c.supported?(c.disclaimer?"disclaimer":"supported"):"removed"}</span></td><td class="note">${c.reasons.map(esc).join("<br>")||"—"}</td></tr>`).join("")}</table>`:'<p class="note">No sentences to verify.</p>'}
+    ${m8.raw_answer?`<details><summary class="note">Raw model output (before enforcement)</summary><pre>${esc(m8.raw_answer)}</pre></details>`:""}
+  </div>`;
+}
+function titleLink(h){
+  return h.source==="upload"?`📄 ${esc(h.title)}${h.page?` · page ${h.page}`:""} <span class="src">your upload</span>`
+    :`<a href="${esc(h.url)}" target="_blank" rel="noopener">${esc(h.title)}</a> <span class="src">Confluence</span>`;
+}
+function answerCard(m8,hits){
+  const label={answered:["Answered","allow"],partial:["Answered — unsupported sentences removed","quarantined"],refused:["Refused — not enough evidence","deny"]}[m8.status]||[m8.status,""];
+  const linked=esc(m8.answer||"").replace(/\[S(\d+)\]/g,(m,n)=>{const h=hits[n-1];if(!h)return m;
+    return h.url?`<a href="${esc(h.url)}" target="_blank" rel="noopener" title="${esc(h.title)}">[S${n}]</a>`
+      :`<span class="src" title="${esc(h.title)}">S${n} · 📄 ${esc(h.title)}${h.page?` p.${h.page}`:""}</span>`});
+  return `<div class="card"><h2>Answer <span class="tag ${label[1]}">${label[0]}</span></h2>
+    ${m8.status==="refused"?`<p>The KB won't answer this from the available sources.</p><p class="note">Reason: ${esc(m8.refusal_reason)}</p>`:`<p style="font-size:15px">${linked}</p>`}
+    <p class="note">${esc(m8.model||"")} · best evidence relevance ${m8.best_relevance??"–"} · ${m8.ms??0} ms. Confluence citations link to the page; 📄 citations point to your uploaded file and page.</p></div>`;
+}
+function st(t,v,sub,ms){return `<div class="stage"><b>${t}</b><div class="v">${v}</div><div class="ms">${sub}${ms!=null?` · ${ms} ms`:""}</div></div>`}
+</script>
+</body>
+</html>

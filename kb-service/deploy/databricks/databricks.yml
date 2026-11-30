@@ -1,0 +1,81 @@
+# Databricks Asset Bundle: the KB service app + the job that keeps its graph and vectors fresh.
+# App deployed to dev 2026-11-30 with `--select apps.kb_service`; the job is not deployed yet (see README).
+# Build the app folder and the intelgraph wheel before deploying: ./build.sh
+bundle:
+  name: kb-service
+
+variables:
+  catalog: {description: "Unity Catalog catalog for the asset volume"}
+  schema: {description: "Schema for the asset volume"}
+  volume: {default: kb_assets}
+  audit_volume: {default: kb_audit}
+  secret_scope: {default: kb-service}
+  intelgraph_config: {description: "Workspace path of intelgraph.toml (repos, Jira JQL, Confluence spaces; index_body=false under CR-08)"}
+
+sync:
+  include:   # the repo's .gitignore drops data/; without this file the app denies every read
+    - dist/kb-service/data/zerotrust_policy.json
+
+targets:
+  dev:
+    mode: development
+    default: true
+
+resources:
+  apps:
+    kb_service:
+      name: kb-service
+      description: "Shared KB layer for the worker agents: graph-first Confluence retrieval under the user's grant, scans, evidence gate, answer guard."
+      source_code_path: ./dist/kb-service
+      resources:
+        - name: kb-signing-key
+          secret: {scope: "${var.secret_scope}", key: signing-key, permission: READ}
+        - name: kb-agent-principals
+          secret: {scope: "${var.secret_scope}", key: agent-principals, permission: READ}
+        - name: kb-assets
+          uc_securable:
+            securable_full_name: "${var.catalog}.${var.schema}.${var.volume}"
+            securable_type: VOLUME
+            permission: READ_VOLUME    # models, graph, vectors: the app cannot overwrite what it trusts
+        - name: kb-audit
+          uc_securable:
+            securable_full_name: "${var.catalog}.${var.schema}.${var.audit_volume}"
+            securable_type: VOLUME
+            permission: WRITE_VOLUME   # only its audit chain copy (audit/)
+        # Optional, off by default: the model behind agentic search (KB_LLM) and LLM re-ranking (KB_RERANKER).
+        # Grants the app's service principal CAN_QUERY on one serving endpoint. To turn on: uncomment, put the
+        # endpoint's name here and in the two env entries in kb-service/app.yaml. The endpoint must already
+        # exist and be READY, and whoever deploys needs Can Manage on it.
+        - name: kb-llm
+          serving_endpoint: {name: "databricks-qwen3-next-80b-a3b-instruct", permission: CAN_QUERY}
+
+  jobs:
+    kb_refresh:
+      name: kb-refresh
+      description: "Rebuild intelgraph's graph, then pre-embed pages that changed; both published to the asset volume."
+      schedule:
+        quartz_cron_expression: "0 0 * * * ?"   # hourly; page webhooks can also trigger it
+        timezone_id: UTC
+      max_concurrent_runs: 1
+      # Secrets: the task scripts read them from the scope themselves (--secret-scope), as the job's run-as identity.
+      environments:   # two: intelgraph pins mcp<2 (its own MCP server), the KB's Confluence client needs mcp 2.x
+        - environment_key: graph
+          spec:
+            client: "2"
+            dependencies: ["./dist/intelgraph-wheel/intelgraph-0.2.0-py3-none-any.whl[calls]", "databricks-sdk>=0.40"]  # sdk: volume upload
+        - environment_key: kb
+          spec:
+            client: "2"
+            dependencies: ["-r ./dist/kb-service/requirements.txt"]
+      tasks:
+        - task_key: build_graph
+          environment_key: graph
+          spark_python_task:
+            python_file: ./dist/kb-service/jobs/build_graph.py
+            parameters: ["--config", "${var.intelgraph_config}", "--volume", "/Volumes/${var.catalog}/${var.schema}/${var.volume}", "--secret-scope", "${var.secret_scope}"]
+        - task_key: pre_embed
+          depends_on: [{task_key: build_graph}]
+          environment_key: kb
+          spark_python_task:
+            python_file: ./dist/kb-service/jobs/precompute.py
+            parameters: ["--volume", "/Volumes/${var.catalog}/${var.schema}/${var.volume}", "--secret-scope", "${var.secret_scope}"]

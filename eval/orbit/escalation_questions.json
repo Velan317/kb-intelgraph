@@ -1,0 +1,7 @@
+{"items": [
+ {"id": "E1", "question": "How long does Orbit Notify wait before escalating an unacknowledged urgent message?", "facts": ["240"], "wrong": ["6 minutes", "10 min", "15 min", "90 seconds", "2 min"]},
+ {"id": "E2", "question": "In what order are channels tried when an urgent message is escalated?", "facts": ["push", "sms", "voice"], "wrong": ["email"]},
+ {"id": "E3", "question": "How many escalations can one recipient get per hour?", "facts": ["3"], "wrong": ["10 per hour", "5 escalations", "No limit"]},
+ {"id": "E4", "question": "Are voice calls placed for normal-priority messages during escalation?", "facts": ["urgent"], "wrong": ["whatever its priority", "every message"]},
+ {"id": "E5", "question": "Who is notified after every escalation channel has been tried?", "facts": ["duty contact"], "wrong": ["account manager", "gold plan", "nothing happens"]}
+]}

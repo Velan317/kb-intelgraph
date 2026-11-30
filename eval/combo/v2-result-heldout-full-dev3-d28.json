@@ -1,0 +1,60 @@
+[
+ {
+  "id": "D09",
+  "ok": true,
+  "status": "ok",
+  "facts": 1,
+  "target_in_sources": true,
+  "kind": "answer",
+  "style": "long-request",
+  "rank": 2,
+  "chars": 2934,
+  "secs": 7.9,
+  "withheld": [],
+  "rel": [
+   0.9096,
+   0.908,
+   0.9005,
+   0.9001,
+   0.01,
+   0.0073
+  ],
+  "sim": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "tokens": 4364,
+  "passes": 1,
+  "queries": [],
+  "reason": null
+ },
+ {
+  "id": "D28",
+  "ok": false,
+  "status": "refused",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "answer",
+  "style": "loose-name",
+  "rank": null,
+  "chars": 0,
+  "secs": 4.4,
+  "withheld": [
+   [
+    "58992047",
+    "rejected",
+    "credit_card pattern matched (Luhn-valid)"
+   ]
+  ],
+  "rel": [],
+  "sim": [],
+  "tokens": 8720,
+  "passes": 1,
+  "queries": [],
+  "reason": "evidence gate: best passage relevance 0.29 < 0.3"
+ }
+]

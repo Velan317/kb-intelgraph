@@ -1,0 +1,5 @@
+# Dead-letter queue alert. Runbook: "Runbook: Dead-Letter Queue Alerts" in the ORBIT space.
+- alert: OrbitDLQDepthHigh
+  expr: orbit_dlq_depth > 500
+  for: 10m
+  labels: {severity: page}

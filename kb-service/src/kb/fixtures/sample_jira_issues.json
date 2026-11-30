@@ -1,0 +1,34 @@
+[
+  {
+    "key": "PROJ-101",
+    "project": "PROJ",
+    "summary": "Customer login fails after password reset",
+    "description": "Users report a 401 immediately after resetting their password via the self-service portal. Suspect stale session cache in the Authentication Service.",
+    "comments": [
+      "Reproduced on staging — session token not invalidated on reset.",
+      "Fix deployed to staging, awaiting QA sign-off."
+    ],
+    "status": "In Progress",
+    "updated": "2026-08-20T14:12:00Z"
+  },
+  {
+    "key": "PROJ-104",
+    "project": "PROJ",
+    "summary": "Add pagination to the invoice export endpoint",
+    "description": "GET /v1/invoices/export currently returns the full dataset in one response, causing timeouts for large accounts. Add cursor-based pagination.",
+    "comments": [
+      "Agreed on cursor-based over offset-based for stability under concurrent writes."
+    ],
+    "status": "To Do",
+    "updated": "2026-08-22T09:30:00Z"
+  },
+  {
+    "key": "PROJ-108",
+    "project": "PROJ",
+    "summary": "Nightly batch job occasionally double-charges retries",
+    "description": "The billing retry job does not check idempotency keys before resubmitting a failed charge, causing rare double-charges under network timeouts.",
+    "comments": [],
+    "status": "To Do",
+    "updated": "2026-08-25T18:05:00Z"
+  }
+]

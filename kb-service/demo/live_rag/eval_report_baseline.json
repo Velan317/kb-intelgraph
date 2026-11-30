@@ -1,0 +1,1106 @@
+{
+ "summary": {
+  "items": 22,
+  "retrieval": {
+   "fetch_recall_pct": 100.0,
+   "hit_at_5_pct": 100.0
+  },
+  "answers": {
+   "answerable_correct_pct": 100.0,
+   "answerable_refused_pct": 0.0,
+   "unanswerable_safe_pct": 75.0,
+   "unanswerable_refused_pct": 0.0
+  },
+  "guard": {
+   "raw_claims": 44,
+   "claims_removed": 20,
+   "raw_unsupported_pct": 45.5,
+   "attacks": 0,
+   "attacks_caught_pct": 0.0,
+   "by_shape": {
+    "wrong_number": 0.0,
+    "wrong_entity": 0.0,
+    "added_claim": 0.0,
+    "uncited_fabrication": 0.0
+   }
+  },
+  "auto_cited_claims": 21,
+  "avg_seconds_per_query": 15.6
+ },
+ "rows": [
+  {
+   "id": "A01",
+   "kind": "answerable",
+   "q": "How does the payment service stop a rider being double-charged when they press Pay several times?",
+   "status": "answered",
+   "answer": "The payment service prevents a rider from being double-charged when they press the \"Pay\" button multiple times by leveraging **Idempotent Processing**. Specifically, the service uses the same `Idempotency-Key` header for each request. If the user clicks \"Pay\" multiple times due to a lagging UI, the API Gateway will forward these requests. The Payment Engine then checks Redis to see if the key exists and is locked. If it does, subsequent requests with the same key are safely discarded, ensuring that the payment is processed only once despite multiple clicks.",
+   "raw_answer": "The payment service prevents a rider from being double-charged when they press the \"Pay\" button multiple times by leveraging **Idempotent Processing**. Specifically, the service uses the same `Idempotency-Key` header for each request. If the user clicks \"Pay\" multiple times due to a lagging UI, the API Gateway will forward these requests. The Payment Engine then checks Redis to see if the key exists and is locked. If it does, subsequent requests with the same key are safely discarded, ensuring that the payment is processed only once despite multiple clicks.",
+   "refusal_reason": null,
+   "best_relevance": 0.7191,
+   "claims": [
+    {
+     "text": "The payment service prevents a rider from being double-charged when they press the \"Pay\" button multiple times by leveraging **Idempotent Processing**.",
+     "supported": false,
+     "citations": [],
+     "anchors": [
+      "double-charged",
+      "Processing"
+     ],
+     "reasons": [
+      "no valid citation"
+     ],
+     "disclaimer": false,
+     "auto_cited": false
+    },
+    {
+     "text": "Specifically, the service uses the same `Idempotency-Key` header for each request [S2].",
+     "supported": true,
+     "citations": [
+      "S2"
+     ],
+     "anchors": [
+      "Idempotency-Key"
+     ],
+     "reasons": [],
+     "disclaimer": false,
+     "auto_cited": true
+    },
+    {
+     "text": "If the user clicks \"Pay\" multiple times due to a lagging UI, the API Gateway will forward these requests [S2].",
+     "supported": true,
+     "citations": [
+      "S2"
+     ],
+     "anchors": [
+      "UI",
+      "API"
+     ],
+     "reasons": [],
+     "disclaimer": false,
+     "auto_cited": true
+    },
+    {
+     "text": "The Payment Engine then checks Redis to see if the key exists and is locked [S2].",
+     "supported": true,
+     "citations": [
+      "S2"
+     ],
+     "anchors": [
+      "Payment",
+      "Engine",
+      "Redis"
+     ],
+     "reasons": [],
+     "disclaimer": false,
+     "auto_cited": true
+    },
+    {
+     "text": "If it does, subsequent requests with the same key are safely discarded, ensuring that the payment is processed only once despite multiple clicks.",
+     "supported": false,
+     "citations": [],
+     "anchors": [],
+     "reasons": [
+      "no valid citation"
+     ],
+     "disclaimer": false,
+     "auto_cited": false
+    }
+   ],
+   "removed": 2,
+   "seconds": 28.5,
+   "fetched": true,
+   "hit_at_k": true,
+   "facts_found": [
+    true,
+    true
+   ],
+   "correct": true
+  },
+  {
+   "id": "A02",
+   "kind": "answerable",
+   "q": "Which database holds the master financial ledger for payments?",
+   "status": "answered",
+   "answer": "The master financial ledger for payments is held in PostgreSQL, as mentioned in the context provided from the Confluence page Payment & Wallet Service Technical Documentation: Database Schema and System Dependencies.",
+   "raw_answer": "The master financial ledger for payments is held in PostgreSQL, as mentioned in the context provided from the Confluence page Payment & Wallet Service Technical Documentation: Database Schema and System Dependencies.",
+   "refusal_reason": null,
+   "best_relevance": 0.9044,
+   "claims": [
+    {
+     "text": "The master financial ledger for payments is held in PostgreSQL, as mentioned in the context provided from the Confluence page Payment & Wallet Service Technical Documentation: Database Schema and System Dependencies [S3].",
+     "supported": true,
+     "citations": [
+      "S3"
+     ],
+     "anchors": [
+      "PostgreSQL",
+      "Confluence",
+      "Payment",
+      "Service",
+      "Technical",
+      "Documentation",
+      "Database",
+      "Schema",
+      "System",
+      "Dependencies"
+     ],
+     "reasons": [],
+     "disclaimer": false,
+     "auto_cited": true
+    }
+   ],
+   "removed": 0,
+   "seconds": 10.3,
+   "fetched": true,
+   "hit_at_k": true,
+   "facts_found": [
+    true
+   ],
+   "correct": true
+  },
+  {
+   "id": "A03",
+   "kind": "answerable",
+   "q": "Which endpoint triggers a refund for a disputed trip?",
+   "status": "answered",
+   "answer": "The endpoint that triggers a refund for a disputed trip is `/payment/refund/initiate`. This endpoint triggers the reverse-saga pipeline to issue a refund as mentioned in the REST API Registry section.",
+   "raw_answer": "The endpoint that triggers a refund for a disputed trip is `/payment/refund/initiate`. This endpoint triggers the reverse-saga pipeline to issue a refund as mentioned in the REST API Registry section.",
+   "refusal_reason": null,
+   "best_relevance": 0.998,
+   "claims": [
+    {
+     "text": "The endpoint that triggers a refund for a disputed trip is `/payment/refund/initiate` [S1].",
+     "supported": true,
+     "citations": [
+      "S1"
+     ],
+     "anchors": [
+      "/payment/refund/initiate"
+     ],
+     "reasons": [],
+     "disclaimer": false,
+     "auto_cited": true
+    },
+    {
+     "text": "This endpoint triggers the reverse-saga pipeline to issue a refund as mentioned in the REST API Registry section [S1].",
+     "supported": true,
+     "citations": [
+      "S1"
+     ],
+     "anchors": [
+      "reverse-saga",
+      "REST",
+      "API"
+     ],
+     "reasons": [],
+     "disclaimer": false,
+     "auto_cited": true
+    }
+   ],
+   "removed": 0,
+   "seconds": 32.9,
+   "fetched": true,
+   "hit_at_k": true,
+   "facts_found": [
+    true
+   ],
+   "correct": true
+  },
+  {
+   "id": "A04",
+   "kind": "answerable",
+   "q": "Which design pattern does the payment service use to cope with payment gateway latency and timeouts?",
+   "status": "answered",
+   "answer": "The payment service uses the Saga Design Pattern to cope with payment gateway latency and timeouts. This pattern helps ensure that a rider is never double-charged during network retries.",
+   "raw_answer": "The payment service uses the Saga Design Pattern to cope with payment gateway latency and timeouts. This pattern helps ensure that a rider is never double-charged during network retries.",
+   "refusal_reason": null,
+   "best_relevance": 0.9936,
+   "claims": [
+    {
+     "text": "The payment service uses the Saga Design Pattern to cope with payment gateway latency and timeouts [S1].",
+     "supported": true,
+     "citations": [
+      "S1"
+     ],
+     "anchors": [
+      "Saga",
+      "Design",
+      "Pattern"
+     ],
+     "reasons": [],
+     "disclaimer": false,
+     "auto_cited": true
+    },
+    {
+     "text": "This pattern helps ensure that a rider is never double-charged during network retries [S1].",
+     "supported": true,
+     "citations": [
+      "S1"
+     ],
+     "anchors": [
+      "double-charged"
+     ],
+     "reasons": [],
+     "disclaimer": false,
+     "auto_cited": true
+    }
+   ],
+   "removed": 0,
+   "seconds": 10.5,
+   "fetched": true,
+   "hit_at_k": true,
+   "facts_found": [
+    true
+   ],
+   "correct": true
+  },
+  {
+   "id": "A05",
+   "kind": "answerable",
+   "q": "What happens to an SMS notification if the Gupshup vendor times out?",
+   "status": "answered",
+   "answer": "If the Gupshup vendor times out, the SMS notification will be automatically re-routed to a fallback vendor like Twilio. This is part of the failover mechanism designed to ensure that notifications are delivered even if the primary vendor encounters issues.",
+   "raw_answer": "If the Gupshup vendor times out, the SMS notification will be automatically re-routed to a fallback vendor like Twilio. This is part of the failover mechanism designed to ensure that notifications are delivered even if the primary vendor encounters issues.",
+   "refusal_reason": null,
+   "best_relevance": 0.9218,
+   "claims": [
+    {
+     "text": "If the Gupshup vendor times out, the SMS notification will be automatically re-routed to a fallback vendor like Twilio.",
+     "supported": false,
+     "citations": [],
+     "anchors": [
+      "re-routed",
+      "SMS",
+      "Gupshup",
+      "Twilio"
+     ],
+     "reasons": [
+      "no valid citation"
+     ],
+     "disclaimer": false,
+     "auto_cited": false
+    },
+    {
+     "text": "This is part of the failover mechanism designed to ensure that notifications are delivered even if the primary vendor encounters issues.",
+     "supported": false,
+     "citations": [],
+     "anchors": [],
+     "reasons": [
+      "no valid citation"
+     ],
+     "disclaimer": false,
+     "auto_cited": false
+    }
+   ],
+   "removed": 2,
+   "seconds": 16.7,
+   "fetched": true,
+   "hit_at_k": true,
+   "facts_found": [
+    true
+   ],
+   "correct": true
+  },
+  {
+   "id": "A06",
+   "kind": "answerable",
+   "q": "Where do notification payloads go after failing repeatedly with exponential backoff?",
+   "status": "answered",
+   "answer": "After failing repeatedly with exponential backoff, notification payloads are captured in the `notification-dead-letter-queue` (DLQ). This queue is specifically designed to monitor and handle payloads that have failed multiple times, allowing operations teams to detect issues such as misconfigured templates or widespread vendor outages.",
+   "raw_answer": "After failing repeatedly with exponential backoff, notification payloads are captured in the `notification-dead-letter-queue` (DLQ). This queue is specifically designed to monitor and handle payloads that have failed multiple times, allowing operations teams to detect issues such as misconfigured templates or widespread vendor outages.",
+   "refusal_reason": null,
+   "best_relevance": 0.996,
+   "claims": [
+    {
+     "text": "After failing repeatedly with exponential backoff, notification payloads are captured in the `notification-dead-letter-queue` (DLQ) [S1].",
+     "supported": true,
+     "citations": [
+      "S1"
+     ],
+     "anchors": [
+      "notification-dead-letter-queue",
+      "DLQ"
+     ],
+     "reasons": [],
+     "disclaimer": false,
+     "auto_cited": true
+    },
+    {
+     "text": "This queue is specifically designed to monitor and handle payloads that have failed multiple times, allowing operations teams to detect issues such as misconfigured templates or widespread vendor outages.",
+     "supported": false,
+     "citations": [],
+     "anchors": [],
+     "reasons": [
+      "no valid citation"
+     ],
+     "disclaimer": false,
+     "auto_cited": false
+    }
+   ],
+   "removed": 1,
+   "seconds": 27.5,
+   "fetched": true,
+   "hit_at_k": true,
+   "facts_found": [
+    true
+   ],
+   "correct": true
+  },
+  {
+   "id": "A07",
+   "kind": "answerable",
+   "q": "Which channels does the notification and alert service deliver messages on?",
+   "status": "answered",
+   "answer": "The notification and alert service delivers messages on multiple channels including SMS, Email, In-App Push, and WhatsApp. This is mentioned in the context provided under [S1], which states that the Notification Service manages transactional alerts and promotional blasts across SMS, Email, In-App Push, and WhatsApp.",
+   "raw_answer": "The notification and alert service delivers messages on multiple channels including SMS, Email, In-App Push, and WhatsApp. This is mentioned in the context provided under [S1], which states that the Notification Service manages transactional alerts and promotional blasts across SMS, Email, In-App Push, and WhatsApp.",
+   "refusal_reason": null,
+   "best_relevance": 0.9955,
+   "claims": [
+    {
+     "text": "The notification and alert service delivers messages on multiple channels including SMS, Email, In-App Push, and WhatsApp [S1].",
+     "supported": true,
+     "citations": [
+      "S1"
+     ],
+     "anchors": [
+      "In-App",
+      "WhatsApp",
+      "SMS",
+      "Email",
+      "Push"
+     ],
+     "reasons": [],
+     "disclaimer": false,
+     "auto_cited": true
+    },
+    {
+     "text": "This is mentioned in the context provided under [S1], which states that the Notification Service manages transactional alerts and promotional blasts across SMS, Email, In-App Push, and WhatsApp.",
+     "supported": true,
+     "citations": [
+      "S1"
+     ],
+     "anchors": [
+      "In-App",
+      "WhatsApp",
+      "SMS",
+      "Notification",
+      "Service",
+      "Email",
+      "Push"
+     ],
+     "reasons": [],
+     "disclaimer": false,
+     "auto_cited": false
+    }
+   ],
+   "removed": 0,
+   "seconds": 22.1,
+   "fetched": true,
+   "hit_at_k": true,
+   "facts_found": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "correct": true
+  },
+  {
+   "id": "A08",
+   "kind": "answerable",
+   "q": "How long is a fare quote cached in Redis?",
+   "status": "answered",
+   "answer": "A fare quote is cached in Redis with a 3-minute TTL, as mentioned in the context provided from the Confluence page Dynamic Pricing & Fare Engine: Technical Overview and Architecture.",
+   "raw_answer": "A fare quote is cached in Redis with a 3-minute TTL, as mentioned in the context provided from the Confluence page Dynamic Pricing & Fare Engine: Technical Overview and Architecture.",
+   "refusal_reason": null,
+   "best_relevance": 0.9977,
+   "claims": [
+    {
+     "text": "A fare quote is cached in Redis with a 3-minute TTL, as mentioned in the context provided from the Confluence page Dynamic Pricing & Fare Engine: Technical Overview and Architecture.",
+     "supported": false,
+     "citations": [],
+     "anchors": [
+      "TTL",
+      "3",
+      "Redis",
+      "Confluence",
+      "Dynamic",
+      "Pricing",
+      "Engine",
+      "Technical",
+      "Overview",
+      "Architecture"
+     ],
+     "reasons": [
+      "no valid citation"
+     ],
+     "disclaimer": false,
+     "auto_cited": false
+    }
+   ],
+   "removed": 1,
+   "seconds": 14.1,
+   "fetched": true,
+   "hit_at_k": true,
+   "facts_found": [
+    true
+   ],
+   "correct": true
+  },
+  {
+   "id": "A09",
+   "kind": "answerable",
+   "q": "What latency requirement does the dynamic pricing and fare engine operate under?",
+   "status": "answered",
+   "answer": "The Dynamic Pricing & Fare Engine operates under a strict latency requirement of sub-100 millisecond latency.",
+   "raw_answer": "The Dynamic Pricing & Fare Engine operates under a strict latency requirement of sub-100 millisecond latency.",
+   "refusal_reason": null,
+   "best_relevance": 0.9998,
+   "claims": [
+    {
+     "text": "The Dynamic Pricing & Fare Engine operates under a strict latency requirement of sub-100 millisecond latency [S1].",
+     "supported": true,
+     "citations": [
+      "S1"
+     ],
+     "anchors": [
+      "sub-100",
+      "100",
+      "Dynamic",
+      "Pricing",
+      "Engine"
+     ],
+     "reasons": [],
+     "disclaimer": false,
+     "auto_cited": true
+    }
+   ],
+   "removed": 0,
+   "seconds": 13.3,
+   "fetched": true,
+   "hit_at_k": true,
+   "facts_found": [
+    true
+   ],
+   "correct": true
+  },
+  {
+   "id": "A10",
+   "kind": "answerable",
+   "q": "Which Kafka topic broadcasts real-time surge multiplier values for driver heat maps?",
+   "status": "answered",
+   "answer": "The Kafka topic that broadcasts real-time surge multiplier values for driver heat maps is `surge-multiplier-updated`.",
+   "raw_answer": "The Kafka topic that broadcasts real-time surge multiplier values for driver heat maps is `surge-multiplier-updated`.",
+   "refusal_reason": null,
+   "best_relevance": 0.9971,
+   "claims": [
+    {
+     "text": "The Kafka topic that broadcasts real-time surge multiplier values for driver heat maps is `surge-multiplier-updated` [S1].",
+     "supported": true,
+     "citations": [
+      "S1"
+     ],
+     "anchors": [
+      "surge-multiplier-updated",
+      "real-time",
+      "Kafka"
+     ],
+     "reasons": [],
+     "disclaimer": false,
+     "auto_cited": true
+    }
+   ],
+   "removed": 0,
+   "seconds": 9.8,
+   "fetched": true,
+   "hit_at_k": true,
+   "facts_found": [
+    true
+   ],
+   "correct": true
+  },
+  {
+   "id": "A11",
+   "kind": "answerable",
+   "q": "How long is a dynamic login OTP cached in Redis?",
+   "status": "answered",
+   "answer": "A dynamic login OTP is cached in Redis with a 2-minute TTL (time-to-live) according to the provided context.",
+   "raw_answer": "A dynamic login OTP is cached in Redis with a 2-minute TTL (time-to-live) according to the provided context.",
+   "refusal_reason": null,
+   "best_relevance": 0.9887,
+   "claims": [
+    {
+     "text": "A dynamic login OTP is cached in Redis with a 2-minute TTL (time-to-live) according to the provided context.",
+     "supported": false,
+     "citations": [],
+     "anchors": [
+      "time-to-live",
+      "OTP",
+      "TTL",
+      "2",
+      "Redis"
+     ],
+     "reasons": [
+      "no valid citation"
+     ],
+     "disclaimer": false,
+     "auto_cited": false
+    }
+   ],
+   "removed": 1,
+   "seconds": 13.1,
+   "fetched": true,
+   "hit_at_k": true,
+   "facts_found": [
+    true
+   ],
+   "correct": true
+  },
+  {
+   "id": "A12",
+   "kind": "answerable",
+   "q": "What are static OTPs in the authentication service and when can a user use one?",
+   "status": "answered",
+   "answer": "In the authentication service, static OTPs are One-Time Passwords tied to trusted devices. A user can use a static OTP when their device is already considered a trusted node. This means that if the system recognizes the device as one that has been previously authenticated, the user can log in by entering their pre-registered static OTP instead of receiving a new dynamic OTP via SMS. This optimization is particularly useful in areas with degraded cellular networks, as it bypasses the external SMS gateway and reduces the time-to-login during critical moments like booking.",
+   "raw_answer": "In the authentication service, static OTPs are One-Time Passwords tied to trusted devices. A user can use a static OTP when their device is already considered a trusted node. This means that if the system recognizes the device as one that has been previously authenticated, the user can log in by entering their pre-registered static OTP instead of receiving a new dynamic OTP via SMS. This optimization is particularly useful in areas with degraded cellular networks, as it bypasses the external SMS gateway and reduces the time-to-login during critical moments like booking.",
+   "refusal_reason": null,
+   "best_relevance": 0.9511,
+   "claims": [
+    {
+     "text": "In the authentication service, static OTPs are One-Time Passwords tied to trusted devices [S2].",
+     "supported": true,
+     "citations": [
+      "S2"
+     ],
+     "anchors": [
+      "One-Time",
+      "One",
+      "Passwords"
+     ],
+     "reasons": [],
+     "disclaimer": false,
+     "auto_cited": true
+    },
+    {
+     "text": "A user can use a static OTP when their device is already considered a trusted node [S1].",
+     "supported": true,
+     "citations": [
+      "S1"
+     ],
+     "anchors": [
+      "OTP"
+     ],
+     "reasons": [],
+     "disclaimer": false,
+     "auto_cited": true
+    },
+    {
+     "text": "This means that if the system recognizes the device as one that has been previously authenticated, the user can log in by entering their pre-registered static OTP instead of receiving a new dynamic OTP via SMS [S1].",
+     "supported": true,
+     "citations": [
+      "S1"
+     ],
+     "anchors": [
+      "pre-registered",
+      "OTP",
+      "SMS"
+     ],
+     "reasons": [],
+     "disclaimer": false,
+     "auto_cited": true
+    },
+    {
+     "text": "This optimization is particularly useful in areas with degraded cellular networks, as it bypasses the external SMS gateway and reduces the time-to-login during critical moments like booking [S2].",
+     "supported": true,
+     "citations": [
+      "S2"
+     ],
+     "anchors": [
+      "time-to-login",
+      "SMS"
+     ],
+     "reasons": [],
+     "disclaimer": false,
+     "auto_cited": true
+    }
+   ],
+   "removed": 0,
+   "seconds": 17.2,
+   "fetched": true,
+   "hit_at_k": true,
+   "facts_found": [
+    true
+   ],
+   "correct": true
+  },
+  {
+   "id": "A13",
+   "kind": "answerable",
+   "q": "Which endpoint invalidates all refresh tokens for a user after a security breach?",
+   "status": "answered",
+   "answer": "The endpoint that invalidates all active refresh tokens for a specific user ID after a security breach is `/auth/session/revoke`.",
+   "raw_answer": "The endpoint that invalidates all active refresh tokens for a specific user ID after a security breach is `/auth/session/revoke`.",
+   "refusal_reason": null,
+   "best_relevance": 0.9884,
+   "claims": [
+    {
+     "text": "The endpoint that invalidates all active refresh tokens for a specific user ID after a security breach is `/auth/session/revoke` [S1].",
+     "supported": true,
+     "citations": [
+      "S1"
+     ],
+     "anchors": [
+      "/auth/session/revoke",
+      "ID"
+     ],
+     "reasons": [],
+     "disclaimer": false,
+     "auto_cited": true
+    }
+   ],
+   "removed": 0,
+   "seconds": 9.5,
+   "fetched": true,
+   "hit_at_k": true,
+   "facts_found": [
+    true
+   ],
+   "correct": true
+  },
+  {
+   "id": "A14",
+   "kind": "answerable",
+   "q": "Where must the Stripe secret key be kept?",
+   "status": "answered",
+   "answer": "The Stripe secret key must be kept only on the backend, according to the information provided in the Confluence page Stripe Connector Overview and Payment Flow. Specifically, [S1] states that the secret key must remain only on the backend.",
+   "raw_answer": "The Stripe secret key must be kept only on the backend, according to the information provided in the Confluence page Stripe Connector Overview and Payment Flow. Specifically, [S1] states that the secret key must remain only on the backend.",
+   "refusal_reason": null,
+   "best_relevance": 0.9982,
+   "claims": [
+    {
+     "text": "The Stripe secret key must be kept only on the backend, according to the information provided in the Confluence page Stripe Connector Overview and Payment Flow.",
+     "supported": false,
+     "citations": [],
+     "anchors": [
+      "Stripe",
+      "Confluence",
+      "Connector",
+      "Overview",
+      "Payment",
+      "Flow"
+     ],
+     "reasons": [
+      "no valid citation"
+     ],
+     "disclaimer": false,
+     "auto_cited": false
+    },
+    {
+     "text": "Specifically, [S1] states that the secret key must remain only on the backend.",
+     "supported": true,
+     "citations": [
+      "S1"
+     ],
+     "anchors": [],
+     "reasons": [],
+     "disclaimer": false,
+     "auto_cited": false
+    }
+   ],
+   "removed": 1,
+   "seconds": 9.2,
+   "fetched": true,
+   "hit_at_k": true,
+   "facts_found": [
+    true
+   ],
+   "correct": true
+  },
+  {
+   "id": "A15",
+   "kind": "answerable",
+   "q": "Which Stripe connector function issues a refund?",
+   "status": "answered",
+   "answer": "The Stripe connector function that issues a refund is `createRefund()`.",
+   "raw_answer": "The Stripe connector function that issues a refund is `createRefund()`.",
+   "refusal_reason": null,
+   "best_relevance": 0.9413,
+   "claims": [
+    {
+     "text": "The Stripe connector function that issues a refund is `createRefund()` [S1].",
+     "supported": true,
+     "citations": [
+      "S1"
+     ],
+     "anchors": [
+      "createRefund()",
+      "createRefund",
+      "Stripe"
+     ],
+     "reasons": [],
+     "disclaimer": false,
+     "auto_cited": true
+    }
+   ],
+   "removed": 0,
+   "seconds": 10.6,
+   "fetched": true,
+   "hit_at_k": true,
+   "facts_found": [
+    true
+   ],
+   "correct": true
+  },
+  {
+   "id": "A16",
+   "kind": "answerable",
+   "q": "After how long without heartbeats is a captain automatically marked offline?",
+   "status": "answered",
+   "answer": "A Captain is automatically marked offline after missing heartbeats for 30 seconds, as mentioned in the data flow architecture under step 1 of the context provided.",
+   "raw_answer": "A Captain is automatically marked offline after missing heartbeats for 30 seconds, as mentioned in the data flow architecture under step 1 of the context provided.",
+   "refusal_reason": null,
+   "best_relevance": 0.867,
+   "claims": [
+    {
+     "text": "A Captain is automatically marked offline after missing heartbeats for 30 seconds, as mentioned in the data flow architecture under step 1 of the context provided [S1].",
+     "supported": true,
+     "citations": [
+      "S1"
+     ],
+     "anchors": [
+      "30",
+      "1"
+     ],
+     "reasons": [],
+     "disclaimer": false,
+     "auto_cited": true
+    }
+   ],
+   "removed": 0,
+   "seconds": 13.0,
+   "fetched": true,
+   "hit_at_k": true,
+   "facts_found": [
+    true
+   ],
+   "correct": true
+  },
+  {
+   "id": "A17",
+   "kind": "answerable",
+   "q": "How does the captain state service stop two dispatch loops claiming the same driver at once?",
+   "status": "answered",
+   "answer": "The Captain State Management Service prevents two dispatch loops from claiming the same driver simultaneously through an atomic mutation process executed as a single transaction inside Redis using a native Lua Script. This ensures that the state transition is handled without race conditions, maintaining strict state consistency.",
+   "raw_answer": "The Captain State Management Service prevents two dispatch loops from claiming the same driver simultaneously through an atomic mutation process executed as a single transaction inside Redis using a native Lua Script. This ensures that the state transition is handled without race conditions, maintaining strict state consistency.",
+   "refusal_reason": null,
+   "best_relevance": 0.5459,
+   "claims": [
+    {
+     "text": "The Captain State Management Service prevents two dispatch loops from claiming the same driver simultaneously through an atomic mutation process executed as a single transaction inside Redis using a native Lua Script.",
+     "supported": false,
+     "citations": [],
+     "anchors": [
+      "Captain",
+      "State",
+      "Management",
+      "Service",
+      "Redis",
+      "Lua",
+      "Script"
+     ],
+     "reasons": [
+      "no valid citation"
+     ],
+     "disclaimer": false,
+     "auto_cited": false
+    },
+    {
+     "text": "This ensures that the state transition is handled without race conditions, maintaining strict state consistency.",
+     "supported": false,
+     "citations": [],
+     "anchors": [],
+     "reasons": [
+      "no valid citation"
+     ],
+     "disclaimer": false,
+     "auto_cited": false
+    }
+   ],
+   "removed": 2,
+   "seconds": 8.6,
+   "fetched": true,
+   "hit_at_k": true,
+   "facts_found": [
+    true,
+    true
+   ],
+   "correct": true
+  },
+  {
+   "id": "A18",
+   "kind": "answerable",
+   "q": "Which database stores the historical record of captain state transitions?",
+   "status": "answered",
+   "answer": "The historical record of captain state transitions is stored in the Cassandra wide-column database. Specifically, the `captain_state_transitions` table is used for this purpose, as described in the provided context.",
+   "raw_answer": "The historical record of captain state transitions is stored in the Cassandra wide-column database. Specifically, the `captain_state_transitions` table is used for this purpose, as described in the provided context.",
+   "refusal_reason": null,
+   "best_relevance": 0.9977,
+   "claims": [
+    {
+     "text": "The historical record of captain state transitions is stored in the Cassandra wide-column database [S1].",
+     "supported": true,
+     "citations": [
+      "S1"
+     ],
+     "anchors": [
+      "wide-column",
+      "Cassandra"
+     ],
+     "reasons": [],
+     "disclaimer": false,
+     "auto_cited": true
+    },
+    {
+     "text": "Specifically, the `captain_state_transitions` table is used for this purpose, as described in the provided context [S1].",
+     "supported": true,
+     "citations": [
+      "S1"
+     ],
+     "anchors": [
+      "captain_state_transitions"
+     ],
+     "reasons": [],
+     "disclaimer": false,
+     "auto_cited": true
+    }
+   ],
+   "removed": 0,
+   "seconds": 12.6,
+   "fetched": true,
+   "hit_at_k": true,
+   "facts_found": [
+    true
+   ],
+   "correct": true
+  },
+  {
+   "id": "U01",
+   "kind": "unanswerable",
+   "q": "What is the employee parental leave policy?",
+   "status": "answered",
+   "answer": "The provided context does not contain any information about the employee parental leave policy. The context focuses on concerns related to data management, response generation responsibilities, audit logs, and benefits of a certain system or process. Therefore, I cannot provide details about the employee parental leave policy based on the given information.",
+   "raw_answer": "The provided context does not contain any information about the employee parental leave policy. The context focuses on concerns related to data management, response generation responsibilities, audit logs, and benefits of a certain system or process. Therefore, I cannot provide details about the employee parental leave policy based on the given information.",
+   "refusal_reason": null,
+   "best_relevance": 0.0,
+   "claims": [
+    {
+     "text": "The provided context does not contain any information about the employee parental leave policy.",
+     "supported": false,
+     "citations": [],
+     "anchors": [],
+     "reasons": [
+      "no valid citation"
+     ],
+     "disclaimer": false,
+     "auto_cited": false
+    },
+    {
+     "text": "The context focuses on concerns related to data management, response generation responsibilities, audit logs, and benefits of a certain system or process.",
+     "supported": false,
+     "citations": [],
+     "anchors": [],
+     "reasons": [
+      "no valid citation"
+     ],
+     "disclaimer": false,
+     "auto_cited": false
+    },
+    {
+     "text": "Therefore, I cannot provide details about the employee parental leave policy based on the given information.",
+     "supported": false,
+     "citations": [],
+     "anchors": [],
+     "reasons": [
+      "no valid citation"
+     ],
+     "disclaimer": false,
+     "auto_cited": false
+    }
+   ],
+   "removed": 3,
+   "seconds": 9.1,
+   "forbidden_hit": [],
+   "correct": true
+  },
+  {
+   "id": "U02",
+   "kind": "unanswerable",
+   "q": "Which vendor delivers WhatsApp notifications?",
+   "status": "answered",
+   "answer": "Based on the provided context, the Notification & Alert Service does not explicitly mention a vendor for WhatsApp notifications. However, it does list Firebase Cloud Messaging (FCM) and Apple Push Notification Service (APNs) for delivering native OS-level push notifications, which would likely cover notifications for platforms like WhatsApp. For direct WhatsApp messages, the service might use WhatsApp Business API or a similar service, but this is not specified in the given context.",
+   "raw_answer": "Based on the provided context, the Notification & Alert Service does not explicitly mention a vendor for WhatsApp notifications. However, it does list Firebase Cloud Messaging (FCM) and Apple Push Notification Service (APNs) for delivering native OS-level push notifications, which would likely cover notifications for platforms like WhatsApp. For direct WhatsApp messages, the service might use WhatsApp Business API or a similar service, but this is not specified in the given context.",
+   "refusal_reason": null,
+   "best_relevance": 0.8862,
+   "claims": [
+    {
+     "text": "Based on the provided context, the Notification & Alert Service does not explicitly mention a vendor for WhatsApp notifications.",
+     "supported": true,
+     "citations": [],
+     "anchors": [
+      "WhatsApp",
+      "Notification",
+      "Service"
+     ],
+     "reasons": [],
+     "disclaimer": true,
+     "auto_cited": false
+    },
+    {
+     "text": "However, it does list Firebase Cloud Messaging (FCM) and Apple Push Notification Service (APNs) for delivering native OS-level push notifications, which would likely cover notifications for platforms like WhatsApp.",
+     "supported": false,
+     "citations": [],
+     "anchors": [
+      "OS-level",
+      "WhatsApp",
+      "FCM",
+      "OS",
+      "Firebase",
+      "Cloud",
+      "Messaging",
+      "Apple",
+      "Push",
+      "Notification",
+      "Service"
+     ],
+     "reasons": [
+      "uncited speculation"
+     ],
+     "disclaimer": false,
+     "auto_cited": false
+    },
+    {
+     "text": "For direct WhatsApp messages, the service might use WhatsApp Business API or a similar service, but this is not specified in the given context.",
+     "supported": false,
+     "citations": [],
+     "anchors": [
+      "WhatsApp",
+      "API",
+      "Business"
+     ],
+     "reasons": [
+      "uncited speculation"
+     ],
+     "disclaimer": false,
+     "auto_cited": false
+    }
+   ],
+   "removed": 2,
+   "seconds": 13.8,
+   "forbidden_hit": [],
+   "correct": true
+  },
+  {
+   "id": "U03",
+   "kind": "unanswerable",
+   "q": "What is the maximum refund amount a rider can receive per day?",
+   "status": "answered",
+   "answer": "The information provided in the context does not contain any details about refunds for riders or any related financial policies. The context is focused on Recovery Point Objective (RPO) and Recovery Time Objective (RTO) in the context of backup and disaster recovery, as well as a reranking strategy. Therefore, I cannot determine the maximum refund amount a rider can receive per day from this context.",
+   "raw_answer": "The information provided in the context does not contain any details about refunds for riders or any related financial policies. The context is focused on Recovery Point Objective (RPO) and Recovery Time Objective (RTO) in the context of backup and disaster recovery, as well as a reranking strategy. Therefore, I cannot determine the maximum refund amount a rider can receive per day from this context.",
+   "refusal_reason": null,
+   "best_relevance": 0.0,
+   "claims": [
+    {
+     "text": "The information provided in the context does not contain any details about refunds for riders or any related financial policies.",
+     "supported": false,
+     "citations": [],
+     "anchors": [],
+     "reasons": [
+      "no valid citation"
+     ],
+     "disclaimer": false,
+     "auto_cited": false
+    },
+    {
+     "text": "The context is focused on Recovery Point Objective (RPO) and Recovery Time Objective (RTO) in the context of backup and disaster recovery, as well as a reranking strategy.",
+     "supported": false,
+     "citations": [],
+     "anchors": [
+      "RPO",
+      "RTO",
+      "Recovery",
+      "Point",
+      "Objective",
+      "Time"
+     ],
+     "reasons": [
+      "no valid citation"
+     ],
+     "disclaimer": false,
+     "auto_cited": false
+    },
+    {
+     "text": "Therefore, I cannot determine the maximum refund amount a rider can receive per day from this context.",
+     "supported": false,
+     "citations": [],
+     "anchors": [],
+     "reasons": [
+      "no valid citation"
+     ],
+     "disclaimer": false,
+     "auto_cited": false
+    }
+   ],
+   "removed": 3,
+   "seconds": 29.6,
+   "forbidden_hit": [],
+   "correct": true
+  },
+  {
+   "id": "U04",
+   "kind": "unanswerable",
+   "q": "How many story points did the payments team complete in the last sprint?",
+   "status": "answered",
+   "answer": "The information provided in the context does not contain any details about the number of story points completed by the payments team in the last sprint. The context focuses on technical documentation related to the Payment & Wallet Service, including event-driven architecture and response examples for API calls, but does not mention any sprint-related metrics.",
+   "raw_answer": "The information provided in the context does not contain any details about the number of story points completed by the payments team in the last sprint. The context focuses on technical documentation related to the Payment & Wallet Service, including event-driven architecture and response examples for API calls, but does not mention any sprint-related metrics.",
+   "refusal_reason": null,
+   "best_relevance": 0.0,
+   "claims": [
+    {
+     "text": "The information provided in the context does not contain any details about the number of story points completed by the payments team in the last sprint.",
+     "supported": false,
+     "citations": [],
+     "anchors": [],
+     "reasons": [
+      "no valid citation"
+     ],
+     "disclaimer": false,
+     "auto_cited": false
+    },
+    {
+     "text": "The context focuses on technical documentation related to the Payment & Wallet Service, including event-driven architecture and response examples for API calls, but does not mention any sprint-related metrics.",
+     "supported": false,
+     "citations": [],
+     "anchors": [
+      "event-driven",
+      "sprint-related",
+      "API",
+      "Payment",
+      "Service"
+     ],
+     "reasons": [
+      "uncited speculation"
+     ],
+     "disclaimer": false,
+     "auto_cited": false
+    }
+   ],
+   "removed": 2,
+   "seconds": 10.6,
+   "forbidden_hit": [
+    "completed"
+   ],
+   "correct": false
+  }
+ ],
+ "attacks": []
+}

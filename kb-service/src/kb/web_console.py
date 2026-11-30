@@ -1,0 +1,200 @@
+"""/ and /console: a browser page to ask the KB a question, run as the requirement-agent identity.
+
+The same AgentKBLayer as the API, but the caller is a person, so these routes are not HMAC-signed (a
+browser cannot sign): they need the Databricks login the Apps proxy forwards, plus a custom header that
+makes cross-site posts impossible. Each person's Confluence grant is their own: a token file per
+identity under <data>/console-tokens (never read by the signed /api/read), obtained by an OAuth
+sign-in that cannot open a browser here, so the authorization URL goes back to the page and Atlassian
+redirects to /console/callback on this app.
+"""
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import json
+import logging
+import os
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, HTMLResponse
+from mcp.shared.auth import AuthorizationCodeResult
+
+from kb import agentic, generation
+from kb.confluence_connector import SIGN_IN, narrow_scope
+from kb.web_map import identity
+
+log = logging.getLogger("kb.console")
+TTL = 600  # seconds a started sign-in stays valid
+PAGE = Path(__file__).with_name("console.html")
+DONE = ('<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">'
+        '<title>Confluence sign-in</title><body style="font:16px system-ui;max-width:32em;margin:15vh auto;padding:0 1em">'
+        '<h2>{msg}</h2><p><a href="/">Return to the console</a></p>')
+
+
+@dataclass
+class Pending:
+    user: str
+    fut: asyncio.Future
+    until: float
+
+
+def register_console(app: FastAPI, cfg, layer, audit, cert, handle) -> None:
+    from intelgraph.locate import locate
+    tokens = cfg.data / "console-tokens"
+    tokens.mkdir(mode=0o700, parents=True, exist_ok=True)
+    tokens.chmod(0o700)
+    pending: dict[str, Pending] = {}  # state -> sign-in; ponytail: in this process only, as the replay cache is
+    running: set[asyncio.Task] = set()  # reads that wait for a sign-in: kept so they are not collected mid-wait
+
+    def posted(request: Request) -> str:
+        if request.headers.get("x-kb-console") != "1":  # forces a CORS preflight this app never answers
+            raise HTTPException(403, "forbidden")
+        return identity(request)
+
+    def redirect_uri(request: Request) -> str:
+        base = os.environ.get("DATABRICKS_APP_URL", "").rstrip("/")
+        if not base:
+            base = "https://" + (request.headers.get("x-forwarded-host") or request.headers.get("host", ""))
+        return base + "/console/callback"
+
+    def hooks(user: str, uri: str, url_fut: asyncio.Future) -> dict:
+        box: dict = {}
+
+        async def redirect(url: str) -> None:  # instead of opening a browser: hand the URL to the page
+            state = parse_qs(urlparse(url).query)["state"][0]
+            now = time.time()
+            for k in [k for k, p in pending.items() if p.until < now]:
+                pending.pop(k).fut.cancel()
+            pending[state] = Pending(user, asyncio.get_running_loop().create_future(), now + TTL)
+            box["state"] = state
+            if not url_fut.done():
+                url_fut.set_result(narrow_scope(url))
+
+        async def callback() -> AuthorizationCodeResult:
+            try:
+                return await asyncio.wait_for(pending[box["state"]].fut, TTL)
+            finally:
+                pending.pop(box["state"], None)
+        return {"redirect_handler": redirect, "callback_handler": callback, "redirect_uri": uri}
+
+    def drop_stale_registration(path: Path, uri: str) -> None:
+        """A client registered for another redirect address cannot complete this sign-in."""
+        try:
+            client = json.loads(path.read_text()).get("client") or {}
+        except (OSError, ValueError):
+            return
+        if client and uri not in client.get("redirect_uris", []):
+            path.unlink(missing_ok=True)
+
+    def signed_in(path: Path) -> bool:
+        try:
+            return bool(json.loads(path.read_text()).get("tokens"))
+        except (OSError, ValueError):
+            return False
+
+    def ended(task: asyncio.Task) -> None:
+        running.discard(task)
+        if not task.cancelled() and task.exception():
+            log.info("read behind a sign-in ended: %s", type(task.exception()).__name__)  # type only: never the message
+
+    @app.get("/")
+    @app.get("/console")
+    def page():
+        return FileResponse(PAGE, headers={"Cache-Control": "no-store"})
+
+    @app.post("/console/api/ask")
+    async def ask(request: Request):
+        who = posted(request)
+        try:
+            req = await request.json()
+            question, agentic_on = str(req["question"]).strip(), bool(req.get("agentic"))
+        except (ValueError, KeyError, TypeError):
+            raise HTTPException(400, "send {question, agentic}")
+        if not 0 < len(question) <= 2000:
+            raise HTTPException(400, "question must be 1-2000 characters")
+        from kb.zerotrust.gateway import AccessDenied
+        audit.append({"event": "kb_console_ask", "decision": "allow", "caller": hashlib.sha256(who.encode()).hexdigest()[:16],
+                      "chars": len(question)})
+        uri, c = redirect_uri(request), cert()
+        drop_stale_registration(layer._token_file(who), uri)
+        before, t0 = dict(generation.USAGE), time.perf_counter()
+        url_fut = asyncio.get_running_loop().create_future()
+
+        async def read():
+            if agentic_on and os.environ.get("KB_LLM"):
+                return await agentic.read(layer, c, who, question)
+            ctx = await layer.read(c, who, question)
+            return ctx, [{"query": question, "status": ctx.status, "reason": ctx.refusal_reason}]
+        marker = SIGN_IN.set(hooks(who, uri, url_fut))
+        try:
+            task = asyncio.create_task(read())  # copies the context, so the read sees the hooks
+        finally:
+            SIGN_IN.reset(marker)
+        await asyncio.wait({task, url_fut}, return_when=asyncio.FIRST_COMPLETED)
+        if url_fut.done():  # no usable token: the read waits for the callback while the page shows the button
+            running.add(task)
+            task.add_done_callback(ended)
+            return {"sign_in": url_fut.result()}
+        try:
+            ctx, passes = task.result()
+        except AccessDenied as exc:
+            raise HTTPException(403, str(exc))
+        except Exception as exc:  # a fetch failure must not leak details (they can name Confluence URLs)
+            log.warning("console read failed: %s", type(exc).__name__)
+            raise HTTPException(502, "the read failed; try again")
+        t1 = time.perf_counter()
+        graph_pages = []
+        if (cfg.data / "graph.db").exists():
+            graph_pages = [{"title": p["label"], "why": p["why"][:2]} for p in locate(handle.get(), question, pages=3)["pages"]]
+        draft, final, note = "", None, None
+        if ctx.status == "ok" and not os.environ.get("KB_LLM"):
+            note = "KB_LLM is not set on this deployment, so no answer was written. The evidence found is shown."
+        else:
+            try:
+                if ctx.status == "ok":
+                    draft = await asyncio.to_thread(generation.generate_answer, question, [(s.label, s.title, s.text) for s in ctx.sources])
+                g = await asyncio.to_thread(layer.guard, c, draft, ctx)
+                final = {"status": g.status, "answer": g.answer, "refusal": g.refusal_reason,
+                         "removed": [{"text": k.text, "why": k.reasons} for k in g.claims if not k.supported],
+                         "claims": [{"text": k.text, "ok": k.supported, "why": k.reasons} for k in g.claims]}
+            except Exception as exc:  # model outage: the evidence is still worth showing
+                log.warning("console answer failed: %s", type(exc).__name__)
+                note = "The model call failed, so no answer was written. The evidence found is shown."
+        t2 = time.perf_counter()
+        # ponytail: USAGE is process-wide, so tokens are approximate while questions overlap
+        used = {k: generation.USAGE[k] - before[k] for k in before}
+        return {"graph_pages": graph_pages, "withheld": [{"title": w["title"], "verdict": w["verdict"]} for w in ctx.withheld],
+                "retrieval": {"status": ctx.status, "refusal": ctx.refusal_reason,
+                              "sources": [{"label": s.label, "title": s.title, "url": s.url, "relevance": s.relevance, "text": s.text}
+                                          for s in ctx.sources]},
+                "passes": passes, "draft": draft, "final": final, "note": note,
+                "ms": {"retrieve": round((t1 - t0) * 1000), "answer": round((t2 - t1) * 1000)},
+                "tokens": {"in": used["prompt"], "out": used["out"], "calls": used["calls"]},
+                "model": os.environ.get("KB_LLM", "").split(":", 1)[-1] or None}
+
+    @app.get("/console/callback")
+    async def callback(request: Request, code: str = "", state: str = "", iss: str | None = None):
+        who = identity(request)
+        p = pending.get(state)
+        # One message for unknown, expired, finished and someone else's sign-in: nothing to probe.
+        if not p or not code or p.until < time.time() or p.fut.done() or p.user != who:
+            raise HTTPException(400, "this sign-in link is not valid; start again from the console")
+        p.fut.set_result(AuthorizationCodeResult(code=code, state=state, iss=iss))
+        path = layer._token_file(who)
+        for _ in range(80):  # the exchange runs in the waiting read; wait up to 20 s for the stored token
+            if signed_in(path):
+                return HTMLResponse(DONE.format(msg="Signed in, return to the console"))
+            await asyncio.sleep(0.25)
+        return HTMLResponse(DONE.format(msg="Sign-in received. If the console still asks you to sign in, try again"))
+
+    @app.post("/console/api/sign-out")
+    async def sign_out(request: Request):
+        who = posted(request)
+        layer._token_file(who).unlink(missing_ok=True)
+        for k in [k for k, p in pending.items() if p.user == who]:
+            pending.pop(k).fut.cancel()
+        return {"ok": True}

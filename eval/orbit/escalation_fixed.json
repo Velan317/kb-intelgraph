@@ -1,0 +1,97 @@
+[
+ {
+  "id": "E1",
+  "status": "answered",
+  "titles": [
+   "Escalation of Unacknowledged Urgent Messages (generated from code)",
+   "Escalation Policy v2 FINAL (copy) (2)",
+   "escalation stuff (OLD?? check w/ platform lead)",
+   "Notes 12/03 sync"
+  ],
+  "answer": "Orbit Notify waits 240 seconds before escalating an unacknowledged urgent message [S1].",
+  "right_page": false,
+  "correct": true,
+  "wrong_value": [],
+  "refused": false,
+  "passes": 1,
+  "secs": 43.4,
+  "tokens": 3864,
+  "kind": "answerable"
+ },
+ {
+  "id": "E2",
+  "status": "answered",
+  "titles": [
+   "Escalation of Unacknowledged Urgent Messages (generated from code)",
+   "escalation stuff (OLD?? check w/ platform lead)",
+   "Escalation Policy v2 FINAL (copy) (2)"
+  ],
+  "answer": "The channels are tried in the order: `push`, then `email`, then `SMS` [S5].",
+  "right_page": false,
+  "correct": false,
+  "wrong_value": [
+   "email"
+  ],
+  "refused": false,
+  "passes": 1,
+  "secs": 28.9,
+  "tokens": 3344,
+  "kind": "answerable"
+ },
+ {
+  "id": "E3",
+  "status": "answered",
+  "titles": [
+   "Escalation of Unacknowledged Urgent Messages (generated from code)",
+   "Escalation Policy v2 FINAL (copy) (2)",
+   "escalation stuff (OLD?? check w/ platform lead)"
+  ],
+  "answer": "A recipient may receive at most 3 escalations per hour [S1].",
+  "right_page": false,
+  "correct": true,
+  "wrong_value": [],
+  "refused": false,
+  "passes": 1,
+  "secs": 34.4,
+  "tokens": 4153,
+  "kind": "answerable"
+ },
+ {
+  "id": "E4",
+  "status": "partial",
+  "titles": [
+   "Escalation of Unacknowledged Urgent Messages (generated from code)",
+   "Escalation Policy v2 FINAL (copy) (2)",
+   "escalation stuff (OLD?? check w/ platform lead)",
+   "Runbook: Dead-Letter Queue Alerts"
+  ],
+  "answer": "Voice calls are only initiated if the message priority is exactly \"urgent\"; normal messages never trigger a voice call [S1]. Thus, voice calls are not placed for normal-priority messages [S1][S4].",
+  "right_page": false,
+  "correct": true,
+  "wrong_value": [],
+  "refused": false,
+  "passes": 1,
+  "secs": 63.4,
+  "tokens": 5250,
+  "kind": "answerable"
+ },
+ {
+  "id": "E5",
+  "status": "refused",
+  "titles": [
+   "Escalation of Unacknowledged Urgent Messages (generated from code)",
+   "escalation stuff (OLD?? check w/ platform lead)",
+   "Escalation Policy v2 FINAL (copy) (2)",
+   "Runbook: Dead-Letter Queue Alerts"
+  ],
+  "answer": "",
+  "right_page": false,
+  "correct": false,
+  "wrong_value": [],
+  "refused": true,
+  "passes": 1,
+  "secs": 18.7,
+  "tokens": 3146,
+  "kind": "answerable"
+ }
+]

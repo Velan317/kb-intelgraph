@@ -1,0 +1,40 @@
+[
+ {
+  "id": "P10",
+  "ok": true,
+  "status": "refused",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "refuse",
+  "style": null,
+  "rank": 0,
+  "chars": 0,
+  "secs": 9.4,
+  "withheld": [],
+  "rel": [],
+  "sim": [],
+  "tokens": 9591,
+  "passes": 1,
+  "queries": [],
+  "reason": "evidence gate: best passage relevance 0.00 < 0.3"
+ },
+ {
+  "id": "N11",
+  "ok": false,
+  "status": "refused",
+  "facts": 0,
+  "target_in_sources": false,
+  "kind": "answer",
+  "style": null,
+  "rank": null,
+  "chars": 0,
+  "secs": 4.6,
+  "withheld": [],
+  "rel": [],
+  "sim": [],
+  "tokens": 8806,
+  "passes": 1,
+  "queries": [],
+  "reason": "evidence gate: best passage relevance 0.08 < 0.3"
+ }
+]

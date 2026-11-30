@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+.venv/
+venv*/
+*.db
+*.db-*
+*.jsonl
+*.log
+.env*
+tokens/
+console-tokens/
+dist/
+.DS_Store

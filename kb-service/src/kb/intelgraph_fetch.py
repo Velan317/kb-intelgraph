@@ -1,0 +1,131 @@
+"""Graph-first page selection: intelgraph says which pages and code to read first.
+
+    question -> intelgraph locate (pages, code; ranked, with reasons)
+             -> with stored passage vectors (kb.precompute): the pages closest in meaning to the
+                question (local_models.nearest_pages), merged with the graph's by rank
+             -> those pages fetched LIVE under the user's own grant (Confluence decides access)
+             -> the keyword search fills the remaining slots (an empty graph never does worse
+                than the search alone); with vectors it runs only if slots are left
+             -> located code read through intelgraph and added as citable passages
+
+Why the vectors: the graph and the search both match words. On questions that paraphrase the page
+(held-out set 4) the right page was in the graph's top 3 for 17/40 and in the search's 10 for 6/40,
+so it was never fetched for 22/40; merged with the vector pick it is in the 10 fetched for 34/40.
+
+intelgraph stores no page text where data residency forbids it (index_body = false): it
+only needs titles and links to pick candidates. Everything returned here then goes through
+the layer's usual scan, rerank, evidence gate and answer guard; nothing is trusted because
+the graph picked it.
+
+Switched on by INTELGRAPH_URL (+ INTELGRAPH_TOKEN, a read-only intelgraph token for the
+agent). Unset: the layer uses the keyword search exactly as before.
+"""
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import logging
+import os
+from pathlib import Path
+from typing import Awaitable, Callable
+
+import httpx
+
+from kb import local_models
+
+log = logging.getLogger(__name__)
+
+Locate = Callable[[str], Awaitable[dict]]
+FetchByIds = Callable[[list[str], Path], Awaitable[list[dict]]]
+Search = Callable[[str, int, Path], Awaitable[dict]]
+CodeSource = Callable[[dict], Awaitable[str]]
+# Graph candidates first, the search fills the rest. Top 3 already held every answer page on the
+# held-out set (40/40); more graph pages only pushed out search pages the lab set needed.
+GRAPH_PAGES = int(os.environ.get("KB_GRAPH_PAGES", "3"))
+CODE = 3
+LOCATE_PAGES = 30  # graph candidates asked for when they are merged with the vector pick (10 lost 2 answer pages of 40)
+Nearest = Callable[[str], list[str]]
+
+
+def merge(*ranked: list[str], k: int = 10) -> list[str]:
+    """Reciprocal rank fusion: a page scores 1/(k + rank) in every list that has it. k = 10, not the
+    usual 60: at 60 a page two sources both rank 30th beats one a single source ranks first (at 10 both
+    must rank it about 10th), and the page the vectors ranked first, unknown to the graph, fell out of
+    the 10 fetched."""
+    score: dict[str, float] = {}
+    for pages in ranked:
+        for rank, page in enumerate(pages, 1):
+            score[page] = score.get(page, 0.0) + 1 / (k + rank)
+    return sorted(score, key=score.get, reverse=True)  # stable: ties keep the first list's order
+
+
+def graph_first(locate: Locate, fetch_by_ids: FetchByIds, search: Search, code_source: CodeSource | None = None,
+                graph_pages: int = GRAPH_PAGES, code: int = CODE, nearest: Nearest = local_models.nearest_pages):
+    async def near(question: str) -> list[str]:
+        try:
+            return [str(i) for i in await asyncio.to_thread(nearest, question)]
+        except Exception as exc:  # no vector store, or its model failed to load: graph + search as before
+            log.warning("vector page pick failed, using the graph and the search: %s", exc)
+            return []
+
+    async def from_graph(question: str, max_pages: int, token_file: Path, by_vector: list[str] = ()) -> tuple[dict, list[dict]]:
+        try:
+            found = await locate(question)
+        except Exception as exc:  # graph down or misconfigured: answer from the search alone
+            log.warning("intelgraph locate failed, using the search alone: %s", exc)
+            found = {"pages": [], "code": [], "error": f"{type(exc).__name__}: {exc}"[:200]}
+        ids = [str(p["page_id"]) for p in found["pages"]]
+        ids = merge(ids, list(by_vector))[:max_pages] if by_vector else ids[:min(graph_pages, max_pages)]
+        return found, (await fetch_by_ids(ids, token_file) if ids else [])  # pages this user can't open are absent
+
+    async def fetch(question: str, max_pages: int, token_file: Path) -> dict:
+        by_vector = await near(question)
+        if by_vector:
+            # Graph + vectors fill every slot by id; the search is only the fallback for slots left
+            # empty (pages this user can't open), so the usual question costs no search at all.
+            found, pages = await from_graph(question, max_pages, token_file, by_vector)
+            rest = await search(question, max_pages, token_file) if len(pages) < max_pages else {"pages": []}
+        else:
+            # Graph and search run at the same time: the slower of the two, not their sum.
+            (found, pages), rest = await asyncio.gather(from_graph(question, max_pages, token_file), search(question, max_pages, token_file))
+        seen = {p["id"] for p in pages}
+        pages += [p for p in rest["pages"] if p["id"] not in seen][:max_pages - len(pages)]
+        for c in found.get("code", [])[:code] if code_source else []:
+            text = await code_source(c)
+            if text.strip():
+                pages.append({"id": "code-" + hashlib.sha256(c["id"].encode()).hexdigest()[:12],
+                              "title": f"{c['repo']}/{c['file']} {c['label']}", "url": None, "body": text, "code": True})
+        return {**rest, "pages": pages, "located": found}
+    return fetch
+
+
+async def _get(base: str, token: str, path: str, **params) -> dict:
+    async with httpx.AsyncClient(timeout=10) as client:
+        r = await client.get(f"{base.rstrip('/')}{path}", params=params, headers={"Authorization": f"Bearer {token}"})
+        r.raise_for_status()
+        return r.json()
+
+
+def http_locate(base: str, token: str) -> Locate:
+    async def locate(question: str) -> dict:
+        return await _get(base, token, "/api/locate", q=question, pages=LOCATE_PAGES)
+    return locate
+
+
+def http_source(base: str, token: str, lines: int = 60) -> CodeSource:
+    async def source(item: dict) -> str:
+        try:
+            return (await _get(base, token, "/api/source", id=item["id"], lines=lines))["source"]
+        except (httpx.HTTPError, KeyError) as exc:  # code that can't be read is left out, never guessed
+            log.warning("intelgraph source %s unreadable: %s", item["id"], exc)
+            return ""
+    return source
+
+
+def from_env(search: Search, fetch_by_ids: FetchByIds):
+    """The layer's fetch: graph-first when INTELGRAPH_URL is set, else the search unchanged."""
+    base = os.environ.get("INTELGRAPH_URL")
+    if not base:
+        return search
+    token = os.environ.get("INTELGRAPH_TOKEN", "")
+    return graph_first(http_locate(base, token), fetch_by_ids, search, http_source(base, token))

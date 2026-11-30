@@ -1,0 +1,57 @@
+# Full central-server config. Secrets are env variables, never in this file (see README).
+db = "/srv/intelgraph/graph.db"
+workdir = "/srv/intelgraph/work"            # repo clones and pinned-version snapshots
+project_keys = ["PAY", "OPS"]               # Jira projects to recognise in commits and chat
+
+[server]
+host = "0.0.0.0"
+port = 8740
+users = "/srv/intelgraph/users.json"        # per-person tokens (intelgraph user add)
+nightly = "02:00"                           # UTC: full rebuild, catches deletions
+poll_minutes = 15                           # fallback sync for anything without a webhook; 0 = off
+alert_webhook_env = "INTELGRAPH_ALERT_WEBHOOK"
+gold = "/srv/intelgraph/gold.json"          # optional accuracy gate, re-run after each full build
+
+[[repos]]
+name = "agent-kit"
+url = "https://github.com/acme/agent-kit.git"   # or path = "/srv/code/agent-kit" (used as-is)
+branch = "main"
+github = "acme/agent-kit"                        # pull requests and review comments
+
+[[repos]]                                        # read through the GitHub API: never cloned, nothing on disk
+name = "website"
+remote = true
+github = "acme/website"
+branch = "main"
+
+[jira]
+url = "https://acme.atlassian.net"
+jql = "project in (PAY, OPS)"
+dev_panel = ["GitHub"]                      # code hosts to read from Jira's development panel
+
+[confluence]
+url = "https://acme.atlassian.net"          # defaults to jira.url
+spaces = ["ENG"]
+
+[jenkins]
+url = "https://jenkins.acme.internal"
+jobs = { "agent-kit/main" = "agent-kit" }   # job path -> repo name
+
+[gerrit]
+url = "https://gerrit.acme.internal"
+projects = { "platform/agent-kit" = "agent-kit" }
+
+[slack]
+channels = ["C0123456"]
+
+[teams]
+channels = [{ team = "<team id>", channel = "<channel id>" }]
+
+[databricks]                                # read-only: DATABRICKS_HOST + DATABRICKS_TOKEN env
+host = "https://adb-123.azuredatabricks.net"
+endpoints = { "agent-kit-prod" = "agent-kit" }   # serving endpoint -> repo it deploys (else a name guess, INFERRED)
+
+[writeback]                                 # approved drafts only; off unless enabled
+enabled = false
+jira_project = "PAY"
+confluence_space_id = "123456"              # numeric id (Confluence v2 API), not the key

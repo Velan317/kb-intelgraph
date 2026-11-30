@@ -1,0 +1,447 @@
+"""Shared KB access layer: the default path between every agent, Confluence,
+and the content Confluence returns. No agent talks to Confluence directly.
+
+    agent --(SVID + user)--> AgentKBLayer.read() --(user's own grant)--> Confluence
+                                 |  1 authorize   identity + policy, before any fetch
+                                 |  2 fetch       live, read-only, under the user's token
+                                 |  3 scan        every page: malware, exploit, secrets, injection
+                                 |  4 retrieve    chunk/embed/hybrid/rerank + evidence gate
+                                 |                (only for agents whose profile allows RAG)
+                                 v
+    agent <---- KBContext (cleared sources S1..Sn, or a refusal)
+    agent ----> AgentKBLayer.guard(answer, context)  cite/anchor/judge, unsupported removed
+    agent ----> AgentKBLayer.remember(...) / recall(...)   episodic + semantic memory
+                (kb.memory; own grant kb.memory/write|read; facts dropped when their page changes)
+
+Every step is written to the hash-chain audit log, allow or deny.
+
+Profiles follow each agent's annex (Part 09.8): only the Requirement Agent
+does retrieval; the others get whole cleared pages and, if their LLM writes
+text from them, the answer guard. Confluence access itself is default-deny in
+data/zerotrust_policy.json (resource kb.confluence, action read): an agent is
+let through only once its BRD confirms Confluence as a source.
+"""
+from __future__ import annotations
+
+import difflib
+import hashlib
+import os
+import re
+import time
+from collections import Counter
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Awaitable, Callable
+
+from cryptography import x509
+
+from kb.audit_log import HashChainLogger
+from kb.embedding_storage import LocalVectorStore, build_payload, embed_many
+from kb.confluence_search import named_titles, quotes, requirement_to_terms, title_hits
+from kb.dlp_scan import redact
+from kb.file_intake import MIME, IntakeRefused, extract
+from kb.memory import MemoryStore, source_key
+from kb.ocr import OCR, available as ocr_available, image_text, with_figure_text
+from kb.grounding import EVIDENCE_GATE, GroundingResult, enforce, evidence_gate
+from kb.organization import BM25Index, route_chunks
+from kb.reranking import rerank
+from kb.security_validation import IngestionArtifact, Verdict, validate_artifact
+from kb.understanding import chunk_document, classify_document
+from kb.zerotrust.gateway import AccessDenied, KBGateway
+
+Fetch = Callable[[str, int, Path], Awaitable[dict]]
+SHORTLIST = 20  # hybrid candidates handed to the re-ranker
+GRAPH_LEAD = int(os.environ.get("KB_GRAPH_LEAD", "0"))  # graph's top pages whose every passage is re-ranked
+LEAD_CAP = 60  # bound on those passages (re-ranker prompt size)
+# plus the best keyword matches over every fetched passage (prose included). 20, was 10: ten pages picked by
+# meaning hold 300-500 look-alike passages, and on held-out set 4 the answer passage of a fetched page made
+# the shortlist for 25/34 questions at 10 and 30/34 at 20 (40/40 on held-out 3 either way).
+KEYWORD_EXTRA = 20
+PER_PAGE = 2
+SCAN_TTL = 24 * 3600  # an unchanged page is not re-scanned for a day; then again, so new signatures apply
+_ZERO_WIDTH = re.compile("[\u200b\u200c\u200d\ufeff]")  # same set the injection scan flags
+# A setting/identifier the request asks about ("shared_buffers", "maxClientConn", "GOMEMLIMIT") must
+# appear in the evidence: a page on the same topic without it can't answer and must not look as if it can.
+_SETTING = re.compile(r"\b[A-Za-z]+(?:_[A-Za-z0-9]+)+\b|\b[a-z]+[A-Z][A-Za-z0-9]*\b|\b[A-Z]{6,}[A-Z0-9_]*\b")
+# A product or component the request names in CamelCase ("PgHarbor", "NodeLogCompression") must be mentioned
+# somewhere on the pages read, title or body: on topic-alike pages the re-ranker scored passages 0.3-0.9
+# for a system the knowledge base has never heard of, on the first read and again on a retry. Only names with
+# an inner capital: a plain capitalised word may be a person ("as agreed with Priya") and proves nothing.
+_NAME = re.compile(r"\b[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]+)+\b")
+# "the complete HLD ... from the CronJobs design": a whole-document request has no single answering passage.
+_WHOLE = re.compile(r"\b(?:complete|entire|whole|full|end-to-end)\b", re.I)
+
+
+def _spellfix(question: str, pages: list[dict]) -> str:
+    """Correct misspelt words against the fetched pages' own vocabulary ("kuberentes"
+    -> "kubernetes"). Only words the pages never use, five letters or longer."""
+    vocab = {w.lower() for p in pages for w in re.findall(r"[A-Za-z]{4,}", f"{p['title']} {p['body']}")}
+    def fix(m: re.Match) -> str:
+        w = m.group(0)
+        if len(w) < 5 or w.lower() in vocab:
+            return w
+        close = difflib.get_close_matches(w.lower(), vocab, n=1, cutoff=0.85)
+        return close[0] if close else w
+    return re.sub(r"[A-Za-z]+", fix, question)
+
+
+def _unknown_names(question: str, pages: list[dict]) -> list[str]:
+    """CamelCase names in the request that none of these pages mentions (a plural counts: "CronJobs")."""
+    text = "\n".join(f"{p['title']}\n{p.get('body', '')}" for p in pages).lower()
+    names = {n.lower(): n for n in _NAME.findall(question)}
+    return [n for low, n in names.items() if pages and low not in text and low.removesuffix("s") not in text]
+
+
+@dataclass(frozen=True)
+class AgentProfile:
+    retrieval: bool  # chunk + rank + evidence gate (RAG); False = whole cleared pages
+    answer_guard: bool  # the agent's LLM writes text from KB content -> verify every sentence
+    max_pages: int = 10
+    top_k: int = 6
+
+
+# Keyed by the last segment of the agent's SPIFFE ID (spiffe://<domain>/agent/<name>).
+# The Supervisor is absent on purpose: it does no retrieval (Supervisor annex 09.8).
+PROFILES: dict[str, AgentProfile] = {
+    "requirement-agent": AgentProfile(retrieval=True, answer_guard=True),
+    "functional-test-case": AgentProfile(retrieval=False, answer_guard=True),
+    "release-impact": AgentProfile(retrieval=False, answer_guard=True),
+    "vulnerability": AgentProfile(retrieval=False, answer_guard=False),
+    "deployment-agent": AgentProfile(retrieval=False, answer_guard=False),
+    "deployment-validation": AgentProfile(retrieval=False, answer_guard=False),
+    "jenkins-autofix": AgentProfile(retrieval=False, answer_guard=False),
+    "qa-planner": AgentProfile(retrieval=False, answer_guard=True),
+    "qa-creator": AgentProfile(retrieval=False, answer_guard=True),
+    "qa-runner": AgentProfile(retrieval=False, answer_guard=False),
+    "qa-reporter": AgentProfile(retrieval=False, answer_guard=True),
+}
+
+
+@dataclass
+class Source:
+    label: str  # S1, S2, ... - what the agent's LLM cites
+    title: str
+    url: str | None
+    text: str
+    relevance: float | None = None  # re-ranker score, retrieval agents only
+
+
+@dataclass
+class KBContext:
+    agent: str
+    user: str
+    status: str  # ok | refused
+    sources: list[Source] = field(default_factory=list)
+    withheld: list[dict] = field(default_factory=list)  # pages a scan quarantined/rejected
+    masked: list[str] = field(default_factory=list)  # page ids kept after possible secrets were masked
+    refusal_reason: str | None = None
+    page_versions: dict[str, str] = field(default_factory=dict)  # source_key -> content hash, as read
+    question: str = ""  # the request as read; the answer guard lets the answer restate its terms
+    seen: list[str] = field(default_factory=list)  # titles of the cleared pages this read looked at
+    thin_evidence: bool = False  # refused at the evidence gate: the only refusal kb.agentic may retry
+
+    def as_sources(self) -> dict[str, str]:
+        return {s.label: s.text for s in self.sources}
+
+
+def _artifact(page: dict) -> IngestionArtifact:
+    return IngestionArtifact(artifact_id=f"confluence-{page['id']}", filename=f"{page['id']}.txt", source="confluence",
+                             content=f"{page['title']}\n\n{page['body']}".encode(), declared_content_type="text/plain")
+
+
+def passages(pages: list[dict]) -> list[tuple]:
+    """(artifact, chunk, doc_type) for every passage of every page: the one splitting used both
+    when a question is answered and when pages are embedded ahead of time (kb.precompute)."""
+    out = []
+    for page in pages:
+        artifact = _artifact(page)
+        doc_type = classify_document(artifact)
+        out += [(artifact, chunk, doc_type) for chunk in chunk_document(artifact, doc_type)]
+    return out
+
+
+def embedding_text(artifact: IngestionArtifact, chunk) -> str:
+    """What a passage is embedded as - the one definition both the question path and kb.precompute
+    use, so stored vectors always match. Plain passage text: prefixing the page title (contextual
+    retrieval) changed no answer on the 88-question replay, so it is not worth re-embedding for."""
+    return chunk.text
+
+
+def _default_fetch(question: str, max_pages: int, token_file: Path) -> Awaitable[dict]:
+    from kb.confluence_connector import fetch_by_ids, fetch_pages  # imported lazily: needs the MCP SDK
+    from kb.intelgraph_fetch import from_env
+
+    async def search(q: str, n: int, tok: Path) -> dict:
+        return await fetch_pages(q, max_pages=n, token_file=tok)
+    # INTELGRAPH_URL set: intelgraph picks pages and code first, the search fills the rest.
+    return from_env(search, fetch_by_ids)(question, max_pages, token_file)
+
+
+class AgentKBLayer:
+    def __init__(self, gateway: KBGateway, audit: HashChainLogger, token_dir: Path, fetch: Fetch = _default_fetch,
+                 memory: MemoryStore | None = None, ocr: OCR | None = None):
+        self._gateway = gateway
+        # OCR reads scanned uploads and the text inside page diagrams; without the engine both are skipped.
+        self._ocr = ocr if ocr is not None else (image_text if ocr_available() else None)
+        self._audit = audit
+        self._token_dir = token_dir
+        self._fetch = fetch
+        self._memory = memory
+        self._scanned: dict[str, tuple[float, tuple]] = {}  # content sha256 -> (when, _scan result)
+
+    def _agent(self, agent_cert: x509.Certificate, resource: str, action: str) -> str:
+        spiffe_id = self._gateway._authorize(agent_cert, resource=resource, action=action)
+        return spiffe_id.path.rstrip("/").rsplit("/", 1)[-1]
+
+    def _profile(self, agent_cert: x509.Certificate) -> tuple[str, AgentProfile]:
+        # Authorize BEFORE any fetch: a denied caller never costs a Confluence call.
+        name = self._agent(agent_cert, "kb.confluence", "read")
+        if name not in PROFILES:
+            self._audit.append({"event": "kb_layer_read", "decision": "deny", "agent": name, "reason": "no profile"})
+            raise AccessDenied(f"{name} has no KB access profile")
+        return name, PROFILES[name]
+
+    def _token_file(self, user: str) -> Path:
+        # One token file per user: Confluence itself enforces what that person may open.
+        return self._token_dir / f"{hashlib.sha256(user.encode()).hexdigest()[:32]}.json"
+
+    def _scan(self, page: dict) -> tuple[Verdict, dict, list[str], bool]:
+        """Scan a page once per content version: the same bytes get the same verdict, so a
+        page read again within SCAN_TTL reuses it (logged as a reuse, never silently)."""
+        key = hashlib.sha256(_artifact(page).content).hexdigest()
+        hit = self._scanned.get(key)
+        if hit and time.time() - hit[0] < SCAN_TTL:
+            verdict, kept, findings, masked = hit[1]
+            self._audit.append({"event": "scan_reused", "artifact_id": f"confluence-{page['id']}",
+                                "content_sha256": key, "verdict": verdict.value})
+            return verdict, page | {"title": kept["title"], "body": kept["body"]}, findings, masked
+        result = self._scan_now(page)
+        self._scanned[key] = (time.time(), result)
+        return result
+
+    def _scan_now(self, page: dict) -> tuple[Verdict, dict, list[str], bool]:
+        """If the only problems are possible secrets (sample tokens, random-looking strings) or invisible
+        zero-width characters, mask/strip them and scan again instead of losing the page. Stripped,
+        zero-width characters can hide nothing; real injection wording still fails the second scan."""
+        def check(p: dict):
+            return validate_artifact(_artifact(p), self._audit)
+        result = check(page)
+        fixable = lambda f: f.check == "sensitive_data" or f.detail.startswith("zero-width")
+        if result.verdict == Verdict.QUARANTINED and all(fixable(f) for f in result.findings):
+            clean = lambda t: _ZERO_WIDTH.sub("", redact(t))
+            masked = page | {"title": clean(page["title"]), "body": clean(page["body"])}
+            again = check(masked)
+            if again.verdict == Verdict.CLEARED:
+                return again.verdict, masked, [f.detail for f in result.findings], True
+        return result.verdict, page, [f.detail for f in result.findings], False
+
+    def _attach(self, files: list[tuple[str, bytes]]) -> tuple[list[dict], list[dict]]:
+        """Attached files -> (pages to scan like Confluence pages, refusals). The raw bytes
+        are scanned here (malware, exploit shapes); the text goes through _scan with the pages.
+        Held in memory for this call only: nothing is stored (CR-08-safe)."""
+        pages, refused = [], []
+        for name, data in files:
+            file_id = f"upload-{hashlib.sha256(data).hexdigest()[:12]}"
+            try:
+                got = extract(name, data, self._ocr)
+            except IntakeRefused as exc:
+                refused.append({"id": file_id, "title": name, "verdict": "refused", "findings": [str(exc)]})
+                continue
+            raw = validate_artifact(IngestionArtifact(artifact_id=f"{file_id}-raw", filename=got.name, source="upload",
+                                                      content=data, declared_content_type=MIME[got.kind]), self._audit)
+            if raw.verdict != Verdict.CLEARED:
+                refused.append({"id": file_id, "title": name, "verdict": raw.verdict.value,
+                                "findings": [f.detail for f in raw.findings]})
+                continue
+            pages.append({"id": file_id, "title": got.name, "url": None, "body": got.text, "attached": True})
+        return pages, refused
+
+    async def read(self, agent_cert: x509.Certificate, user: str, question: str, previous: str | None = None,
+                   files: list[tuple[str, bytes]] = (), search_query: str | None = None) -> KBContext:
+        """previous: the earlier request in the same conversation. A follow-up
+        ("now add negative test cases for it") carries no topic of its own.
+        files: (name, bytes) the user attached to this request; needs the kb.upload/write grant.
+        search_query: other words to find pages with (kb.agentic). It reaches the fetch and nothing else:
+        naming, ranking, the evidence gate and the answer guard all judge the request as the user wrote it."""
+        name, profile = self._profile(agent_cert)
+        if files:
+            self._agent(agent_cert, "kb.upload", "write")  # before any intake work
+        query = f"{previous}\n{question}" if previous else question
+        fetched = await self._fetch(search_query or query, profile.max_pages, self._token_file(user))
+        attached, withheld = self._attach(list(files))
+
+        cleared, masked = [], []
+        for page in [*attached, *fetched["pages"]]:
+            if self._ocr and page.get("images"):  # figure text joins the page before it is scanned
+                page = page | {"body": with_figure_text(page["body"], page["images"], self._ocr)}
+            verdict, page, findings, was_masked = self._scan(page)
+            if verdict == Verdict.CLEARED:
+                cleared.append(page)
+                if was_masked:
+                    masked.append(page["id"])
+            else:
+                withheld.append({"id": page["id"], "title": page["title"], "verdict": verdict.value, "findings": findings})
+
+        ctx = KBContext(agent=name, user=user, status="ok", withheld=withheld, masked=masked, question=question,
+                        seen=[p["title"] for p in cleared], page_versions={
+            source_key(p["title"], p.get("url")): hashlib.sha256(p["body"].encode()).hexdigest() for p in cleared})
+        if self._memory is not None:
+            self._memory.drop_stale(name, user, ctx.page_versions)  # a changed page invalidates its facts
+        # Files the user attached to this request are named by that act.
+        named = set(named_titles(query, [p["title"] for p in cleared])) | {p["title"] for p in cleared if p.get("attached")}
+        if profile.retrieval and named and _WHOLE.search(question):
+            ctx.sources = [Source(f"S{i}", p["title"], p.get("url"), p["body"])
+                           for i, p in enumerate((p for p in cleared if p["title"] in named), 1)]
+        elif profile.retrieval and (unknown := _unknown_names(question, cleared + withheld)):
+            # No page read mentions it: other search words will not either, so kb.agentic does not retry.
+            ctx.status = "refused"
+            ctx.refusal_reason = f"the request names {', '.join(unknown)}, which no page read mentions"
+        elif profile.retrieval:
+            lead_pages = [p["page_id"] for p in (fetched.get("located") or {}).get("pages", [])[:GRAPH_LEAD]]
+            ctx.sources = self._retrieve(agent_cert, _spellfix(query, cleared), cleared, profile.top_k, named, lead_pages)
+            best = max((s.relevance for s in ctx.sources), default=0.0)
+            # A page the request names is the evidence the user asked for, even when its
+            # wording shares little with the request ("HA CI DB" vs "PostgreSQL HA").
+            evidence = "\n".join(s.text for s in ctx.sources).lower()
+            absent = [t for t in dict.fromkeys(_SETTING.findall(question)) if t.lower() not in evidence]
+            # Not also passed on embedding similarity: on the 88-question replay bge cosine was 0.74-0.82
+            # for rescued answers AND for leaked trap questions, and turned 8 refusals into wrong-page
+            # answers on the search-only route. kb.memory's 0.665 bar does not transfer to page passages.
+            if not named and not evidence_gate(best):
+                # a page or file the scans withheld may be what was asked for: a security verdict, not thin evidence
+                ctx.status, ctx.sources, ctx.thin_evidence = "refused", [], not withheld
+                ctx.refusal_reason = f"evidence gate: best passage relevance {best:.2f} < {EVIDENCE_GATE}"
+            elif absent:
+                ctx.status, ctx.sources = "refused", []
+                ctx.refusal_reason = f"the request asks about {', '.join(absent)}, which no cleared passage contains"
+        else:
+            # Whole pages, but only the ones the request names: an unrelated page must
+            # not reach the agent as a success (external lab review, gap 9).
+            terms = requirement_to_terms(query)
+            hits = {p["id"]: title_hits(terms, p["title"]) for p in cleared}
+            top = max(hits.values(), default=0)
+            # A strong match: two title words, or 30% of the request's terms. One shared
+            # word ("job") is how unrelated pages reached the agent as a success.
+            strong = top >= 2 or (top and top / len(terms) >= 0.3)
+            quoted = [p for p in cleared if quotes(query, p["body"])]  # the request quotes a caption or heading
+            picked = [p for p in cleared if p.get("attached") or (p in quoted if quoted else strong and hits[p["id"]] == top)]
+            ctx.sources = [Source(f"S{i}", p["title"], p.get("url"), p["body"]) for i, p in enumerate(picked, 1)]
+            if cleared and not picked:
+                ctx.status = "refused"
+                ctx.refusal_reason = "no fetched page title matches the request; name the page or design"
+        if not ctx.sources and ctx.status == "ok":
+            ctx.status, ctx.refusal_reason = "refused", "no cleared Confluence content for this question"
+
+        self._audit.append({"event": "kb_layer_read", "decision": "allow", "agent": name,
+                            "user_hash": hashlib.sha256(user.encode()).hexdigest()[:16], "status": ctx.status,
+                            "pages": len(fetched["pages"]), "attached": [p["id"] for p in attached], "withheld": [w["id"] for w in withheld], "masked": masked,
+                            "sources": [s.title for s in ctx.sources], "reason": ctx.refusal_reason,
+                            **({"search_query": search_query} if search_query else {})})
+        return ctx
+
+    def _retrieve(self, agent_cert, question: str, cleared: list, top_k: int, named: set[str] = frozenset(),
+                  lead_pages: list[str] = ()) -> list[Source]:
+        store, bm25 = LocalVectorStore(), BM25Index()
+        page_of = {f"confluence-{p['id']}": p for p in cleared}
+        routed = passages(cleared)
+        text_by_id = {c.chunk_id: c.text for _, c, _ in routed}
+        for (artifact, chunk, doc_type), vector in zip(routed, embed_many([embedding_text(a, c) for a, c, _ in routed])):
+            store.upsert(chunk.chunk_id, vector, build_payload(artifact, chunk, doc_type))
+        bm25.build(route_chunks([(c, d) for _, c, d in routed])[1])
+        # The gateway re-checks kb.retrieval/retrieve: RAG is a separate grant from Confluence read.
+        shortlist = self._gateway.retrieve(agent_cert, question, store, bm25, top_k=SHORTLIST)
+        if os.environ.get("KB_PROSE_KEYWORDS", "1") == "1":
+            # Prose gets no keyword index (index scope is Java/SQL/YAML), so a passage holding the exact
+            # term the user typed could miss an embedding-only shortlist. Keyword-match every fetched
+            # passage and add the best hits; the re-ranker then judges both lists together.
+            words = BM25Index()
+            words.build([c for _, c, _ in routed])
+            have = {cid for cid, _, _ in shortlist}
+            payload = {c.chunk_id: build_payload(a, c, d) for a, c, d in routed}
+            shortlist += [(cid, 0.0, payload[cid]) for cid, _ in words.search(question, top_k=KEYWORD_EXTRA) if cid not in have]
+        if lead_pages:
+            # The graph's best pages: every passage is a candidate. Passage similarity alone let look-alike
+            # passages from other pages crowd the right page out of the shortlist. Only worth it with a
+            # re-ranker strong enough to pick from the extra candidates (KB_GRAPH_LEAD, default off).
+            have = {cid for cid, _, _ in shortlist}
+            lead = {str(x) for x in lead_pages}
+            shortlist += [(c.chunk_id, 0.0, build_payload(a, c, d)) for a, c, d in routed
+                          if str(page_of[a.artifact_id]["id"]) in lead and c.chunk_id not in have][:LEAD_CAP]
+        if named:  # every passage of a page the request names is a candidate, and only those
+            shortlist = [(c.chunk_id, 0.0, build_payload(a, c, d)) for a, c, d in routed if page_of[a.artifact_id]["title"] in named]
+        # The re-ranker reads each passage under its page title (contextual retrieval): a
+        # passage deep in "Application resiliency patterns" rarely repeats the page's name.
+        titled = {c.chunk_id: f"{page_of[a.artifact_id]['title']}\n\n{c.text}" for a, c, _ in routed}
+        out = []
+        ranked = rerank(question, shortlist, titled, len(shortlist))
+        if max((r for _, r, _ in ranked), default=0.0) < EVIDENCE_GATE:
+            # An instruction-worded request ("Fix needed: ... Create the fix design from
+            # the rate limiting runbook") can score near 0 on the right page; retry on its
+            # topic words alone. Only as a fallback: topic-only ranking picked worse
+            # passages for requests the full wording already handled (external lab replay).
+            ranked = rerank(" ".join(requirement_to_terms(question, max_terms=30)), shortlist, titled, len(shortlist))
+        # A named page's opening passage says what the page is; a design built "from" it needs it.
+        lead: dict[str, str] = {}  # artifact -> its first passage with more than the bare title line
+        for a, c, _ in routed:
+            title = page_of[a.artifact_id]["title"]
+            if title in named and c.text.strip() != title:
+                lead.setdefault(a.artifact_id, c.chunk_id)
+        leads = set(lead.values())
+        ranked = [r for r in ranked if r[0] in leads] + [r for r in ranked if r[0] not in leads]
+        terms = requirement_to_terms(question)
+        if not named and sum(title_hits(terms, p["title"]) >= 2 for p in cleared) >= 2:
+            # Several pages each carry part of the request ("retry ... circuit breaker"): at most
+            # PER_PAGE passages each, so one of them can't fill every slot. A single-topic request
+            # keeps its best passages even when they all sit on one page.
+            per_page: Counter[str] = Counter()
+            kept, over = [], []
+            for r in ranked:
+                per_page[r[2]["artifact_id"]] += 1
+                (kept if per_page[r[2]["artifact_id"]] <= PER_PAGE else over).append(r)
+            # Diversity reorders strong passages; it never lets a passage below the evidence gate
+            # push out one above it (a 0.66 answer passage lost to 0.03 filler from other pages).
+            strong = lambda r: r[1] >= EVIDENCE_GATE
+            ranked = ([r for r in kept if strong(r)] + [r for r in over if strong(r)]
+                      + [r for r in kept if not strong(r)])
+        ranked = ranked[:top_k]
+        for i, (chunk_id, relevance, payload) in enumerate(ranked, 1):
+            page = page_of[payload["artifact_id"]]
+            out.append(Source(f"S{i}", page["title"], page.get("url"), text_by_id[chunk_id], round(relevance, 4)))
+        return out
+
+    def guard(self, agent_cert: x509.Certificate, answer: str, context: KBContext) -> GroundingResult:
+        """Run on the agent's LLM output before it leaves the agent. Agents whose
+        profile has no LLM writing from KB content get the answer back unchanged."""
+        name, profile = self._profile(agent_cert)
+        if context.status != "ok":
+            result = GroundingResult("refused", "", [], context.refusal_reason)
+        elif not profile.answer_guard:
+            result = GroundingResult("answered", answer, [])
+        else:
+            result = enforce(answer, context.as_sources(), context.question, {s.label: s.title for s in context.sources})
+        self._audit.append({"event": "kb_layer_guard", "agent": name, "status": result.status,
+                            "claims": len(result.claims), "removed": sum(not c.supported for c in result.claims),
+                            "reason": result.refusal_reason})
+        return result
+
+    def remember(self, agent_cert: x509.Certificate, user: str, question: str, context: KBContext,
+                 result: GroundingResult) -> dict:
+        """Record the guarded outcome as an episode; its verified claims become facts."""
+        name = self._agent(agent_cert, "kb.memory", "write")
+        if self._memory is None:
+            raise RuntimeError("AgentKBLayer was built without a MemoryStore")
+        sources = [{"label": s.label, "title": s.title, "url": s.url,
+                    "version": context.page_versions.get(source_key(s.title, s.url))} for s in context.sources]
+        return self._memory.record(name, user, question, result, sources)
+
+    def recall(self, agent_cert: x509.Certificate, user: str, query: str, kind: str = "facts",
+               top_k: int = 5) -> list[dict]:
+        """kind: "facts" (semantic) or "episodes" (episodic). Hints for the agent, never citable sources."""
+        name = self._agent(agent_cert, "kb.memory", "read")
+        if self._memory is None:
+            raise RuntimeError("AgentKBLayer was built without a MemoryStore")
+        if kind == "facts":
+            return self._memory.search_facts(name, user, query, top_k)
+        if kind == "episodes":
+            return self._memory.search_episodes(name, user, query, top_k)
+        raise ValueError(f"kind must be 'facts' or 'episodes', got {kind!r}")

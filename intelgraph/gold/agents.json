@@ -1,0 +1,19 @@
+{
+  "about": "Hand-verified facts about the agent repos (2026-11-19). Each was checked against the source with grep, and the DVA closure was computed separately. Repo names are local folder names.",
+  "checks": [
+    {"id": "da-seal-imports-runner", "edge": {"src": "file:deployment-agent:src/deployment_agent/r2_microservice_onboarding/seal.py", "dst": "file:deployment-agent:src/deployment_agent/r4_production_ready/runner.py", "rel": "imports_from"}, "expect": true},
+    {"id": "da-seal-imports-github", "edge": {"src": "file:deployment-agent:src/deployment_agent/r2_microservice_onboarding/seal.py", "dst": "file:deployment-agent:src/deployment_agent/sources/github.py", "rel": "imports_from"}, "expect": true},
+    {"id": "da-seal-uses-pinned-kit", "edge": {"src": "file:deployment-agent:src/deployment_agent/r2_microservice_onboarding/seal.py", "dst": "file:agent-kit@2.2.3:agent_kit/resilience.py"}, "expect": true},
+    {"id": "da-seal-not-kit-head", "edge": {"src": "file:deployment-agent:src/deployment_agent/r2_microservice_onboarding/seal.py", "dst": "file:agent-kit:src/agent_kit/resilience.py"}, "expect": false},
+    {"id": "vuln-engine-imports-report", "edge": {"src": "file:vulnerability-agent:src/vulnerability_agent/r1_foundation/workflow/engine.py", "dst": "file:vulnerability-agent:src/vulnerability_agent/r2_expansion_hardening/report.py"}, "expect": true},
+    {"id": "vuln-engine-uses-pinned-hashchain", "edge": {"src": "file:vulnerability-agent:src/vulnerability_agent/r1_foundation/workflow/engine.py", "dst": "file:agent-kit@2.2.3:agent_kit/hashchain.py"}, "expect": true},
+    {"id": "vuln-engine-not-kit-head", "edge": {"src": "file:vulnerability-agent:src/vulnerability_agent/r1_foundation/workflow/engine.py", "dst": "file:agent-kit:src/agent_kit/hashchain.py"}, "expect": false},
+    {"id": "req-agent-uses-kit-head-turn", "edge": {"src": "file:requirement-agent-release:src/requirement_agent/agent.py", "dst": "file:agent-kit:src/agent_kit/turn.py"}, "expect": true},
+    {"id": "kit-turn-imports-audit", "edge": {"src": "file:agent-kit:src/agent_kit/turn.py", "dst": "file:agent-kit:src/agent_kit/audit.py"}, "expect": true},
+    {"id": "kit-head-audit-reach", "impact": "file:agent-kit:src/agent_kit/audit.py", "includes_repos": ["requirement-agent-release", "test-case-agent"], "excludes_repos": ["vulnerability-agent", "deployment-agent", "release-impact-agent", "deployment-validation-agent"]},
+    {"id": "kit-2.2.3-audit-reach", "impact": "file:agent-kit@2.2.3:agent_kit/audit.py", "includes_repos": ["vulnerability-agent", "deployment-agent", "release-impact-agent"], "excludes_repos": ["deployment-validation-agent", "requirement-agent-release", "test-case-agent"]},
+    {"id": "onboarding-feature-has-seal", "feature_link": {"feature": "feature:code:deployment-agent:src/deployment_agent/r2_microservice_onboarding", "file": "file:deployment-agent:src/deployment_agent/r2_microservice_onboarding/seal.py"}, "expect": true},
+    {"id": "onboarding-feature-not-yamlio", "feature_link": {"feature": "feature:code:deployment-agent:src/deployment_agent/r2_microservice_onboarding", "file": "file:deployment-agent:src/deployment_agent/r1_config_changes/yamlio.py"}, "expect": false},
+    {"id": "config-feature-has-yamlio", "feature_link": {"feature": "feature:code:deployment-agent:src/deployment_agent/r1_config_changes", "file": "file:deployment-agent:src/deployment_agent/r1_config_changes/yamlio.py"}, "expect": true}
+  ]
+}
