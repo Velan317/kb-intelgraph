@@ -18,7 +18,7 @@ drafted into epics, stories and pages, which are published only after a person a
 ## Install
 
 ```bash
-pip install "intelgraph[all]"   # server (MCP, HTTP) + calls (Jedi). Python 3.11.4–3.13
+pip install "intelgraph[all]"   # server (MCP, HTTP) + calls (Jedi). Python 3.11 or 3.12
 # extras: mcp (stdio MCP only) · server · calls · embed (local embeddings) · dev
 ```
 
@@ -261,7 +261,7 @@ the decision and shows the exact request that would have been sent.
 
 ## Tests
 
-38 tests, run with `pytest`. They cover:
+46 tests, run with `pytest`. They cover:
 - real Graphify and git end to end
 - pinned Python, npm and Go versions; JS/TS and Go imports across repos
 - the Jedi call check and runtime traces
