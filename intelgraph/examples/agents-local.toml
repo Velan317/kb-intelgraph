@@ -1,3 +1,4 @@
+# The author's local example: every path below is specific to their machine and must be replaced with your own.
 # Central server over the local agent repos (paths are used as-is; no cloning).
 # Run:  INTELGRAPH_TOKEN=... intelgraph --config examples/agents-local.toml central
 db = "~/.intelgraph/central/graph.db"

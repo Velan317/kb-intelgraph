@@ -18,8 +18,13 @@ FILES = Path(__file__).parent / "eval_files"
 client = httpx.Client(base_url=BASE, timeout=300)
 
 
+# The antivirus test string is built in memory, never stored as a file (scanners quarantine it).
+EICAR = b"X5O!P%@AP[4\\PZX54(P^)7CC)7}$" + b"EICAR-STANDARD-ANTIVIRUS-" + b"TEST-FILE!$H+H*"
+
+
 def upload(session: str, name: str, identity: str = "requirement-agent") -> tuple[int, dict]:
-    r = client.post("/upload", content=(FILES / name).read_bytes(),
+    data = EICAR if name == "eicar_test.txt" else (FILES / name).read_bytes()
+    r = client.post("/upload", content=data,
                     headers={"X-KB-Session": session, "X-KB-Identity": identity, "X-Filename": quote(name)})
     return r.status_code, r.json()
 

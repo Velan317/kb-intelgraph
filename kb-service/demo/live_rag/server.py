@@ -1,4 +1,4 @@
-"""Live demo server for the HW-KB RAG. One requirement in, every pipeline stage
+"""Live demo server for the KB RAG. One requirement in, every pipeline stage
 runs for real against live Confluence (via the KB's own MCP client), results
 and a stage-by-stage trace out.
 

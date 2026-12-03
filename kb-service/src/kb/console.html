@@ -9,11 +9,11 @@
     --ok: #1f7a4d; --okbg: #e6f4ec; --warn: #9a5b00; --warnbg: #fdf1dd; --bad: #b3261e; --badbg: #fbe9e7; --mono: ui-monospace, Menlo, monospace; }
   @media (prefers-color-scheme: dark) { :root { --bg: #111418; --panel: #1a1e24; --ink: #e8eaed; --muted: #9aa3ad; --line: #2b3038;
     --accent: #7ea2ff; --ok: #6fd3a0; --okbg: #15291f; --warn: #f0b860; --warnbg: #2d2414; --bad: #ff8a80; --badbg: #2e1816; } }
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; } [hidden] { display: none !important; }
   body { margin: 0; font: 15px/1.5 system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--ink); }
   header { padding: 16px 28px; border-bottom: 1px solid var(--line); background: var(--panel); display: flex; gap: 16px; align-items: baseline; flex-wrap: wrap; }
   header h1 { margin: 0; font-size: 18px; } header a, .link { color: var(--accent); cursor: pointer; font-size: 14px; background: none; border: 0; padding: 0; font-family: inherit; }
-  header .sp { flex: 1; }
+  header .sp { flex: 1; } header a[aria-current] { color: var(--ink); font-weight: 700; text-decoration: none; }
   main { max-width: 1100px; margin: 0 auto; padding: 22px 28px 60px; }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 16px; }
   .card h2 { font-size: 14px; margin: 0 0 10px; }
@@ -34,6 +34,7 @@
   .bar { flex: 0 0 90px; height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; } .bar i { display: block; height: 100%; background: var(--accent); }
   .src pre { white-space: pre-wrap; font: 13px/1.45 var(--mono); color: var(--muted); margin: 8px 0 0; max-height: 9.5em; overflow: auto; }
   .no { color: var(--bad); text-decoration: line-through; }
+  .chip { font: inherit; font-size: 13px; color: var(--accent); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; cursor: pointer; text-align: left; }
   .note { background: var(--warnbg); color: var(--warn); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; }
   @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } main { padding: 16px; } }
 </style>
@@ -43,17 +44,23 @@
   <h1>KB console</h1>
   <span class="muted">Ask the knowledge base: evidence is fetched under your own Confluence sign-in, and every sentence is checked.</span>
   <span class="sp"></span>
+  <a href="/" aria-current="page">Console</a>
   <a href="/map">Graph map</a>
-  <button class="link" id="signout">Sign out of Confluence</button>
+  <a href="/settings">Settings</a>
+  <button class="link" id="signout" hidden>Sign out of Confluence</button>
 </header>
 <main>
+  <div id="demo" class="note" hidden>Sample data: the bundled ORBIT pages, not live Confluence. No sign-in is needed.</div>
   <section class="card">
     <textarea id="q" placeholder="Ask what an engineer would ask the Requirement Agent…"></textarea>
     <div class="row">
       <button class="btn" id="go">Ask</button>
       <label class="hint"><input type="checkbox" id="agentic"> Retry search on thin evidence</label>
+      <span class="hint">Ctrl/⌘ + Enter to ask</span>
       <span class="hint" id="status"></span>
     </div>
+    <div class="row" id="examples" hidden></div>
+    <p class="hint" id="state"></p>
   </section>
   <div id="signin" class="card" hidden>
     <b>Confluence sign-in needed.</b> <span class="muted">Answers are read under your own Confluence access. Sign in in the new tab, then ask again.</span>
@@ -62,6 +69,7 @@
   <div id="out" hidden>
     <div class="card answer">
       <div id="note" class="note" hidden></div>
+      <div id="trustnote" class="note" hidden></div>
       <span class="pill" id="pill"></span>
       <p id="final"></p>
       <div class="muted" id="reason"></div>
@@ -69,7 +77,8 @@
     <div class="grid">
       <div>
         <div class="card"><h2>Graph pages picked</h2><ul class="plain" id="gpages"></ul>
-          <h2 style="margin-top:12px">Withheld by security scans</h2><ul class="plain" id="withheld"></ul></div>
+          <h2 style="margin-top:12px">Withheld by security scans</h2><ul class="plain" id="withheld"></ul>
+          <h2 style="margin-top:12px">Set aside as outdated-looking</h2><ul class="plain" id="setaside"></ul></div>
         <div class="card"><h2>Answer check</h2><div id="claims"></div></div>
       </div>
       <div class="card"><h2>Evidence the model saw</h2><div id="sources"></div></div>
@@ -109,7 +118,9 @@ function show(d) {
   $("reason").textContent = f && f.status === "refused" ? "Why: " + (f.refusal || d.retrieval.refusal || "") : "";
   $("gpages").innerHTML = d.graph_pages.map(p => `<li>${esc(p.title)}<div class="why">${esc(p.why.join(" · "))}</div></li>`).join("") || '<li class="muted">No graph match</li>';
   $("withheld").innerHTML = d.withheld.map(w => `<li>${esc(w.title)} <span class="muted">(${esc(w.verdict)})</span></li>`).join("") || '<li class="muted">None</li>';
-  $("sources").innerHTML = d.retrieval.sources.map(s => `<div class="src" id="src-${esc(s.label)}"><div class="top"><b>${esc(s.label)}</b><span>${esc(s.title)}</span>
+  $("setaside").innerHTML = (d.set_aside || []).map(a => `<li>${esc(a.title)}<div class="why">${esc(a.reasons.join("; "))} · instead: ${esc(a.in_favour_of.join(", "))}</div></li>`).join("") || '<li class="muted">None</li>';
+  $("trustnote").hidden = !d.trust_note; $("trustnote").textContent = d.trust_note ? "Check this answer: " + d.trust_note : "";
+  $("sources").innerHTML = d.retrieval.sources.map(s => `<div class="src" id="src-${esc(s.label)}"><div class="top"><b>${esc(s.label)}</b><span>${esc(s.title)}${s.trust && s.trust !== "normal" ? ` <span class="muted">(${esc(s.trust)})</span>` : ""}</span>
     <span class="bar"><i style="width:${Math.round((s.relevance || 0) * 100)}%"></i></span><span class="why">${(s.relevance ?? 0).toFixed(2)}</span></div>
     <pre>${esc(s.text)}</pre></div>`).join("") || `<p class="muted">No evidence passed: ${esc(d.retrieval.refusal || "")}</p>`;
   $("claims").innerHTML = f ? f.claims.map(c => `<div>${c.ok ? "✓" : "✗"} <span class="${c.ok ? "" : "no"}">${withCites(c.text)}</span>${c.ok ? "" : `<div class="why">${esc(c.why.join("; "))}</div>`}</div>`).join("")
@@ -125,8 +136,17 @@ $("go").onclick = ask;
 $("q").addEventListener("keydown", e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) ask(); });
 $("signout").onclick = async () => {
   await fetch("/console/api/sign-out", {method: "POST", headers: H});
-  $("status").textContent = "Signed out of Confluence.";
+  $("signout").hidden = true; $("status").textContent = "Signed out of Confluence.";
 };
+fetch("/console/api/state").then(r => r.json()).then(s => {
+  $("demo").hidden = !s.demo;
+  $("signout").hidden = !s.signed_in || s.demo;
+  $("state").innerHTML = [s.demo ? "" : "Live Confluence", s.model ? "model " + esc(s.model) : "No model set: evidence is shown, no answer is written",
+    s.graph ? "" : 'No graph yet: <a href="/settings">build one in Settings</a>'].filter(Boolean).join(" · ");
+  $("examples").hidden = !s.examples.length;
+  $("examples").innerHTML = s.examples.map(e => `<button class="chip">${esc(e)}</button>`).join("");
+  document.querySelectorAll(".chip").forEach(b => b.onclick = () => { $("q").value = b.textContent; ask(); });
+}).catch(() => {});
 const qs = new URLSearchParams(location.search);  // shareable: /?q=...
 if (qs.get("q")) { $("q").value = qs.get("q"); ask(); }
 </script>

@@ -1,0 +1,298 @@
+{
+ "issues": [
+  {
+   "id": "10011",
+   "key": "ORB-11",
+   "fields": {
+    "summary": "Reliable delivery",
+    "description": "Fictional sample data. Make sure a notification is sent once and is not lost: dispatch, templates, retries, duplicate suppression, queue alerts, escalation.",
+    "issuetype": {
+     "name": "Epic"
+    },
+    "status": {
+     "name": "In Progress"
+    },
+    "labels": [
+     "fictional-sample-data"
+    ],
+    "project": {
+     "key": "ORB"
+    },
+    "created": "2026-11-30T09:00:00.000+0000",
+    "updated": "2026-11-30T09:00:00.000+0000"
+   }
+  },
+  {
+   "id": "10012",
+   "key": "ORB-12",
+   "fields": {
+    "summary": "Limits and compliance",
+    "description": "Fictional sample data. Keep sending within agreed limits and rules: rate limits, quiet hours, webhook checks, data retention.",
+    "issuetype": {
+     "name": "Epic"
+    },
+    "status": {
+     "name": "Done"
+    },
+    "labels": [
+     "fictional-sample-data"
+    ],
+    "project": {
+     "key": "ORB"
+    },
+    "created": "2026-11-30T09:00:00.000+0000",
+    "updated": "2026-11-30T09:00:00.000+0000"
+   }
+  },
+  {
+   "id": "10001",
+   "key": "ORB-1",
+   "fields": {
+    "summary": "Dispatcher skeleton and project layout",
+    "description": "Create the dispatcher entry point and the project layout that the other notification features build on.",
+    "issuetype": {
+     "name": "Story"
+    },
+    "status": {
+     "name": "Done"
+    },
+    "labels": [
+     "fictional-sample-data"
+    ],
+    "project": {
+     "key": "ORB"
+    },
+    "created": "2026-11-30T09:00:00.000+0000",
+    "updated": "2026-11-30T09:00:00.000+0000",
+    "parent": {
+     "key": "ORB-11"
+    }
+   }
+  },
+  {
+   "id": "10002",
+   "key": "ORB-2",
+   "fields": {
+    "summary": "Template rendering rejects missing variables",
+    "description": "Render message templates and reject a template with a missing variable, returning error TPL-404.",
+    "issuetype": {
+     "name": "Story"
+    },
+    "status": {
+     "name": "Done"
+    },
+    "labels": [
+     "fictional-sample-data"
+    ],
+    "project": {
+     "key": "ORB"
+    },
+    "created": "2026-11-30T09:00:00.000+0000",
+    "updated": "2026-11-30T09:00:00.000+0000",
+    "parent": {
+     "key": "ORB-11"
+    }
+   }
+  },
+  {
+   "id": "10003",
+   "key": "ORB-3",
+   "fields": {
+    "summary": "Retry queue with exponential backoff and a wait cap",
+    "description": "Failed sends go to a retry queue with exponential backoff and move to the dead-letter queue after 5 attempts. Follow-up fix: cap the wait between attempts at 8 minutes, because waits kept doubling.",
+    "issuetype": {
+     "name": "Story"
+    },
+    "status": {
+     "name": "Done"
+    },
+    "labels": [
+     "fictional-sample-data"
+    ],
+    "project": {
+     "key": "ORB"
+    },
+    "created": "2026-11-30T09:00:00.000+0000",
+    "updated": "2026-11-30T09:00:00.000+0000",
+    "parent": {
+     "key": "ORB-11"
+    }
+   }
+  },
+  {
+   "id": "10004",
+   "key": "ORB-4",
+   "fields": {
+    "summary": "Per-tenant rate limiter",
+    "description": "Token bucket rate limiter per tenant, with a separate cap for SMS.",
+    "issuetype": {
+     "name": "Story"
+    },
+    "status": {
+     "name": "Done"
+    },
+    "labels": [
+     "fictional-sample-data"
+    ],
+    "project": {
+     "key": "ORB"
+    },
+    "created": "2026-11-30T09:00:00.000+0000",
+    "updated": "2026-11-30T09:00:00.000+0000",
+    "parent": {
+     "key": "ORB-12"
+    }
+   }
+  },
+  {
+   "id": "10005",
+   "key": "ORB-5",
+   "fields": {
+    "summary": "Quiet hours for SMS and push",
+    "description": "Hold SMS and push messages during a tenant's quiet hours. Urgent messages bypass quiet hours.",
+    "issuetype": {
+     "name": "Story"
+    },
+    "status": {
+     "name": "Done"
+    },
+    "labels": [
+     "fictional-sample-data"
+    ],
+    "project": {
+     "key": "ORB"
+    },
+    "created": "2026-11-30T09:00:00.000+0000",
+    "updated": "2026-11-30T09:00:00.000+0000",
+    "parent": {
+     "key": "ORB-12"
+    }
+   }
+  },
+  {
+   "id": "10006",
+   "key": "ORB-6",
+   "fields": {
+    "summary": "Verify provider webhook signatures",
+    "description": "Check the HMAC-SHA256 signature on provider webhooks, with a 180 second time tolerance.",
+    "issuetype": {
+     "name": "Task"
+    },
+    "status": {
+     "name": "Done"
+    },
+    "labels": [
+     "fictional-sample-data"
+    ],
+    "project": {
+     "key": "ORB"
+    },
+    "created": "2026-11-30T09:00:00.000+0000",
+    "updated": "2026-11-30T09:00:00.000+0000",
+    "parent": {
+     "key": "ORB-12"
+    }
+   }
+  },
+  {
+   "id": "10007",
+   "key": "ORB-7",
+   "fields": {
+    "summary": "Dead-letter queue depth alert and runbook",
+    "description": "Raise an alert when the dead-letter queue grows too deep and link the on-call runbook.",
+    "issuetype": {
+     "name": "Task"
+    },
+    "status": {
+     "name": "Done"
+    },
+    "labels": [
+     "fictional-sample-data"
+    ],
+    "project": {
+     "key": "ORB"
+    },
+    "created": "2026-11-30T09:00:00.000+0000",
+    "updated": "2026-11-30T09:00:00.000+0000",
+    "parent": {
+     "key": "ORB-11"
+    }
+   }
+  },
+  {
+   "id": "10008",
+   "key": "ORB-8",
+   "fields": {
+    "summary": "Duplicate suppression with Idempotency-Key",
+    "description": "A repeat send with the same Idempotency-Key within 15 minutes returns the first result and sends nothing new.",
+    "issuetype": {
+     "name": "Story"
+    },
+    "status": {
+     "name": "Done"
+    },
+    "labels": [
+     "fictional-sample-data"
+    ],
+    "project": {
+     "key": "ORB"
+    },
+    "created": "2026-11-30T09:00:00.000+0000",
+    "updated": "2026-11-30T09:00:00.000+0000",
+    "parent": {
+     "key": "ORB-11"
+    }
+   }
+  },
+  {
+   "id": "10009",
+   "key": "ORB-9",
+   "fields": {
+    "summary": "Nightly retention purge with legal hold",
+    "description": "A nightly job deletes delivery records past their retention period. A legal hold suspends the purge.",
+    "issuetype": {
+     "name": "Story"
+    },
+    "status": {
+     "name": "Done"
+    },
+    "labels": [
+     "fictional-sample-data"
+    ],
+    "project": {
+     "key": "ORB"
+    },
+    "created": "2026-11-30T09:00:00.000+0000",
+    "updated": "2026-11-30T09:00:00.000+0000",
+    "parent": {
+     "key": "ORB-12"
+    }
+   }
+  },
+  {
+   "id": "10010",
+   "key": "ORB-10",
+   "fields": {
+    "summary": "Escalate unacknowledged urgent messages",
+    "description": "Urgent messages that nobody acknowledges escalate through push, then SMS, then voice.",
+    "issuetype": {
+     "name": "Story"
+    },
+    "status": {
+     "name": "In Progress"
+    },
+    "labels": [
+     "fictional-sample-data"
+    ],
+    "project": {
+     "key": "ORB"
+    },
+    "created": "2026-11-30T09:00:00.000+0000",
+    "updated": "2026-11-30T09:00:00.000+0000",
+    "parent": {
+     "key": "ORB-11"
+    }
+   }
+  }
+ ]
+}

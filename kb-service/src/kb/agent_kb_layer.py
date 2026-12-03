@@ -44,6 +44,7 @@ from kb.memory import MemoryStore, source_key
 from kb.ocr import OCR, available as ocr_available, image_text, with_figure_text
 from kb.grounding import EVIDENCE_GATE, GroundingResult, enforce, evidence_gate
 from kb.organization import BM25Index, route_chunks
+from kb.page_trust import arbitrate
 from kb.reranking import rerank
 from kb.security_validation import IngestionArtifact, Verdict, validate_artifact
 from kb.understanding import chunk_document, classify_document
@@ -124,6 +125,7 @@ class Source:
     url: str | None
     text: str
     relevance: float | None = None  # re-ranker score, retrieval agents only
+    trust: str = "normal"  # kb.page_trust level of its page: trusted | normal | doubtful
 
 
 @dataclass
@@ -139,6 +141,8 @@ class KBContext:
     question: str = ""  # the request as read; the answer guard lets the answer restate its terms
     seen: list[str] = field(default_factory=list)  # titles of the cleared pages this read looked at
     thin_evidence: bool = False  # refused at the evidence gate: the only refusal kb.agentic may retry
+    set_aside: list[dict] = field(default_factory=list)  # {title, reasons, in_favour_of}: outdated-looking pages passed over for a better one
+    trust_note: str = ""  # the only evidence comes from a page that looks outdated, and why
 
     def as_sources(self) -> dict[str, str]:
         return {s.label: s.text for s in self.sources}
@@ -329,6 +333,8 @@ class AgentKBLayer:
             if cleared and not picked:
                 ctx.status = "refused"
                 ctx.refusal_reason = "no fetched page title matches the request; name the page or design"
+        if profile.retrieval and ctx.status == "ok" and ctx.sources and ctx.sources[0].relevance is not None and not named:
+            ctx.sources, ctx.set_aside, ctx.trust_note = arbitrate(ctx.sources, cleared, EVIDENCE_GATE)
         if not ctx.sources and ctx.status == "ok":
             ctx.status, ctx.refusal_reason = "refused", "no cleared Confluence content for this question"
 
@@ -336,7 +342,9 @@ class AgentKBLayer:
                             "user_hash": hashlib.sha256(user.encode()).hexdigest()[:16], "status": ctx.status,
                             "pages": len(fetched["pages"]), "attached": [p["id"] for p in attached], "withheld": [w["id"] for w in withheld], "masked": masked,
                             "sources": [s.title for s in ctx.sources], "reason": ctx.refusal_reason,
-                            **({"search_query": search_query} if search_query else {})})
+                            **({"search_query": search_query} if search_query else {}),
+                            **({"trust": {"set_aside": [a["title"] for a in ctx.set_aside], "note": bool(ctx.trust_note)}}
+                               if ctx.set_aside or ctx.trust_note else {})})
         return ctx
 
     def _retrieve(self, agent_cert, question: str, cleared: list, top_k: int, named: set[str] = frozenset(),

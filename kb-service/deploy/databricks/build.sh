@@ -2,7 +2,7 @@
 # Assemble the Databricks Apps source folder: dist/kb-service (app + kb package + intelgraph query side + policy).
 # Then: databricks sync dist/kb-service /Workspace/<path>/kb-service && databricks apps deploy kb-service --source-code-path ...
 set -e
-here=${0:a:h}; repo=${here:h:h}; ig=${INTELGRAPH_SRC:-$HOME/Projects/intelgraph/src/intelgraph}
+here=${0:a:h}; repo=${here:h:h}; ig=${INTELGRAPH_SRC:-${repo:h}/intelgraph/src/intelgraph}
 out=$here/dist/kb-service
 rm -rf $out && mkdir -p $out/intelgraph $out/data $out/jobs
 cp $here/kb-service/{app.py,app.yaml,requirements.txt} $out/
