@@ -85,7 +85,7 @@ def test_agent_identity_is_reissued_when_it_expires(tmp_path, monkeypatch):
 
 
 def test_graph_published_after_startup_is_used_without_a_restart(tmp_path, monkeypatch):
-    sys.path.insert(0, str(Path.home() / "Projects/intelgraph/src"))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "intelgraph/src"))
     import intelgraph.locate
     from intelgraph.store import Store
     from kb import confluence_connector

@@ -1,5 +1,6 @@
 # Databricks Asset Bundle: the KB service app + the job that keeps its graph and vectors fresh.
 # App deployed to dev 2026-11-30 with `--select apps.kb_service`; the job is not deployed yet (see README).
+# Sources (repos, Jira, Confluence spaces) are saved on the app's Settings page, not in a file.
 # Build the app folder and the intelgraph wheel before deploying: ./build.sh
 bundle:
   name: kb-service
@@ -9,12 +10,14 @@ variables:
   schema: {description: "Schema for the asset volume"}
   volume: {default: kb_assets}
   audit_volume: {default: kb_audit}
-  secret_scope: {default: kb-service}
-  intelgraph_config: {description: "Workspace path of intelgraph.toml (repos, Jira JQL, Confluence spaces; index_body=false under CR-08)"}
+  secret_scope: {default: kb-service}   # signing key, agent principals, pre-embed token: the app can only READ it
+  sources_scope: {default: kb-sources}  # what the Settings page saves: the app also WRITES here, so it is a separate scope
+  llm_endpoint: {default: databricks-qwen3-next-80b-a3b-instruct}
+  admins: {description: "Comma-separated sign-in names allowed to use the Settings page (KB_ADMINS). Empty = nobody"}
 
 sync:
-  include:   # the repo's .gitignore drops data/; without this file the app denies every read
-    - dist/kb-service/data/zerotrust_policy.json
+  include:   # the repo's .gitignore drops dist/: without this the bundle uploads no app code and no wheel
+    - dist/**
 
 targets:
   dev:
@@ -27,6 +30,21 @@ resources:
       name: kb-service
       description: "Shared KB layer for the worker agents: graph-first Confluence retrieval under the user's grant, scans, evidence gate, answer guard."
       source_code_path: ./dist/kb-service
+      config:   # seen 2026-12-02: this env list REPLACES app.yaml's (no merge), so every variable lives here
+        env:
+          - {name: KB_EMBEDDING_BACKEND, value: "local"}
+          - {name: KB_MODEL_THREADS, value: "2"}                        # Medium size = 2 vCPU
+          - {name: KB_POLICY_PATH, value: "data/zerotrust_policy.json"}
+          - {name: KB_SIGNING_KEY, value_from: "kb-signing-key"}        # HMAC key shared with the calling agents
+          - {name: KB_AGENT_PRINCIPALS, value_from: "kb-agent-principals"}
+          - {name: KB_ASSET_VOLUME, value_from: "kb-assets"}            # read-only: models/, vectors.db, graph.db
+          - {name: KB_AUDIT_VOLUME, value_from: "kb-audit"}             # writable: audit/ only
+          - {name: KB_REFRESH_JOB_ID, value_from: "kb-refresh-job"}     # the Settings page starts that job
+          - {name: KB_SOURCES_SCOPE, value: "${var.sources_scope}"}
+          - {name: KB_ADMINS, value: "${var.admins}"}
+          # The model that writes console answers and backs agentic search; must match resource kb-llm below.
+          - {name: KB_LLM, value: "databricks:${var.llm_endpoint}"}
+          - {name: KB_RERANKER, value: "llm:${var.llm_endpoint}"}       # passages scored by the model on every read
       resources:
         - name: kb-signing-key
           secret: {scope: "${var.secret_scope}", key: signing-key, permission: READ}
@@ -42,12 +60,16 @@ resources:
             securable_full_name: "${var.catalog}.${var.schema}.${var.audit_volume}"
             securable_type: VOLUME
             permission: WRITE_VOLUME   # only its audit chain copy (audit/)
+        # Settings page: start the refresh job and read its id. Per-key secret grants are not enough for the
+        # sources scope (the page creates keys), so its ACL is a one-time `databricks secrets put-acl` (README).
+        - name: kb-refresh-job
+          job: {id: "${resources.jobs.kb_refresh.id}", permission: CAN_MANAGE_RUN}
         # Optional, off by default: the model behind agentic search (KB_LLM) and LLM re-ranking (KB_RERANKER).
         # Grants the app's service principal CAN_QUERY on one serving endpoint. To turn on: uncomment, put the
         # endpoint's name here and in the two env entries in kb-service/app.yaml. The endpoint must already
         # exist and be READY, and whoever deploys needs Can Manage on it.
         - name: kb-llm
-          serving_endpoint: {name: "databricks-qwen3-next-80b-a3b-instruct", permission: CAN_QUERY}
+          serving_endpoint: {name: "${var.llm_endpoint}", permission: CAN_QUERY}
 
   jobs:
     kb_refresh:
@@ -57,7 +79,8 @@ resources:
         quartz_cron_expression: "0 0 * * * ?"   # hourly; page webhooks can also trigger it
         timezone_id: UTC
       max_concurrent_runs: 1
-      # Secrets: the task scripts read them from the scope themselves (--secret-scope), as the job's run-as identity.
+      # Secrets: the task scripts read them from a scope themselves, as the job's run-as identity (needs READ):
+      # build_graph from the sources scope (what the Settings page saved), pre_embed from the kb-service scope.
       environments:   # two: intelgraph pins mcp<2 (its own MCP server), the KB's Confluence client needs mcp 2.x
         - environment_key: graph
           spec:
@@ -72,7 +95,7 @@ resources:
           environment_key: graph
           spark_python_task:
             python_file: ./dist/kb-service/jobs/build_graph.py
-            parameters: ["--config", "${var.intelgraph_config}", "--volume", "/Volumes/${var.catalog}/${var.schema}/${var.volume}", "--secret-scope", "${var.secret_scope}"]
+            parameters: ["--volume", "/Volumes/${var.catalog}/${var.schema}/${var.volume}", "--sources-scope", "${var.sources_scope}"]
         - task_key: pre_embed
           depends_on: [{task_key: build_graph}]
           environment_key: kb

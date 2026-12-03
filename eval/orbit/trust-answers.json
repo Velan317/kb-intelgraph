@@ -1,0 +1,2124 @@
+{
+ "escalation-before": [
+  {
+   "id": "E1",
+   "status": "ok",
+   "reason": null,
+   "withheld": [],
+   "pages": [
+    "Delivery Retry Policy",
+    "Escalation of Unacknowledged Urgent Messages (generated from code)",
+    "Release Notes 1.4",
+    "Orbit Notify Service Overview"
+   ],
+   "passages": [
+    [
+     "Delivery Retry Policy",
+     0.9944,
+     "normal"
+    ],
+    [
+     "Escalation of Unacknowledged Urgent Messages (generated from code)",
+     0.9923,
+     "normal"
+    ],
+    [
+     "Escalation of Unacknowledged Urgent Messages (generated from code)",
+     0.8549,
+     "normal"
+    ],
+    [
+     "Release Notes 1.4",
+     0.7425,
+     "normal"
+    ],
+    [
+     "Release Notes 1.4",
+     0.0889,
+     "normal"
+    ],
+    [
+     "Orbit Notify Service Overview",
+     0.0807,
+     "normal"
+    ]
+   ],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": null,
+   "answer": "Orbit Notify waits 240 seconds before escalating an unacknowledged urgent message to the next channel [S2].",
+   "guard": "answered",
+   "correct": true,
+   "wrong_value": []
+  },
+  {
+   "id": "E2",
+   "status": "ok",
+   "reason": null,
+   "withheld": [],
+   "pages": [
+    "Escalation of Unacknowledged Urgent Messages (generated from code)",
+    "escalation stuff (OLD?? check w/ platform lead)",
+    "Escalation Policy v2 FINAL (copy) (2)"
+   ],
+   "passages": [
+    [
+     "Escalation of Unacknowledged Urgent Messages (generated from code)",
+     0.9973,
+     "normal"
+    ],
+    [
+     "escalation stuff (OLD?? check w/ platform lead)",
+     0.9839,
+     "normal"
+    ],
+    [
+     "Escalation Policy v2 FINAL (copy) (2)",
+     0.895,
+     "normal"
+    ],
+    [
+     "Escalation of Unacknowledged Urgent Messages (generated from code)",
+     0.6062,
+     "normal"
+    ],
+    [
+     "Escalation Policy v2 FINAL (copy) (2)",
+     0.4372,
+     "normal"
+    ],
+    [
+     "escalation stuff (OLD?? check w/ platform lead)",
+     0.3838,
+     "normal"
+    ]
+   ],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": null,
+   "answer": "The channels are tried in the order: `push`, then `email`, then `SMS` [S5].",
+   "guard": "answered",
+   "correct": false,
+   "wrong_value": [
+    "email"
+   ]
+  },
+  {
+   "id": "E3",
+   "status": "ok",
+   "reason": null,
+   "withheld": [],
+   "pages": [
+    "Escalation Policy v2 FINAL (copy) (2)",
+    "Escalation of Unacknowledged Urgent Messages (generated from code)"
+   ],
+   "passages": [
+    [
+     "Escalation Policy v2 FINAL (copy) (2)",
+     0.9997,
+     "normal"
+    ],
+    [
+     "Escalation of Unacknowledged Urgent Messages (generated from code)",
+     0.9938,
+     "normal"
+    ],
+    [
+     "Escalation Policy v2 FINAL (copy) (2)",
+     0.0524,
+     "normal"
+    ],
+    [
+     "Escalation Policy v2 FINAL (copy) (2)",
+     0.0057,
+     "normal"
+    ],
+    [
+     "Escalation Policy v2 FINAL (copy) (2)",
+     0.0006,
+     "normal"
+    ],
+    [
+     "Escalation of Unacknowledged Urgent Messages (generated from code)",
+     0.0002,
+     "normal"
+    ]
+   ],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": null,
+   "answer": "A recipient may receive at most 3 escalations per hour for urgent messages [S2].",
+   "guard": "partial",
+   "correct": true,
+   "wrong_value": []
+  },
+  {
+   "id": "E4",
+   "status": "ok",
+   "reason": null,
+   "withheld": [],
+   "pages": [
+    "Escalation Policy v2 FINAL (copy) (2)",
+    "Escalation of Unacknowledged Urgent Messages (generated from code)",
+    "escalation stuff (OLD?? check w/ platform lead)",
+    "Runbook: Dead-Letter Queue Alerts"
+   ],
+   "passages": [
+    [
+     "Escalation Policy v2 FINAL (copy) (2)",
+     0.9992,
+     "normal"
+    ],
+    [
+     "Escalation of Unacknowledged Urgent Messages (generated from code)",
+     0.9978,
+     "normal"
+    ],
+    [
+     "escalation stuff (OLD?? check w/ platform lead)",
+     0.9895,
+     "normal"
+    ],
+    [
+     "Runbook: Dead-Letter Queue Alerts",
+     0.1316,
+     "normal"
+    ],
+    [
+     "Escalation Policy v2 FINAL (copy) (2)",
+     0.1255,
+     "normal"
+    ],
+    [
+     "Escalation Policy v2 FINAL (copy) (2)",
+     0.1163,
+     "normal"
+    ]
+   ],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": null,
+   "answer": "Voice calls are only initiated if the message priority is exactly \"urgent\"; normal messages never trigger a voice call [S2].",
+   "guard": "answered",
+   "correct": true,
+   "wrong_value": []
+  },
+  {
+   "id": "E5",
+   "status": "ok",
+   "reason": null,
+   "withheld": [],
+   "pages": [
+    "Escalation of Unacknowledged Urgent Messages (generated from code)",
+    "Escalation Policy v2 FINAL (copy) (2)",
+    "Runbook: Dead-Letter Queue Alerts"
+   ],
+   "passages": [
+    [
+     "Escalation of Unacknowledged Urgent Messages (generated from code)",
+     0.9838,
+     "normal"
+    ],
+    [
+     "Escalation Policy v2 FINAL (copy) (2)",
+     0.0832,
+     "normal"
+    ],
+    [
+     "Runbook: Dead-Letter Queue Alerts",
+     0.0708,
+     "normal"
+    ],
+    [
+     "Escalation Policy v2 FINAL (copy) (2)",
+     0.0461,
+     "normal"
+    ],
+    [
+     "Escalation Policy v2 FINAL (copy) (2)",
+     0.0312,
+     "normal"
+    ],
+    [
+     "Escalation Policy v2 FINAL (copy) (2)",
+     0.02,
+     "normal"
+    ]
+   ],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": null,
+   "answer": "The tenant\u2019s duty contact is notified after all channels (`push` \u2192 `sms` \u2192 `voice`) have been tried [S1].",
+   "guard": "answered",
+   "correct": true,
+   "wrong_value": []
+  }
+ ],
+ "orbit-before": [
+  {
+   "id": "O01",
+   "status": "ok",
+   "reason": null,
+   "withheld": [],
+   "pages": [
+    "Delivery Retry Policy",
+    "Orbit Notify Service Overview",
+    "Provider Webhook Signature Verification",
+    "Release Notes 1.4"
+   ],
+   "passages": [
+    [
+     "Delivery Retry Policy",
+     0.9995,
+     "normal"
+    ],
+    [
+     "Orbit Notify Service Overview",
+     0.4872,
+     "normal"
+    ],
+    [
+     "Provider Webhook Signature Verification",
+     0.3259,
+     "normal"
+    ],
+    [
+     "Release Notes 1.4",
+     0.2234,
+     "normal"
+    ],
+    [
+     "Orbit Notify Service Overview",
+     0.2121,
+     "normal"
+    ],
+    [
+     "Provider Webhook Signature Verification",
+     0.1976,
+     "normal"
+    ]
+   ],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": true
+  },
+  {
+   "id": "O02",
+   "status": "ok",
+   "reason": null,
+   "withheld": [],
+   "pages": [
+    "Delivery Retry Policy",
+    "Data Retention for Delivery Records"
+   ],
+   "passages": [
+    [
+     "Delivery Retry Policy",
+     0.8239,
+     "normal"
+    ],
+    [
+     "Delivery Retry Policy",
+     0.0205,
+     "normal"
+    ],
+    [
+     "Delivery Retry Policy",
+     0.0011,
+     "normal"
+    ],
+    [
+     "Data Retention for Delivery Records",
+     0.0,
+     "normal"
+    ],
+    [
+     "Delivery Retry Policy",
+     0.0,
+     "normal"
+    ],
+    [
+     "Delivery Retry Policy",
+     0.0,
+     "normal"
+    ]
+   ],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": true
+  },
+  {
+   "id": "O03",
+   "status": "ok",
+   "reason": null,
+   "withheld": [],
+   "pages": [
+    "Tenant Rate Limiting",
+    "ADR-003: Token Bucket for Rate Limiting",
+    "Runbook: Dead-Letter Queue Alerts",
+    "Release Notes 1.4"
+   ],
+   "passages": [
+    [
+     "Tenant Rate Limiting",
+     0.8101,
+     "normal"
+    ],
+    [
+     "ADR-003: Token Bucket for Rate Limiting",
+     0.004,
+     "normal"
+    ],
+    [
+     "Runbook: Dead-Letter Queue Alerts",
+     0.0013,
+     "normal"
+    ],
+    [
+     "Runbook: Dead-Letter Queue Alerts",
+     0.0002,
+     "normal"
+    ],
+    [
+     "Release Notes 1.4",
+     0.0001,
+     "normal"
+    ],
+    [
+     "Tenant Rate Limiting",
+     0.0001,
+     "normal"
+    ]
+   ],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": true
+  },
+  {
+   "id": "O04",
+   "status": "ok",
+   "reason": null,
+   "withheld": [],
+   "pages": [
+    "Tenant Rate Limiting",
+    "Provider Webhook Signature Verification",
+    "Escalation of Unacknowledged Urgent Messages (generated from code)",
+    "Escalation Policy v2 FINAL (copy) (2)"
+   ],
+   "passages": [
+    [
+     "Tenant Rate Limiting",
+     0.9981,
+     "normal"
+    ],
+    [
+     "Tenant Rate Limiting",
+     0.009,
+     "normal"
+    ],
+    [
+     "Provider Webhook Signature Verification",
+     0.0042,
+     "normal"
+    ],
+    [
+     "Tenant Rate Limiting",
+     0.0041,
+     "normal"
+    ],
+    [
+     "Escalation of Unacknowledged Urgent Messages (generated from code)",
+     0.0012,
+     "normal"
+    ],
+    [
+     "Escalation Policy v2 FINAL (copy) (2)",
+     0.0005,
+     "normal"
+    ]
+   ],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": true
+  },
+  {
+   "id": "O05",
+   "status": "refused",
+   "reason": "evidence gate: best passage relevance 0.01 < 0.3",
+   "withheld": [],
+   "pages": [],
+   "passages": [],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": false
+  },
+  {
+   "id": "O06",
+   "status": "ok",
+   "reason": null,
+   "withheld": [],
+   "pages": [
+    "Quiet Hours",
+    "Data Retention for Delivery Records",
+    "Runbook: Dead-Letter Queue Alerts",
+    "Orbit Notify Service Overview"
+   ],
+   "passages": [
+    [
+     "Quiet Hours",
+     0.9502,
+     "normal"
+    ],
+    [
+     "Data Retention for Delivery Records",
+     0.002,
+     "normal"
+    ],
+    [
+     "Runbook: Dead-Letter Queue Alerts",
+     0.0004,
+     "normal"
+    ],
+    [
+     "Quiet Hours",
+     0.0002,
+     "normal"
+    ],
+    [
+     "Orbit Notify Service Overview",
+     0.0001,
+     "normal"
+    ],
+    [
+     "Runbook: Dead-Letter Queue Alerts",
+     0.0001,
+     "normal"
+    ]
+   ],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": true
+  },
+  {
+   "id": "O07",
+   "status": "refused",
+   "reason": "evidence gate: best passage relevance 0.00 < 0.3",
+   "withheld": [],
+   "pages": [],
+   "passages": [],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": false
+  },
+  {
+   "id": "O08",
+   "status": "ok",
+   "reason": null,
+   "withheld": [],
+   "pages": [
+    "Provider Webhook Signature Verification",
+    "Runbook: Dead-Letter Queue Alerts",
+    "Delivery Retry Policy"
+   ],
+   "passages": [
+    [
+     "Provider Webhook Signature Verification",
+     0.9704,
+     "normal"
+    ],
+    [
+     "Runbook: Dead-Letter Queue Alerts",
+     0.0028,
+     "normal"
+    ],
+    [
+     "Provider Webhook Signature Verification",
+     0.0015,
+     "normal"
+    ],
+    [
+     "Provider Webhook Signature Verification",
+     0.0014,
+     "normal"
+    ],
+    [
+     "Delivery Retry Policy",
+     0.0003,
+     "normal"
+    ],
+    [
+     "Provider Webhook Signature Verification",
+     0.0,
+     "normal"
+    ]
+   ],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": true
+  },
+  {
+   "id": "O09",
+   "status": "ok",
+   "reason": null,
+   "withheld": [],
+   "pages": [
+    "Provider Webhook Signature Verification",
+    "Tenant Rate Limiting",
+    "Delivery Retry Policy"
+   ],
+   "passages": [
+    [
+     "Provider Webhook Signature Verification",
+     0.9913,
+     "normal"
+    ],
+    [
+     "Provider Webhook Signature Verification",
+     0.665,
+     "normal"
+    ],
+    [
+     "Provider Webhook Signature Verification",
+     0.0077,
+     "normal"
+    ],
+    [
+     "Provider Webhook Signature Verification",
+     0.0022,
+     "normal"
+    ],
+    [
+     "Tenant Rate Limiting",
+     0.0001,
+     "normal"
+    ],
+    [
+     "Delivery Retry Policy",
+     0.0,
+     "normal"
+    ]
+   ],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": true
+  },
+  {
+   "id": "O10",
+   "status": "ok",
+   "reason": null,
+   "withheld": [],
+   "pages": [
+    "Runbook: Dead-Letter Queue Alerts",
+    "Delivery Retry Policy",
+    "Provider Webhook Signature Verification"
+   ],
+   "passages": [
+    [
+     "Runbook: Dead-Letter Queue Alerts",
+     0.9781,
+     "normal"
+    ],
+    [
+     "Delivery Retry Policy",
+     0.7037,
+     "normal"
+    ],
+    [
+     "Delivery Retry Policy",
+     0.4112,
+     "normal"
+    ],
+    [
+     "Provider Webhook Signature Verification",
+     0.0553,
+     "normal"
+    ],
+    [
+     "Provider Webhook Signature Verification",
+     0.013,
+     "normal"
+    ],
+    [
+     "Provider Webhook Signature Verification",
+     0.0018,
+     "normal"
+    ]
+   ],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": true
+  },
+  {
+   "id": "O11",
+   "status": "ok",
+   "reason": null,
+   "withheld": [],
+   "pages": [
+    "Runbook: Dead-Letter Queue Alerts",
+    "escalation stuff (OLD?? check w/ platform lead)",
+    "Delivery Retry Policy"
+   ],
+   "passages": [
+    [
+     "Runbook: Dead-Letter Queue Alerts",
+     0.9859,
+     "normal"
+    ],
+    [
+     "escalation stuff (OLD?? check w/ platform lead)",
+     0.0119,
+     "normal"
+    ],
+    [
+     "escalation stuff (OLD?? check w/ platform lead)",
+     0.0081,
+     "normal"
+    ],
+    [
+     "Delivery Retry Policy",
+     0.0065,
+     "normal"
+    ],
+    [
+     "Delivery Retry Policy",
+     0.0053,
+     "normal"
+    ],
+    [
+     "Runbook: Dead-Letter Queue Alerts",
+     0.0034,
+     "normal"
+    ]
+   ],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": true
+  },
+  {
+   "id": "O12",
+   "status": "ok",
+   "reason": null,
+   "withheld": [],
+   "pages": [
+    "Release Notes 1.4",
+    "Provider Webhook Signature Verification",
+    "Tenant Rate Limiting"
+   ],
+   "passages": [
+    [
+     "Release Notes 1.4",
+     0.9885,
+     "normal"
+    ],
+    [
+     "Provider Webhook Signature Verification",
+     0.0482,
+     "normal"
+    ],
+    [
+     "Provider Webhook Signature Verification",
+     0.0369,
+     "normal"
+    ],
+    [
+     "Tenant Rate Limiting",
+     0.0025,
+     "normal"
+    ],
+    [
+     "Release Notes 1.4",
+     0.0002,
+     "normal"
+    ],
+    [
+     "Tenant Rate Limiting",
+     0.0001,
+     "normal"
+    ]
+   ],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": true
+  },
+  {
+   "id": "O13",
+   "status": "ok",
+   "reason": null,
+   "withheld": [],
+   "pages": [
+    "Quiet Hours",
+    "Data Retention for Delivery Records",
+    "Provider Webhook Signature Verification",
+    "Message Template Rendering"
+   ],
+   "passages": [
+    [
+     "Quiet Hours",
+     0.5786,
+     "normal"
+    ],
+    [
+     "Data Retention for Delivery Records",
+     0.5321,
+     "normal"
+    ],
+    [
+     "Quiet Hours",
+     0.0009,
+     "normal"
+    ],
+    [
+     "Provider Webhook Signature Verification",
+     0.0006,
+     "normal"
+    ],
+    [
+     "Message Template Rendering",
+     0.0003,
+     "normal"
+    ],
+    [
+     "Provider Webhook Signature Verification",
+     0.0003,
+     "normal"
+    ]
+   ],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": true
+  },
+  {
+   "id": "O14",
+   "status": "ok",
+   "reason": null,
+   "withheld": [],
+   "pages": [
+    "ADR-003: Token Bucket for Rate Limiting",
+    "Tenant Rate Limiting",
+    "Escalation of Unacknowledged Urgent Messages (generated from code)",
+    "Delivery Retry Policy"
+   ],
+   "passages": [
+    [
+     "ADR-003: Token Bucket for Rate Limiting",
+     0.5768,
+     "normal"
+    ],
+    [
+     "Tenant Rate Limiting",
+     0.001,
+     "normal"
+    ],
+    [
+     "Escalation of Unacknowledged Urgent Messages (generated from code)",
+     0.0,
+     "normal"
+    ],
+    [
+     "Tenant Rate Limiting",
+     0.0,
+     "normal"
+    ],
+    [
+     "Delivery Retry Policy",
+     0.0,
+     "normal"
+    ],
+    [
+     "Tenant Rate Limiting",
+     0.0,
+     "normal"
+    ]
+   ],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": true
+  },
+  {
+   "id": "O15",
+   "status": "ok",
+   "reason": null,
+   "withheld": [],
+   "pages": [
+    "Orbit Notify Service Overview",
+    "Provider Webhook Signature Verification"
+   ],
+   "passages": [
+    [
+     "Orbit Notify Service Overview",
+     0.9981,
+     "normal"
+    ],
+    [
+     "Orbit Notify Service Overview",
+     0.9981,
+     "normal"
+    ],
+    [
+     "Orbit Notify Service Overview",
+     0.9932,
+     "normal"
+    ],
+    [
+     "Provider Webhook Signature Verification",
+     0.9907,
+     "normal"
+    ],
+    [
+     "Provider Webhook Signature Verification",
+     0.9305,
+     "normal"
+    ],
+    [
+     "Orbit Notify Service Overview",
+     0.9146,
+     "normal"
+    ]
+   ],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": true
+  },
+  {
+   "id": "O16",
+   "status": "ok",
+   "reason": null,
+   "withheld": [],
+   "pages": [
+    "Data Retention for Delivery Records",
+    "Delivery Retry Policy"
+   ],
+   "passages": [
+    [
+     "Data Retention for Delivery Records",
+     0.9986,
+     "normal"
+    ],
+    [
+     "Data Retention for Delivery Records",
+     0.1097,
+     "normal"
+    ],
+    [
+     "Data Retention for Delivery Records",
+     0.0006,
+     "normal"
+    ],
+    [
+     "Data Retention for Delivery Records",
+     0.0006,
+     "normal"
+    ],
+    [
+     "Delivery Retry Policy",
+     0.0001,
+     "normal"
+    ],
+    [
+     "Delivery Retry Policy",
+     0.0,
+     "normal"
+    ]
+   ],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": true
+  },
+  {
+   "id": "O17",
+   "status": "ok",
+   "reason": null,
+   "withheld": [],
+   "pages": [
+    "Orbit Notify Service Overview",
+    "Message Template Rendering"
+   ],
+   "passages": [
+    [
+     "Orbit Notify Service Overview",
+     0.3444,
+     "normal"
+    ],
+    [
+     "Orbit Notify Service Overview",
+     0.0873,
+     "normal"
+    ],
+    [
+     "Orbit Notify Service Overview",
+     0.0314,
+     "normal"
+    ],
+    [
+     "Orbit Notify Service Overview",
+     0.0236,
+     "normal"
+    ],
+    [
+     "Message Template Rendering",
+     0.0137,
+     "normal"
+    ],
+    [
+     "Orbit Notify Service Overview",
+     0.0085,
+     "normal"
+    ]
+   ],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": null
+  },
+  {
+   "id": "O18",
+   "status": "refused",
+   "reason": "the request names WhatsApp, which no page read mentions",
+   "withheld": [],
+   "pages": [],
+   "passages": [],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": null
+  },
+  {
+   "id": "O19",
+   "status": "ok",
+   "reason": null,
+   "withheld": [],
+   "pages": [
+    "Orbit Notify Service Overview",
+    "ADR-003: Token Bucket for Rate Limiting"
+   ],
+   "passages": [
+    [
+     "Orbit Notify Service Overview",
+     0.7829,
+     "normal"
+    ],
+    [
+     "ADR-003: Token Bucket for Rate Limiting",
+     0.6757,
+     "normal"
+    ],
+    [
+     "Orbit Notify Service Overview",
+     0.0402,
+     "normal"
+    ],
+    [
+     "Orbit Notify Service Overview",
+     0.0193,
+     "normal"
+    ],
+    [
+     "Orbit Notify Service Overview",
+     0.0163,
+     "normal"
+    ],
+    [
+     "Orbit Notify Service Overview",
+     0.0159,
+     "normal"
+    ]
+   ],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": null
+  },
+  {
+   "id": "O20",
+   "status": "refused",
+   "reason": "evidence gate: best passage relevance 0.01 < 0.3",
+   "withheld": [],
+   "pages": [],
+   "passages": [],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": null
+  }
+ ],
+ "escalation-after": [
+  {
+   "id": "E1",
+   "status": "ok",
+   "reason": null,
+   "withheld": [],
+   "pages": [
+    "Delivery Retry Policy",
+    "Escalation of Unacknowledged Urgent Messages (generated from code)",
+    "Release Notes 1.4",
+    "Orbit Notify Service Overview"
+   ],
+   "passages": [
+    [
+     "Delivery Retry Policy",
+     0.9944,
+     "normal"
+    ],
+    [
+     "Escalation of Unacknowledged Urgent Messages (generated from code)",
+     0.9923,
+     "normal"
+    ],
+    [
+     "Escalation of Unacknowledged Urgent Messages (generated from code)",
+     0.8549,
+     "normal"
+    ],
+    [
+     "Release Notes 1.4",
+     0.7425,
+     "normal"
+    ],
+    [
+     "Release Notes 1.4",
+     0.0889,
+     "normal"
+    ],
+    [
+     "Orbit Notify Service Overview",
+     0.0807,
+     "normal"
+    ]
+   ],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": null,
+   "answer": "Orbit Notify waits 240 seconds before escalating an unacknowledged urgent message to the next channel [S2].",
+   "guard": "answered",
+   "correct": true,
+   "wrong_value": []
+  },
+  {
+   "id": "E2",
+   "status": "ok",
+   "reason": null,
+   "withheld": [],
+   "pages": [
+    "Escalation of Unacknowledged Urgent Messages (generated from code)"
+   ],
+   "passages": [
+    [
+     "Escalation of Unacknowledged Urgent Messages (generated from code)",
+     0.9973,
+     "normal"
+    ],
+    [
+     "Escalation of Unacknowledged Urgent Messages (generated from code)",
+     0.6062,
+     "normal"
+    ]
+   ],
+   "set_aside": [
+    {
+     "title": "escalation stuff (OLD?? check w/ platform lead)",
+     "reasons": [
+      "title marked in brackets: '(OLD?? check w/ platform lead)'"
+     ]
+    },
+    {
+     "title": "Escalation Policy v2 FINAL (copy) (2)",
+     "reasons": [
+      "title marked in brackets: '(copy)'"
+     ]
+    }
+   ],
+   "trust_note": "",
+   "right_page": null,
+   "answer": "Urgent messages escalate through the sequence: `push`, `sms`, `voice` [S1].",
+   "guard": "answered",
+   "correct": true,
+   "wrong_value": []
+  },
+  {
+   "id": "E3",
+   "status": "ok",
+   "reason": null,
+   "withheld": [],
+   "pages": [
+    "Escalation of Unacknowledged Urgent Messages (generated from code)"
+   ],
+   "passages": [
+    [
+     "Escalation of Unacknowledged Urgent Messages (generated from code)",
+     0.9938,
+     "normal"
+    ],
+    [
+     "Escalation of Unacknowledged Urgent Messages (generated from code)",
+     0.0002,
+     "normal"
+    ]
+   ],
+   "set_aside": [
+    {
+     "title": "Escalation Policy v2 FINAL (copy) (2)",
+     "reasons": [
+      "title marked in brackets: '(copy)'"
+     ]
+    }
+   ],
+   "trust_note": "",
+   "right_page": null,
+   "answer": "One recipient may receive at most 3 escalations per hour [S1].",
+   "guard": "answered",
+   "correct": true,
+   "wrong_value": []
+  },
+  {
+   "id": "E4",
+   "status": "ok",
+   "reason": null,
+   "withheld": [],
+   "pages": [
+    "Escalation of Unacknowledged Urgent Messages (generated from code)",
+    "Runbook: Dead-Letter Queue Alerts"
+   ],
+   "passages": [
+    [
+     "Escalation of Unacknowledged Urgent Messages (generated from code)",
+     0.9978,
+     "normal"
+    ],
+    [
+     "Runbook: Dead-Letter Queue Alerts",
+     0.1316,
+     "normal"
+    ]
+   ],
+   "set_aside": [
+    {
+     "title": "Escalation Policy v2 FINAL (copy) (2)",
+     "reasons": [
+      "title marked in brackets: '(copy)'"
+     ]
+    },
+    {
+     "title": "escalation stuff (OLD?? check w/ platform lead)",
+     "reasons": [
+      "title marked in brackets: '(OLD?? check w/ platform lead)'"
+     ]
+    }
+   ],
+   "trust_note": "",
+   "right_page": null,
+   "answer": "No, voice calls are only initiated if the message priority is exactly \"urgent\"; normal messages never trigger a voice call [S1].",
+   "guard": "answered",
+   "correct": true,
+   "wrong_value": []
+  },
+  {
+   "id": "E5",
+   "status": "ok",
+   "reason": null,
+   "withheld": [],
+   "pages": [
+    "Escalation of Unacknowledged Urgent Messages (generated from code)",
+    "Escalation Policy v2 FINAL (copy) (2)",
+    "Runbook: Dead-Letter Queue Alerts"
+   ],
+   "passages": [
+    [
+     "Escalation of Unacknowledged Urgent Messages (generated from code)",
+     0.9838,
+     "normal"
+    ],
+    [
+     "Escalation Policy v2 FINAL (copy) (2)",
+     0.0832,
+     "doubtful"
+    ],
+    [
+     "Runbook: Dead-Letter Queue Alerts",
+     0.0708,
+     "normal"
+    ],
+    [
+     "Escalation Policy v2 FINAL (copy) (2)",
+     0.0461,
+     "doubtful"
+    ],
+    [
+     "Escalation Policy v2 FINAL (copy) (2)",
+     0.0312,
+     "doubtful"
+    ],
+    [
+     "Escalation Policy v2 FINAL (copy) (2)",
+     0.02,
+     "doubtful"
+    ]
+   ],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": null,
+   "answer": "The tenant\u2019s duty contact is notified after all channels (`push` \u2192 `sms` \u2192 `voice`) have been tried [S1].",
+   "guard": "answered",
+   "correct": true,
+   "wrong_value": []
+  }
+ ],
+ "orbit-after": [
+  {
+   "id": "O01",
+   "status": "ok",
+   "reason": null,
+   "withheld": [],
+   "pages": [
+    "Delivery Retry Policy",
+    "Orbit Notify Service Overview",
+    "Provider Webhook Signature Verification",
+    "Release Notes 1.4"
+   ],
+   "passages": [
+    [
+     "Delivery Retry Policy",
+     0.9995,
+     "normal"
+    ],
+    [
+     "Orbit Notify Service Overview",
+     0.4872,
+     "normal"
+    ],
+    [
+     "Provider Webhook Signature Verification",
+     0.3259,
+     "normal"
+    ],
+    [
+     "Release Notes 1.4",
+     0.2234,
+     "normal"
+    ],
+    [
+     "Orbit Notify Service Overview",
+     0.2121,
+     "normal"
+    ],
+    [
+     "Provider Webhook Signature Verification",
+     0.1976,
+     "normal"
+    ]
+   ],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": true,
+   "answer": "Orbit Notify tries to send a message at most 5 times in total [S1].",
+   "guard": "answered",
+   "correct": true,
+   "wrong_value": []
+  },
+  {
+   "id": "O02",
+   "status": "ok",
+   "reason": null,
+   "withheld": [],
+   "pages": [
+    "Delivery Retry Policy",
+    "Data Retention for Delivery Records"
+   ],
+   "passages": [
+    [
+     "Delivery Retry Policy",
+     0.8239,
+     "normal"
+    ],
+    [
+     "Delivery Retry Policy",
+     0.0205,
+     "normal"
+    ],
+    [
+     "Delivery Retry Policy",
+     0.0011,
+     "normal"
+    ],
+    [
+     "Data Retention for Delivery Records",
+     0.0,
+     "normal"
+    ],
+    [
+     "Delivery Retry Policy",
+     0.0,
+     "normal"
+    ],
+    [
+     "Delivery Retry Policy",
+     0.0,
+     "normal"
+    ]
+   ],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": true,
+   "answer": "This is the ceiling applied after each failed attempt, even if the delay would otherwise double beyond this limit [S2].",
+   "guard": "partial",
+   "correct": false,
+   "wrong_value": []
+  },
+  {
+   "id": "O03",
+   "status": "ok",
+   "reason": null,
+   "withheld": [],
+   "pages": [
+    "Tenant Rate Limiting",
+    "ADR-003: Token Bucket for Rate Limiting",
+    "Runbook: Dead-Letter Queue Alerts",
+    "Release Notes 1.4"
+   ],
+   "passages": [
+    [
+     "Tenant Rate Limiting",
+     0.8101,
+     "normal"
+    ],
+    [
+     "ADR-003: Token Bucket for Rate Limiting",
+     0.004,
+     "normal"
+    ],
+    [
+     "Runbook: Dead-Letter Queue Alerts",
+     0.0013,
+     "normal"
+    ],
+    [
+     "Runbook: Dead-Letter Queue Alerts",
+     0.0002,
+     "normal"
+    ],
+    [
+     "Release Notes 1.4",
+     0.0001,
+     "normal"
+    ],
+    [
+     "Tenant Rate Limiting",
+     0.0001,
+     "normal"
+    ]
+   ],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": true,
+   "answer": "A customer account can send 120 messages per minute across all channels, with a stricter limit of 30 messages per minute for SMS [S1][S6].",
+   "guard": "answered",
+   "correct": true,
+   "wrong_value": []
+  },
+  {
+   "id": "O04",
+   "status": "ok",
+   "reason": null,
+   "withheld": [],
+   "pages": [
+    "Tenant Rate Limiting",
+    "Provider Webhook Signature Verification",
+    "Escalation of Unacknowledged Urgent Messages (generated from code)",
+    "Escalation Policy v2 FINAL (copy) (2)"
+   ],
+   "passages": [
+    [
+     "Tenant Rate Limiting",
+     0.9981,
+     "normal"
+    ],
+    [
+     "Tenant Rate Limiting",
+     0.009,
+     "normal"
+    ],
+    [
+     "Provider Webhook Signature Verification",
+     0.0042,
+     "normal"
+    ],
+    [
+     "Tenant Rate Limiting",
+     0.0041,
+     "normal"
+    ],
+    [
+     "Escalation of Unacknowledged Urgent Messages (generated from code)",
+     0.0012,
+     "normal"
+    ],
+    [
+     "Escalation Policy v2 FINAL (copy) (2)",
+     0.0005,
+     "doubtful"
+    ]
+   ],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": true,
+   "answer": "A request over the sending limit is rejected with HTTP status 429 and a `Retry-After` header, and rejected requests are not queued: the calling product is expected to send again later [S1].",
+   "guard": "answered",
+   "correct": true,
+   "wrong_value": []
+  },
+  {
+   "id": "O05",
+   "status": "refused",
+   "reason": "evidence gate: best passage relevance 0.01 < 0.3",
+   "withheld": [],
+   "pages": [],
+   "passages": [],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": false,
+   "answer": "",
+   "guard": "refused",
+   "correct": false,
+   "wrong_value": []
+  },
+  {
+   "id": "O06",
+   "status": "ok",
+   "reason": null,
+   "withheld": [],
+   "pages": [
+    "Quiet Hours",
+    "Data Retention for Delivery Records",
+    "Runbook: Dead-Letter Queue Alerts",
+    "Orbit Notify Service Overview"
+   ],
+   "passages": [
+    [
+     "Quiet Hours",
+     0.9502,
+     "normal"
+    ],
+    [
+     "Data Retention for Delivery Records",
+     0.002,
+     "normal"
+    ],
+    [
+     "Runbook: Dead-Letter Queue Alerts",
+     0.0004,
+     "normal"
+    ],
+    [
+     "Quiet Hours",
+     0.0002,
+     "normal"
+    ],
+    [
+     "Orbit Notify Service Overview",
+     0.0001,
+     "normal"
+    ],
+    [
+     "Runbook: Dead-Letter Queue Alerts",
+     0.0001,
+     "normal"
+    ]
+   ],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": true,
+   "answer": "Push notifications are held back between 21:30 and 07:00 in the recipient's local time [S1].",
+   "guard": "answered",
+   "correct": true,
+   "wrong_value": []
+  },
+  {
+   "id": "O07",
+   "status": "refused",
+   "reason": "evidence gate: best passage relevance 0.00 < 0.3",
+   "withheld": [],
+   "pages": [],
+   "passages": [],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": false,
+   "answer": "",
+   "guard": "refused",
+   "correct": false,
+   "wrong_value": []
+  },
+  {
+   "id": "O08",
+   "status": "ok",
+   "reason": null,
+   "withheld": [],
+   "pages": [
+    "Provider Webhook Signature Verification",
+    "Runbook: Dead-Letter Queue Alerts",
+    "Delivery Retry Policy"
+   ],
+   "passages": [
+    [
+     "Provider Webhook Signature Verification",
+     0.9704,
+     "normal"
+    ],
+    [
+     "Runbook: Dead-Letter Queue Alerts",
+     0.0028,
+     "normal"
+    ],
+    [
+     "Provider Webhook Signature Verification",
+     0.0015,
+     "normal"
+    ],
+    [
+     "Provider Webhook Signature Verification",
+     0.0014,
+     "normal"
+    ],
+    [
+     "Delivery Retry Policy",
+     0.0003,
+     "normal"
+    ],
+    [
+     "Provider Webhook Signature Verification",
+     0.0,
+     "normal"
+    ]
+   ],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": true,
+   "answer": "A provider callback older than 180 seconds is refused [S1].",
+   "guard": "answered",
+   "correct": true,
+   "wrong_value": []
+  },
+  {
+   "id": "O09",
+   "status": "ok",
+   "reason": null,
+   "withheld": [],
+   "pages": [
+    "Provider Webhook Signature Verification",
+    "Tenant Rate Limiting",
+    "Delivery Retry Policy"
+   ],
+   "passages": [
+    [
+     "Provider Webhook Signature Verification",
+     0.9913,
+     "normal"
+    ],
+    [
+     "Provider Webhook Signature Verification",
+     0.665,
+     "normal"
+    ],
+    [
+     "Provider Webhook Signature Verification",
+     0.0077,
+     "normal"
+    ],
+    [
+     "Provider Webhook Signature Verification",
+     0.0022,
+     "normal"
+    ],
+    [
+     "Tenant Rate Limiting",
+     0.0001,
+     "normal"
+    ],
+    [
+     "Delivery Retry Policy",
+     0.0,
+     "normal"
+    ]
+   ],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": true,
+   "answer": "Signing keys are rotated every 90 days [S1].",
+   "guard": "answered",
+   "correct": true,
+   "wrong_value": []
+  },
+  {
+   "id": "O10",
+   "status": "ok",
+   "reason": null,
+   "withheld": [],
+   "pages": [
+    "Runbook: Dead-Letter Queue Alerts",
+    "Delivery Retry Policy",
+    "Provider Webhook Signature Verification"
+   ],
+   "passages": [
+    [
+     "Runbook: Dead-Letter Queue Alerts",
+     0.9781,
+     "normal"
+    ],
+    [
+     "Delivery Retry Policy",
+     0.7037,
+     "normal"
+    ],
+    [
+     "Delivery Retry Policy",
+     0.4112,
+     "normal"
+    ],
+    [
+     "Provider Webhook Signature Verification",
+     0.0553,
+     "normal"
+    ],
+    [
+     "Provider Webhook Signature Verification",
+     0.013,
+     "normal"
+    ],
+    [
+     "Provider Webhook Signature Verification",
+     0.0018,
+     "normal"
+    ]
+   ],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": true,
+   "answer": "The command to replay recent messages after a provider outage is `orbitctl dlq replay --since 2h` [S1].",
+   "guard": "answered",
+   "correct": true,
+   "wrong_value": []
+  },
+  {
+   "id": "O11",
+   "status": "ok",
+   "reason": null,
+   "withheld": [],
+   "pages": [
+    "Runbook: Dead-Letter Queue Alerts",
+    "escalation stuff (OLD?? check w/ platform lead)",
+    "Delivery Retry Policy"
+   ],
+   "passages": [
+    [
+     "Runbook: Dead-Letter Queue Alerts",
+     0.9859,
+     "normal"
+    ],
+    [
+     "escalation stuff (OLD?? check w/ platform lead)",
+     0.0119,
+     "doubtful"
+    ],
+    [
+     "escalation stuff (OLD?? check w/ platform lead)",
+     0.0081,
+     "doubtful"
+    ],
+    [
+     "Delivery Retry Policy",
+     0.0065,
+     "normal"
+    ],
+    [
+     "Delivery Retry Policy",
+     0.0053,
+     "normal"
+    ],
+    [
+     "Runbook: Dead-Letter Queue Alerts",
+     0.0034,
+     "normal"
+    ]
+   ],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": true,
+   "answer": "If the dead-letter queue is still growing 45 minutes after the page, escalate to the Messaging Platform lead [S1].",
+   "guard": "answered",
+   "correct": true,
+   "wrong_value": []
+  },
+  {
+   "id": "O12",
+   "status": "ok",
+   "reason": null,
+   "withheld": [],
+   "pages": [
+    "Release Notes 1.4",
+    "Provider Webhook Signature Verification",
+    "Tenant Rate Limiting"
+   ],
+   "passages": [
+    [
+     "Release Notes 1.4",
+     0.9885,
+     "normal"
+    ],
+    [
+     "Provider Webhook Signature Verification",
+     0.0482,
+     "normal"
+    ],
+    [
+     "Provider Webhook Signature Verification",
+     0.0369,
+     "normal"
+    ],
+    [
+     "Tenant Rate Limiting",
+     0.0025,
+     "normal"
+    ],
+    [
+     "Release Notes 1.4",
+     0.0002,
+     "normal"
+    ],
+    [
+     "Tenant Rate Limiting",
+     0.0001,
+     "normal"
+    ]
+   ],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": true,
+   "answer": "The service ignores a repeated send request with the same `Idempotency-Key` for 15 minutes [S1].",
+   "guard": "answered",
+   "correct": true,
+   "wrong_value": []
+  },
+  {
+   "id": "O13",
+   "status": "ok",
+   "reason": null,
+   "withheld": [],
+   "pages": [
+    "Quiet Hours",
+    "Data Retention for Delivery Records",
+    "Provider Webhook Signature Verification",
+    "Message Template Rendering"
+   ],
+   "passages": [
+    [
+     "Quiet Hours",
+     0.5786,
+     "normal"
+    ],
+    [
+     "Data Retention for Delivery Records",
+     0.5321,
+     "normal"
+    ],
+    [
+     "Quiet Hours",
+     0.0009,
+     "normal"
+    ],
+    [
+     "Provider Webhook Signature Verification",
+     0.0006,
+     "normal"
+    ],
+    [
+     "Message Template Rendering",
+     0.0003,
+     "normal"
+    ],
+    [
+     "Provider Webhook Signature Verification",
+     0.0003,
+     "normal"
+    ]
+   ],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": true,
+   "answer": "The text of a sent message is kept for 72 hours for short-term debugging only [S2].",
+   "guard": "answered",
+   "correct": true,
+   "wrong_value": []
+  },
+  {
+   "id": "O14",
+   "status": "ok",
+   "reason": null,
+   "withheld": [],
+   "pages": [
+    "ADR-003: Token Bucket for Rate Limiting",
+    "Tenant Rate Limiting",
+    "Escalation of Unacknowledged Urgent Messages (generated from code)",
+    "Delivery Retry Policy"
+   ],
+   "passages": [
+    [
+     "ADR-003: Token Bucket for Rate Limiting",
+     0.5768,
+     "normal"
+    ],
+    [
+     "Tenant Rate Limiting",
+     0.001,
+     "normal"
+    ],
+    [
+     "Escalation of Unacknowledged Urgent Messages (generated from code)",
+     0.0,
+     "normal"
+    ],
+    [
+     "Tenant Rate Limiting",
+     0.0,
+     "normal"
+    ],
+    [
+     "Delivery Retry Policy",
+     0.0,
+     "normal"
+    ],
+    [
+     "Tenant Rate Limiting",
+     0.0,
+     "normal"
+    ]
+   ],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": true,
+   "answer": "The team rejected counting messages per calendar minute because tenants learned to send a full minute's allowance in the last second of one window and again in the first second of the next, which doubled the load on the providers for a moment and triggered provider-side throttling [S1].",
+   "guard": "answered",
+   "correct": true,
+   "wrong_value": []
+  },
+  {
+   "id": "O15",
+   "status": "ok",
+   "reason": null,
+   "withheld": [],
+   "pages": [
+    "Orbit Notify Service Overview",
+    "Provider Webhook Signature Verification"
+   ],
+   "passages": [
+    [
+     "Orbit Notify Service Overview",
+     0.9981,
+     "normal"
+    ],
+    [
+     "Orbit Notify Service Overview",
+     0.9981,
+     "normal"
+    ],
+    [
+     "Orbit Notify Service Overview",
+     0.9932,
+     "normal"
+    ],
+    [
+     "Provider Webhook Signature Verification",
+     0.9907,
+     "normal"
+    ],
+    [
+     "Provider Webhook Signature Verification",
+     0.9305,
+     "normal"
+    ],
+    [
+     "Orbit Notify Service Overview",
+     0.9146,
+     "normal"
+    ]
+   ],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": true,
+   "answer": "Orbit Notify uses Telwave as the SMS provider [S2].",
+   "guard": "answered",
+   "correct": true,
+   "wrong_value": []
+  },
+  {
+   "id": "O16",
+   "status": "ok",
+   "reason": null,
+   "withheld": [],
+   "pages": [
+    "Data Retention for Delivery Records",
+    "Delivery Retry Policy"
+   ],
+   "passages": [
+    [
+     "Data Retention for Delivery Records",
+     0.9986,
+     "normal"
+    ],
+    [
+     "Data Retention for Delivery Records",
+     0.1097,
+     "normal"
+    ],
+    [
+     "Data Retention for Delivery Records",
+     0.0006,
+     "normal"
+    ],
+    [
+     "Data Retention for Delivery Records",
+     0.0006,
+     "normal"
+    ],
+    [
+     "Delivery Retry Policy",
+     0.0001,
+     "normal"
+    ],
+    [
+     "Delivery Retry Policy",
+     0.0,
+     "normal"
+    ]
+   ],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": true,
+   "answer": "The nightly purge of old delivery records runs at 01:15 UTC [S1].",
+   "guard": "answered",
+   "correct": true,
+   "wrong_value": []
+  },
+  {
+   "id": "O17",
+   "status": "ok",
+   "reason": null,
+   "withheld": [],
+   "pages": [
+    "Orbit Notify Service Overview",
+    "Message Template Rendering"
+   ],
+   "passages": [
+    [
+     "Orbit Notify Service Overview",
+     0.3444,
+     "normal"
+    ],
+    [
+     "Orbit Notify Service Overview",
+     0.0873,
+     "normal"
+    ],
+    [
+     "Orbit Notify Service Overview",
+     0.0314,
+     "normal"
+    ],
+    [
+     "Orbit Notify Service Overview",
+     0.0236,
+     "normal"
+    ],
+    [
+     "Message Template Rendering",
+     0.0137,
+     "normal"
+    ],
+    [
+     "Orbit Notify Service Overview",
+     0.0085,
+     "normal"
+    ]
+   ],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": null,
+   "answer": "",
+   "guard": "refused",
+   "correct": false,
+   "wrong_value": []
+  },
+  {
+   "id": "O18",
+   "status": "refused",
+   "reason": "the request names WhatsApp, which no page read mentions",
+   "withheld": [],
+   "pages": [],
+   "passages": [],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": null,
+   "answer": "",
+   "guard": "refused",
+   "correct": false,
+   "wrong_value": []
+  },
+  {
+   "id": "O19",
+   "status": "ok",
+   "reason": null,
+   "withheld": [],
+   "pages": [
+    "Orbit Notify Service Overview",
+    "ADR-003: Token Bucket for Rate Limiting"
+   ],
+   "passages": [
+    [
+     "Orbit Notify Service Overview",
+     0.7829,
+     "normal"
+    ],
+    [
+     "ADR-003: Token Bucket for Rate Limiting",
+     0.6757,
+     "normal"
+    ],
+    [
+     "Orbit Notify Service Overview",
+     0.0402,
+     "normal"
+    ],
+    [
+     "Orbit Notify Service Overview",
+     0.0193,
+     "normal"
+    ],
+    [
+     "Orbit Notify Service Overview",
+     0.0163,
+     "normal"
+    ],
+    [
+     "Orbit Notify Service Overview",
+     0.0159,
+     "normal"
+    ]
+   ],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": null,
+   "answer": "",
+   "guard": "refused",
+   "correct": false,
+   "wrong_value": []
+  },
+  {
+   "id": "O20",
+   "status": "refused",
+   "reason": "evidence gate: best passage relevance 0.01 < 0.3",
+   "withheld": [],
+   "pages": [],
+   "passages": [],
+   "set_aside": [],
+   "trust_note": "",
+   "right_page": null,
+   "answer": "",
+   "guard": "refused",
+   "correct": false,
+   "wrong_value": []
+  }
+ ]
+}

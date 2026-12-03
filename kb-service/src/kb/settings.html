@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KB settings</title>
+<style>
+  :root { --bg: #f6f7f9; --panel: #fff; --ink: #1b1f24; --muted: #5d6673; --line: #e3e6ea; --accent: #2b5fd9;
+    --ok: #1f7a4d; --okbg: #e6f4ec; --warn: #9a5b00; --warnbg: #fdf1dd; --bad: #b3261e; --badbg: #fbe9e7; --mono: ui-monospace, Menlo, monospace; --onaccent: #fff; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #111418; --panel: #1a1e24; --ink: #e8eaed; --muted: #9aa3ad; --line: #2b3038;
+    --accent: #7ea2ff; --ok: #6fd3a0; --okbg: #15291f; --warn: #f0b860; --warnbg: #2d2414; --bad: #ff8a80; --badbg: #2e1816; --onaccent: #111418; } }
+  * { box-sizing: border-box; } [hidden] { display: none !important; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--ink); }
+  header { padding: 16px 28px; border-bottom: 1px solid var(--line); background: var(--panel); display: flex; gap: 16px; align-items: baseline; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 18px; } header a, .link { color: var(--accent); cursor: pointer; font-size: 14px; background: none; border: 0; padding: 0; font-family: inherit; }
+  header .sp { flex: 1; } header a[aria-current] { color: var(--ink); font-weight: 700; text-decoration: none; }
+  main { max-width: 860px; margin: 0 auto; padding: 22px 28px 60px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 16px; }
+  .card h2 { font-size: 14px; margin: 0 0 10px; }
+  label { display: block; font-size: 13px; font-weight: 600; margin: 10px 0 4px; }
+  input[type=text], input[type=password], input[type=email], textarea { width: 100%; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); }
+  textarea { min-height: 64px; resize: vertical; }
+  input:disabled, textarea:disabled { opacity: .7; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+  .btn { font: inherit; font-weight: 600; border-radius: 8px; border: 1px solid var(--accent); background: var(--accent); color: var(--onaccent); padding: 8px 18px; cursor: pointer; text-decoration: none; display: inline-block; }
+  .btn.alt { background: transparent; color: var(--accent); } .btn.danger { background: transparent; color: var(--bad); border-color: var(--bad); }
+  .btn.small { padding: 4px 12px; font-size: 13px; }
+  .btn:disabled { opacity: .55; cursor: not-allowed; } .btn[aria-busy=true] { cursor: wait; }
+  .hint, .muted { color: var(--muted); font-size: 13px; }
+  .pill { display: inline-block; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: var(--line); color: var(--muted); }
+  .pill.ok { background: var(--okbg); color: var(--ok); } .pill.partial { background: var(--warnbg); color: var(--warn); } .pill.refused { background: var(--badbg); color: var(--bad); }
+  .strip { display: flex; gap: 10px 18px; flex-wrap: wrap; align-items: center; }
+  .strip span.name { font-weight: 600; margin-right: 6px; }
+  .res { font-size: 13px; } .res.ok { color: var(--ok); } .res.bad { color: var(--bad); }
+  ul.plain { list-style: none; padding: 0; margin: 6px 0 0; } ul.plain li { padding: 3px 0; font-size: 13px; }
+  .note { background: var(--warnbg); color: var(--warn); border-radius: 8px; padding: 10px 12px; margin-bottom: 16px; }
+  .repo { display: grid; grid-template-columns: 2fr 1fr 1fr auto; gap: 10px; align-items: end; margin-top: 4px; }
+  .repo label { margin-top: 6px; }
+  .confirm { background: var(--badbg); color: var(--bad); border-radius: 8px; padding: 10px 12px; margin-top: 12px; }
+  .stats { display: flex; gap: 8px 28px; flex-wrap: wrap; margin: 4px 0; } .stats b { font-size: 18px; display: block; }
+  @media (max-width: 640px) { main { padding: 16px; } header { padding: 14px 16px; } .repo { grid-template-columns: 1fr 1fr; }
+    .repo .site { grid-column: 1 / -1; } .repo .rm { grid-column: 1 / -1; } .btn { padding: 8px 14px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>KB settings</h1>
+  <span class="muted">Connect the sources the knowledge graph is built from.</span>
+  <span class="sp"></span>
+  <a href="/">Console</a>
+  <a href="/map">Graph map</a>
+  <a href="/settings" aria-current="page">Settings</a>
+</header>
+<main>
+  <div id="ro" class="note" hidden>You can look at everything here, but only admins can change sources, test them or build the graph.</div>
+  <section class="card" aria-label="Status"><div class="strip" id="strip" aria-live="polite"></div></section>
+
+  <section class="card" id="c-atlassian">
+    <h2>1. Atlassian account</h2>
+    <p class="hint">Confluence and Jira both use this one account (same site, same token). A read-only account is recommended: the service only ever reads.</p>
+    <label for="at-url">Site URL</label><input type="text" id="at-url" placeholder="https://yourcompany.atlassian.net" autocomplete="off">
+    <label for="at-email">Email</label><input type="email" id="at-email" autocomplete="off">
+    <label for="at-token">API token</label><input type="password" id="at-token" autocomplete="new-password">
+    <div class="row">
+      <button class="btn" id="at-save">Save</button>
+      <button class="btn danger" id="at-del" hidden>Disconnect</button>
+      <span class="res" id="at-res" aria-live="polite"></span>
+    </div>
+    <div class="confirm" id="at-confirm" hidden role="alert">Disconnect the Atlassian account? Its token, and the Confluence and Jira settings that depend on it, are removed.
+      <div class="row"><button class="btn danger small" id="at-yes">Yes, disconnect</button><button class="btn alt small" id="at-no">Cancel</button></div></div>
+  </section>
+
+  <section class="card" id="c-confluence">
+    <h2>2. Confluence</h2>
+    <label for="cf-spaces">Space keys (comma-separated)</label><input type="text" id="cf-spaces" placeholder="ORBIT, ENG" autocomplete="off">
+    <div class="row"><button class="btn" id="cf-save">Save</button><button class="btn alt" id="cf-test">Test connection</button><span class="res" id="cf-res" aria-live="polite"></span></div>
+  </section>
+
+  <section class="card" id="c-jira">
+    <h2>3. Jira</h2>
+    <label for="jr-jql">JQL: which issues to read</label><textarea id="jr-jql" placeholder="project = ORB"></textarea>
+    <label for="jr-keys">Project keys (comma-separated, to recognise ticket references)</label><input type="text" id="jr-keys" placeholder="ORB" autocomplete="off">
+    <div class="row"><button class="btn" id="jr-save">Save</button><button class="btn alt" id="jr-test">Test connection</button><span class="res" id="jr-res" aria-live="polite"></span></div>
+  </section>
+
+  <section class="card" id="c-github">
+    <h2>4. GitHub</h2>
+    <p class="hint">Repositories are read through the GitHub API and never cloned. Building the graph needs a token with read access, even for public repositories. Test connection works without one.</p>
+    <div id="repos"></div>
+    <div class="row"><button class="btn alt small" id="gh-add">Add repository</button></div>
+    <label for="gh-token">Token (read access)</label><input type="password" id="gh-token" autocomplete="new-password">
+    <div class="row"><button class="btn" id="gh-save">Save</button><button class="btn alt" id="gh-test">Test connection</button><button class="btn danger" id="gh-del" hidden>Disconnect</button><span class="res" id="gh-res" aria-live="polite"></span></div>
+    <ul class="plain" id="gh-lines" aria-live="polite"></ul>
+  </section>
+
+  <section class="card" id="c-graph">
+    <h2>5. Build the graph</h2>
+    <div id="g-info" aria-live="polite"></div>
+    <div class="row"><button class="btn" id="build">Build graph now</button><a class="link" href="/map">Open the graph map</a></div>
+    <p class="hint" id="b-why"></p>
+    <p class="res" id="b-res" aria-live="polite"></p>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const H = {"Content-Type": "application/json", "X-KB-Console": "1"};  // the custom header blocks cross-site posts
+const when = iso => iso ? new Date(iso).toLocaleString() : "";
+const split = s => s.split(",").map(x => x.trim()).filter(Boolean);
+let S = null, pollTimer = null;
+
+async function call(method, path, body) {
+  const r = await fetch("/settings/api/" + path, {method, headers: H, body: body ? JSON.stringify(body) : undefined});
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof d.detail === "string" ? d.detail : "request failed (" + r.status + ")");
+  return d;
+}
+function say(id, text, kind) { const e = $(id); e.textContent = text || ""; e.className = "res" + (kind ? " " + kind : ""); }
+
+// Show a polled result once: re-showing it on every poll would wipe an error the user has just been given.
+const shown = {};
+function once(id, key, text, kind) { if (shown[id] !== key) { shown[id] = key; say(id, text, kind); } }
+
+// Disable a button and mark it busy while its request runs; errors land next to the control (resId).
+async function run(btn, resId, fn) {
+  const label = btn.textContent;
+  btn.disabled = true; btn.setAttribute("aria-busy", "true"); btn.textContent = "Working…"; say(resId, "");
+  try { await fn(); }
+  catch (e) { say(resId, e.message, "bad"); }
+  finally { btn.removeAttribute("aria-busy"); btn.textContent = label; await refresh(false); }
+}
+
+function pill(name, src) {
+  const t = src.test;
+  const [cls, text] = !src.connected ? ["", "Not connected"] : !t ? ["partial", "Connected (not tested)"]
+    : t.ok ? ["ok", "Working (tested " + when(t.at) + ")"] : ["refused", "Failing"];
+  return `<span><span class="name">${esc(name)}</span><span class="pill ${cls}">${esc(text)}</span></span>`;
+}
+
+function repoRow(r = {name: "", github: "", branch: "main"}) {
+  const d = document.createElement("div"); d.className = "repo";
+  d.innerHTML = `<div class="site"><label>Repository (owner/name)<input type="text" data-k="github" value="${esc(r.github)}" placeholder="acme/website" autocomplete="off"></label></div>
+    <div><label>Branch<input type="text" data-k="branch" value="${esc(r.branch)}" autocomplete="off"></label></div>
+    <div><label>Short name<input type="text" data-k="name" value="${esc(r.name)}" autocomplete="off"></label></div>
+    <div class="rm"><button type="button" class="btn danger small" aria-label="Remove this repository">Remove</button></div>`;
+  d.querySelector("button").onclick = () => d.remove();
+  d.querySelectorAll("label").forEach(l => { l.style.margin = "6px 0 0"; });
+  $("repos").appendChild(d);
+}
+const repoValues = () => [...$("repos").children].map(d => Object.fromEntries([...d.querySelectorAll("input")].map(i => [i.dataset.k, i.value.trim()])));
+
+// Fields are filled only on load and after a change, so polling never overwrites what someone is typing.
+function fill() {
+  const s = S.sources;
+  $("at-url").value = s.atlassian.url; $("at-email").value = s.atlassian.email || "";
+  $("at-token").value = ""; $("at-token").placeholder = s.atlassian.token_set ? "saved (leave blank to keep it)" : "";
+  $("cf-spaces").value = s.confluence.spaces.join(", ");
+  $("jr-jql").value = s.jira.jql; $("jr-keys").value = s.jira.project_keys.join(", ");
+  $("gh-token").value = ""; $("gh-token").placeholder = s.github.token_set ? "saved (leave blank to keep it)" : "needed to build";
+  $("repos").innerHTML = ""; (s.github.repos.length ? s.github.repos : [undefined]).forEach(r => repoRow(r));
+}
+
+function paint() {
+  const s = S.sources;
+  $("strip").innerHTML = pill("Confluence", s.confluence) + pill("Jira", s.jira) + pill("GitHub", s.github);
+  $("ro").hidden = S.admin;
+  $("at-del").hidden = !s.atlassian.connected; $("gh-del").hidden = !s.github.connected;
+  document.querySelectorAll("main input, main textarea, main button.btn:not(#build)").forEach(e => { e.disabled = !S.admin; });
+  for (const [id, key] of [["cf", "confluence"], ["jr", "jira"]]) {
+    const t = s[key].test;
+    if (t) once(id + "-res", t.at + t.detail, t.detail + " (" + when(t.at) + ")", t.ok ? "ok" : "bad");
+  }
+  const g = s.github.test;
+  if (g) {
+    once("gh-res", g.at + g.detail, g.detail + " (" + when(g.at) + ")", g.ok ? "ok" : "bad");
+    $("gh-lines").innerHTML = (g.repos || []).map(r => `<li class="res ${r.ok ? "ok" : "bad"}">${esc(r.name)}: ${esc(r.detail)}</li>`).join("");
+  }
+  const gr = S.graph, b = S.build;
+  $("g-info").innerHTML = gr.exists
+    ? `<div class="stats"><div><b>${esc(gr.nodes ?? "?")}</b>nodes</div><div><b>${esc(gr.edges ?? "?")}</b>edges</div></div><div class="hint">Last built ${esc(when(gr.modified))}</div>`
+    : '<p class="muted">No graph has been built yet.</p>';
+  if (gr.exists && !s.confluence.connected && !s.jira.connected && !s.github.connected)
+    $("g-info").innerHTML += '<p class="hint">This graph was built outside this page (for example the sample graph); no source here is connected to it.</p>';
+  const running = b.state === "running";
+  $("build").disabled = !S.admin || !S.build_available || running;
+  $("build").textContent = running ? "Building…" : "Build graph now";
+  $("b-why").textContent = S.build_available ? "" : "Cannot build: " + S.build_unavailable_reason + ".";
+  const msg = running ? "Build running since " + when(b.started) + (b.message ? ": " + b.message : "") : b.state === "idle" ? "" : (b.state === "ok" ? "Last build succeeded: " : "Last build failed: ") + b.message;
+  if (running || b.state !== "idle") once("b-res", b.state + b.started + b.finished + b.message, msg, running ? "" : b.state === "ok" ? "ok" : "bad");
+  clearTimeout(pollTimer);
+  if (running) pollTimer = setTimeout(() => refresh(false), 2000);  // stops by itself once the build is done
+}
+
+async function refresh(refill) {
+  const r = await fetch("/settings/api/state");
+  if (!r.ok) { say("b-res", "Could not load settings (" + r.status + "). Sign in to Databricks first.", "bad"); return; }
+  S = await r.json();
+  if (refill) fill();
+  paint();
+}
+
+const save = (name, resId, btn, body) => run(btn, resId, async () => { await call("PUT", "sources/" + name, body); await refresh(true); say(resId, "Saved.", "ok"); });
+const test = (name, resId, btn) => run(btn, resId, async () => { await call("POST", "test/" + name); });
+
+$("at-save").onclick = e => save("atlassian", "at-res", e.target, {url: $("at-url").value, email: $("at-email").value, token: $("at-token").value});
+$("cf-save").onclick = e => save("confluence", "cf-res", e.target, {spaces: split($("cf-spaces").value)});
+$("jr-save").onclick = e => save("jira", "jr-res", e.target, {jql: $("jr-jql").value, project_keys: split($("jr-keys").value)});
+$("gh-save").onclick = e => save("github", "gh-res", e.target, {repos: repoValues(), token: $("gh-token").value});
+$("cf-test").onclick = e => test("confluence", "cf-res", e.target);
+$("jr-test").onclick = e => test("jira", "jr-res", e.target);
+$("gh-test").onclick = e => test("github", "gh-res", e.target);
+$("gh-add").onclick = () => repoRow();
+$("gh-del").onclick = e => run(e.target, "gh-res", async () => { await call("DELETE", "sources/github"); await refresh(true); say("gh-res", "Disconnected.", "ok"); });
+$("at-del").onclick = () => { $("at-confirm").hidden = false; $("at-yes").focus(); };
+$("at-no").onclick = () => { $("at-confirm").hidden = true; $("at-del").focus(); };
+$("at-yes").onclick = e => { $("at-confirm").hidden = true; return run($("at-del"), "at-res", async () => { await call("DELETE", "sources/atlassian"); await refresh(true); say("at-res", "Disconnected.", "ok"); }); };
+$("build").onclick = e => {
+  const s = S.sources;
+  if (!s.confluence.connected && !s.jira.connected && !s.github.connected) return say("b-res", "Nothing to build from yet. Connect the Atlassian account (step 1) and Confluence or Jira, or add GitHub repositories (step 4), then build.", "bad");
+  run(e.target, "b-res", async () => { await call("POST", "build"); });
+};
+refresh(true);
+</script>
+</body>
+</html>

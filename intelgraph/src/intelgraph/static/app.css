@@ -69,6 +69,18 @@ input[type="search"], input[type="text"], #table-filter { font: inherit; color: 
 #results .via { color: var(--muted); font-size: 12px; margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
 .stats { color: var(--text-2); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
 .top-actions { display: flex; gap: 6px; }
+.scope { font-weight: 600; padding: 2px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--panel-2);
+  max-width: 30vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu { position: relative; }
+.menu-pop { position: absolute; top: 34px; right: 0; width: 300px; max-width: calc(100vw - 28px); max-height: 70vh; overflow: auto; padding: 4px;
+  background: var(--panel); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+.menu-pop .row { display: flex; width: 100%; gap: 10px; justify-content: space-between; text-align: left; border: none; background: none; }
+.menu-pop .row:hover { background: var(--panel-2); }
+.menu-pop .row .n { color: var(--muted); font-size: 11px; white-space: nowrap; }
+.menu-pop .each { border-top: 1px solid var(--border); border-radius: 0; margin-top: 4px; }
+.menu-pop .blocked { padding: 6px 10px; display: flex; flex-direction: column; gap: 3px; }
+.menu-pop .blocked p { margin: 0 0 4px; color: var(--text-2); }
+body.scoped .filters { top: 58px; max-height: calc(100vh - 218px); }
 
 .filters { position: fixed; top: 96px; left: 12px; width: 230px; max-height: calc(100vh - 256px); overflow: auto;
   background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 6px 10px; z-index: 5; }
@@ -125,6 +137,14 @@ tbody tr:hover { background: var(--panel-2); }
 td:last-child, th:last-child { text-align: right; }
 
 @media (max-width: 760px) {
+  .brand { display: none; }
+  .topbar { gap: 8px; padding: 0 8px; }
+  .search { flex: 1 1 40px; min-width: 0; }
+  .top-actions { flex-shrink: 0; }
+  .top-actions button { white-space: nowrap; padding: 4px 7px; }
+  #btn-notes, #btn-table { display: none; }
+  .scope { max-width: 36vw; }
+  .menu-pop { position: fixed; top: 52px; left: 8px; right: 8px; width: auto; max-width: none; }
   .filters, .legend { display: none; }
   .stats { display: none; }
   .panel { top: auto; height: 55vh; }

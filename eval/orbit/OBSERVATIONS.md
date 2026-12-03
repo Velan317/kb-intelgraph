@@ -66,3 +66,47 @@ Still open after fixes:
 - Trap refusal at the retrieval stage is 5-6/10; the answer guard has caught every leak so far.
 - Agentic search: no gain on heldout3, heldout5 or live; +4 on heldout4 before the page fix, 0 after; one extra trap leak on heldout5.
 - Jira inactive on the site; hourly job undeployed (needs credentials); job secret access unproven.
+
+## Page trust (2026-11-30)
+
+What was built: `kb-service/src/kb/page_trust.py` gives each fetched page a level (trusted, normal, doubtful) from signals
+in the page itself, with no model call. When passages that cleared the evidence gate come from both a doubtful and a
+non-doubtful page, the doubtful page is set aside and listed (`set_aside`); when only doubtful pages answer they are kept
+with a `trust_note`. Signals: a copy/old/draft marker in the title (brackets, next to a separator, "copy of", "(2)"),
+labels or status, a cleaner page with the same title, an older page with the same title, and intelgraph's stale flag.
+The signal lists were written before looking at the questions.
+
+How it was measured: the replay `eval/orbit/trust_replay.py` serves the 14 pages of `pages.json` (it already holds the three
+messy pages and the generated page) through the real AgentKBLayer with a fake fetch (the 5 pages whose words overlap the
+question most), hash embeddings, the local re-ranker, model `databricks-qwen3-next-80b-a3b-instruct`. No live Confluence.
+The escalation set is 5 questions and has been used before: it is a development set, not a test. Files: `trust-evidence.json`
+(evidence only), `trust-answers.json` (answers, guard result, pages per question).
+
+| Question | Pages supplying evidence before | After | Set aside | Answer before | Answer after |
+|---|---|---|---|---|---|
+| E1 | Delivery Retry Policy, generated page, Release Notes, Overview | same | none | right (240 s) | right |
+| E2 | generated page, "escalation stuff (OLD??...)", "Escalation Policy v2 FINAL (copy) (2)" | generated page only | both messy pages (title marked in brackets; the copy also has a cleaner same-topic page) | WRONG (push, email, SMS) | right (push, sms, voice) |
+| E3 | the copy, generated page | generated page only | the copy | right, "partial" | right, "answered" |
+| E4 | the copy, generated page, the old notes, DLQ runbook | generated page, DLQ runbook | the copy, the old notes | right | right |
+| E5 | generated page, the copy (low relevance), DLQ runbook | same | none: the copy's passages scored 0.02-0.08, below the gate, so the rule did not apply | right | right |
+
+- Escalation set: 4/5 right before, 5/5 after, 0 wrong values after. This replay is not the earlier live run (that one had
+  3 right, 1 wrong after the fix phase): page selection here is a crude stand-in, so the before column differs from the live one.
+  The one change that matters is E2, the question this was built for.
+- 20 orbit questions: the same pages supplied evidence before and after for every question (nothing set aside, no note), so
+  trust cannot have made any of them worse. With trust on, 13/16 answerable were right and 4/4 traps refused, 0 wrong values.
+  The three misses (O02 partial, O05 and O07 refused) were not compared with a before-run of answers (only evidence was);
+  O05 is a page the crude fake fetch did not pick. The live figure was 14/16.
+- Fetch metadata: the Confluence page read returns `status`, version number and save time with the page, so those are passed on
+  (checked against a read of one page through the Atlassian connector available here, not through the service's own client).
+  Labels are NOT in that response and would cost another call per page, so the labels signal exists but is unused today.
+  The test pages have no dates that differ, so the age signal was not exercised on them.
+
+Still open:
+- Two pages that both look clean but disagree are not resolved (nothing marks either one).
+- "Notes 12/03 sync" has no marker in its title, so it is "normal"; it is only left out when it does not answer.
+- A doubtful page below the evidence gate stays in the sources (E5) next to the good page; it is labelled, not removed.
+- A doubtful page on a different sub-topic is set aside whenever a clean page also answers; if that page holds the only
+  fact needed, the answer can lose it.
+- Same-title age rule uses a 30-day gap; not tested on live pages.
+- The stale flag only exists when the graph was built with history and page edit dates.

@@ -1,4 +1,4 @@
-# HW-KB — Requirement Agent Knowledge Base
+# KB service — Requirement Agent Knowledge Base
 
 The knowledge base (KB) that powers retrieval for the client's Requirement Agent. It ingests source documents (Jira, Confluence, code repos), scans them for threats, understands and organizes their content, makes them searchable, and serves that search to the agent through a zero-trust gateway — with every step logged to a tamper-evident audit trail.
 
@@ -138,6 +138,7 @@ src/kb/
 
 tests/            One test file per module — 293 tests (2026-11-30)
 requirements.txt  Core dependencies
+requirements-dev.txt   Installs everything the tests import (run `pip install -r requirements-dev.txt`)
 requirements-databricks.txt   Only needed once a real Databricks workspace exists
 ```
 
@@ -147,9 +148,10 @@ requirements-databricks.txt   Only needed once a real Databricks workspace exist
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 
-# run everything
+# run everything (set KB_EMBEDDING_BACKEND=hash and PYTHONPATH=src as in docs/HOW_TO_USE.md)
+# if ClamAV is installed, start clamd first or the run stops with a message
 pytest tests/ -v
 
 # run any module's own self-check directly, e.g.

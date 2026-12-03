@@ -54,6 +54,7 @@ class View:
             return nid
 
         self.within, self.unplaced = 0, 0
+        self._scopes: dict[str, set[str]] = {}
 
         def link(a: str | None, b: str | None, e: dict) -> None:
             if not a or not b:
@@ -160,8 +161,68 @@ class View:
             out["built_at"] = a.get("built_at", "")
         self.nodes[nid] = out
 
+    # ---------------------------------------------------------------- scoped views (one graph per repository)
+    def repos(self) -> list[dict]:
+        """Every repository with its node count; pinned snapshots (name has '@') last."""
+        out = [{"name": n["label"], "nodes": sum(1 for x in self.nodes.values() if x.get("repo") == n["label"] and x["kind"] != "repo"),
+                "pinned": "@" in n["label"] or bool(n.get("pinned"))} for n in self.nodes.values() if n["kind"] == "repo"]
+        return sorted(out, key=lambda r: (r["pinned"], r["name"]))
+
+    def _scope(self, repo: str | None) -> set[str] | None:
+        """Node ids of one repo's graph: its own nodes, repo-less nodes linked to them, other repos' repo nodes."""
+        if not repo:
+            return None
+        if repo not in self._scopes:
+            ids = {n["id"] for n in self.nodes.values() if n.get("repo") == repo or n["id"] == f"repo:{repo}"}
+            if f"repo:{repo}" not in self.nodes:
+                ids = set()
+            own = set(ids)  # direct neighbours only: no chaining through the neighbours added below
+            for l in self.links:
+                a, b = self.nodes[l["source"]], self.nodes[l["target"]]
+                for x, y in ((a, b), (b, a)):
+                    if x["id"] not in own:
+                        continue
+                    if not y.get("repo") and y["kind"] != "repo":
+                        ids.add(y["id"])
+                    elif y.get("repo") and y["repo"] != repo and f"repo:{y['repo']}" in self.nodes:
+                        ids.add(f"repo:{y['repo']}")  # the other repo's node only, never its files
+            self._scopes[repo] = ids
+        return self._scopes[repo]
+
+    def _scoped_links(self, repo: str, ids: set[str]) -> list[dict]:
+        """Links with both ends in the set; links into another repo's files are folded onto that repo's node."""
+        out, fold = [], {}
+        for l in self.links:
+            a, b = l["source"], l["target"]
+            if a in ids and b in ids:
+                out.append(l)
+                continue
+            for end, other in ((a, b), (b, a)):
+                o = self.nodes[other].get("repo")
+                if end in ids and o and o != repo and f"repo:{o}" in ids and end.split(":")[0] != "repo":
+                    key = (end, f"repo:{o}") if end == a else (f"repo:{o}", end)
+                    f = fold.setdefault(key, {"source": key[0], "target": key[1], "detail": {}, "count": 0, "evidence": "", "cross": True})
+                    for rel, d in l["detail"].items():
+                        t = f["detail"].setdefault(rel, {"count": 0, "prov": "INFERRED", "conf": 0.0})
+                        t["count"] += d["count"]
+                        if d["prov"] == "EXTRACTED":
+                            t["prov"], t["conf"] = "EXTRACTED", 1.0
+                        elif t["prov"] != "EXTRACTED":
+                            t["conf"] = max(t["conf"], d["conf"])
+                    f["count"] += l["count"]
+        for f in fold.values():
+            f["rels"] = sorted(f["detail"])
+            f["prov"] = "EXTRACTED" if any(d["prov"] == "EXTRACTED" for d in f["detail"].values()) else "INFERRED"
+            f["conf"] = 1.0 if f["prov"] == "EXTRACTED" else max(d["conf"] for d in f["detail"].values())
+            out.append(f)
+        return out
+
     # ---------------------------------------------------------------- API
-    def graph(self) -> dict:
+    def graph(self, repo: str | None = None) -> dict:
+        ids = self._scope(repo)
+        if repo and not ids:
+            return {"nodes": [], "links": [], "counts": {}, "built_at": self.store.get_meta("built_at"), "notes": [],
+                    "repo": repo, "detail": f"no repository named {repo!r} in this graph"}
         counts = defaultdict(int)
         for n in self.nodes.values():
             counts[n["kind"]] += 1
@@ -171,12 +232,33 @@ class View:
                 sym[f"file:{r['attrs']['repo']}:{r['attrs']['source_file']}"] += 1
         nodes = [dict(n, symbols=sym.get(n["id"], 0)) if n["kind"] in ("file", "doc", "test") else n
                  for n in self.nodes.values()]
-        return {"nodes": nodes, "links": self.links, "counts": counts,
-                "built_at": self.store.get_meta("built_at"), "notes": json.loads(self.store.get_meta("notes", "[]")),
-                "edges_underlying": sum(l["count"] for l in self.links) - self.synthetic,
-                "edges_within_file": self.within, "edges_unplaced": self.unplaced}
+        links = self.links
+        if ids is not None:  # the subset's own numbers; whole-graph reconciliation does not apply to it
+            nodes = [n for n in nodes if n["id"] in ids]
+            counts = defaultdict(int)
+            for n in nodes:
+                counts[n["kind"]] += 1
+            links = self._scoped_links(repo, ids)
+        out = {"nodes": nodes, "links": links, "counts": counts,
+               "built_at": self.store.get_meta("built_at"), "notes": json.loads(self.store.get_meta("notes", "[]")),
+               "edges_underlying": sum(l["count"] for l in links) - (self.synthetic if ids is None else
+                                                                      sum(1 for l in links if l["source"].startswith("repo:") and l["rels"][0] in ("has_feature", "in_repo")))}
+        if ids is None:
+            out.update(edges_within_file=self.within, edges_unplaced=self.unplaced)
+        else:
+            out["repo"] = repo
+        return out
 
-    def node(self, nid: str) -> dict:
+    def node(self, nid: str, repo: str | None = None) -> dict:
+        info = self._node(nid)
+        ids = self._scope(repo)
+        if ids is not None:  # connections to nodes outside this repo's graph are counted, not listed
+            groups = {k: [i for i in v if i["id"] in ids] for k, v in info["neighbours"].items()}
+            info["outside"] = sum(len(v) for v in info["neighbours"].values()) - sum(len(v) for v in groups.values())
+            info["neighbours"] = {k: v for k, v in groups.items() if v}
+        return info
+
+    def _node(self, nid: str) -> dict:
         n = self.nodes.get(nid)
         raw = self.raw.get(nid)
         if not n or not raw or not query.allowed(raw):
@@ -212,7 +294,15 @@ class View:
             info["text"] = (self.store.node(nid) or {}).get("text", "")[:1500]
         return info
 
-    def expand(self, file_id: str) -> dict:
+    def expand(self, file_id: str, repo: str | None = None) -> dict:
+        r = self._expand(file_id)
+        ids = self._scope(repo)
+        if ids is not None:  # symbols of a file stay; links to files outside this repo's graph are dropped
+            own = {n["id"] for n in r["nodes"]} | ids
+            r["links"] = [l for l in r["links"] if l["target"] in own]
+        return r
+
+    def _expand(self, file_id: str) -> dict:
         """A file's symbols and the edges between them and to other files' symbols' files."""
         if file_id not in self.nodes:
             raise KeyError(file_id)
@@ -242,7 +332,16 @@ class View:
             return f"file:{r['attrs']['repo']}:{r['attrs']['source_file']}"
         return None
 
-    def impact(self, nid: str) -> dict:
+    def impact(self, nid: str, repo: str | None = None) -> dict:
+        r = self._impact(nid)
+        ids = self._scope(repo)
+        if ids is not None:
+            files, feats = [f for f in r["files"] if f in ids], [f for f in r["features"] if f in ids]
+            r["outside"] = len(r["files"]) + len(r["features"]) - len(files) - len(feats)
+            r["files"], r["features"] = files, feats
+        return r
+
+    def _impact(self, nid: str) -> dict:
         """Display nodes affected by a change to a file, symbol or feature."""
         if nid.startswith("file:"):
             starts = [c["dst"] for c in self.store.edges(src=nid, rel="contains")]
@@ -255,14 +354,17 @@ class View:
         return {"files": files, "features": [f for f in r["features"] if f != nid],
                 "repos": r["repos"], "dependents": r["dependents"]}
 
-    def path(self, a: str, b: str) -> list[str]:
+    def path(self, a: str, b: str, repo: str | None = None) -> list[str]:
+        ids = self._scope(repo)
+        if ids is not None and (a not in ids or b not in ids):
+            return []
         prev, q = {a: None}, deque([a])
         while q:
             cur = q.popleft()
             if cur == b:
                 break
             for nxt in self.adj[cur]:
-                if nxt not in prev:
+                if nxt not in prev and (ids is None or nxt in ids):
                     prev[nxt] = cur
                     q.append(nxt)
         if b not in prev:
@@ -272,7 +374,16 @@ class View:
             out.append(prev[out[-1]])
         return out[::-1]
 
-    def search(self, text: str) -> list[dict]:
+    def search(self, text: str, repo: str | None = None) -> list[dict] | dict:
+        """Matches; with a repo, only those in its graph, plus how many sit in other repositories."""
+        ids = self._scope(repo)
+        out = self._search(text)
+        if ids is None:
+            return out[:25]
+        mine = [r for r in out if r["id"] in ids]
+        return {"results": mine[:25], "other": len(out) - len(mine)}
+
+    def _search(self, text: str) -> list[dict]:
         out, seen = [], set()
         t = text.lower()
         for n in self.nodes.values():  # exact label hits first
@@ -285,7 +396,7 @@ class View:
                 seen.add(d)
                 out.append({"id": d, "label": self.nodes[d]["label"], "kind": self.nodes[d]["kind"],
                             "via": r["label"] if d != r["id"] else "", "repo": self.nodes[d].get("repo")})
-        return out[:25]
+        return out
 
 
 def make_handler(app):

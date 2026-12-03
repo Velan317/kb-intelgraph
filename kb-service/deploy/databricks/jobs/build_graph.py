@@ -1,15 +1,19 @@
 """Job task 1: build intelgraph's graph and publish it to the volume the KB service reads.
 
     python build_graph.py --config <intelgraph.toml> --volume /Volumes/<cat>/<schema>/<vol> [--secret-scope <scope>]
+    python build_graph.py --sources-scope <scope> --volume /Volumes/<cat>/<schema>/<vol>
 
 The config names the repos (Databricks Git folder paths or remote GitHub repos), the Jira JQL and the
 Confluence spaces, exactly as for intelgraph's central server. Atlassian access: ATLASSIAN_EMAIL +
 ATLASSIAN_API_TOKEN (read-only service identity), read from --secret-scope unless already in the
 environment. --guard builds into a copy and refuses
 to publish if any source shrank badly, so a broken sync never replaces a good graph.
+--sources-scope reads what an admin saved on the KB service's Settings page (config + tokens, from that
+secret scope) and writes the config itself, so no --config is needed.
 Keep page bodies out of the graph where CR-08 requires it: `index_body = false` in the config.
 """
 import argparse
+import os
 import shutil
 import subprocess
 import sys
@@ -20,15 +24,38 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # bundle root: kb/
 from kb import assets  # noqa: E402
 
 
+def config_from_scope(scope: str, work: Path, workspace=None) -> Path:
+    """Write the TOML for the Settings page's saved sources; put their tokens in the environment (never in a file)."""
+    from kb.settings_store import SettingsStore, to_toml
+    store = SettingsStore(Path(work), scope, workspace)
+    doc = store.config()
+    if not doc:
+        raise SystemExit("nothing is saved in the sources scope yet: connect a source on the Settings page first")
+    if tok := store.token("atlassian"):
+        os.environ.setdefault("ATLASSIAN_EMAIL", doc.get("atlassian", {}).get("email", ""))
+        os.environ.setdefault("ATLASSIAN_API_TOKEN", tok)
+    if tok := store.token("github"):
+        os.environ.setdefault("GITHUB_TOKEN", tok)
+    path = Path(work) / "intelgraph.toml"
+    path.write_text(to_toml(doc, Path(work) / "graph.db", Path(work) / "work"))
+    path.chmod(0o600)
+    return path
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--config", required=True)
+    ap.add_argument("--config", default="")
+    ap.add_argument("--sources-scope", default="")
     ap.add_argument("--volume", required=True)
     ap.add_argument("--secret-scope", default="")
     a = ap.parse_args()
-    if a.secret_scope:  # the intelgraph subprocess below inherits them
-        assets.load_secrets(a.secret_scope, "ATLASSIAN_EMAIL", "ATLASSIAN_API_TOKEN")
+    if bool(a.config) == bool(a.sources_scope):
+        ap.error("give exactly one of --config or --sources-scope")
     work = Path(tempfile.mkdtemp(prefix="intelgraph-"))
+    if a.sources_scope:
+        a.config = str(config_from_scope(a.sources_scope, work))
+    elif a.secret_scope:  # the intelgraph subprocess below inherits them
+        assets.load_secrets(a.secret_scope, "ATLASSIAN_EMAIL", "ATLASSIAN_API_TOKEN")
     db = work / "graph.db"
     if not assets.pull(a.volume, "graph.db", db):  # start from the published graph: verdicts, history, incremental sync
         print("no published graph yet: full build")

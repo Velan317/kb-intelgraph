@@ -58,7 +58,9 @@ def register_console(app: FastAPI, cfg, layer, audit, cert, handle) -> None:
     def redirect_uri(request: Request) -> str:
         base = os.environ.get("DATABRICKS_APP_URL", "").rstrip("/")
         if not base:
-            base = "https://" + (request.headers.get("x-forwarded-host") or request.headers.get("host", ""))
+            host = request.headers.get("x-forwarded-host") or request.headers.get("host", "")
+            local = host.rsplit(":", 1)[0] in ("127.0.0.1", "localhost")  # plain http is only for the local demo
+            base = f"{request.url.scheme if local else 'https'}://{host}"
         return base + "/console/callback"
 
     def hooks(user: str, uri: str, url_fut: asyncio.Future) -> dict:
@@ -105,6 +107,18 @@ def register_console(app: FastAPI, cfg, layer, audit, cert, handle) -> None:
     @app.get("/console")
     def page():
         return FileResponse(PAGE, headers={"Cache-Control": "no-store"})
+
+    @app.get("/console/api/state")
+    def state(request: Request):
+        who = identity(request)
+        demo = os.environ.get("KB_DEMO_PAGES", "")
+        try:  # the answer key sits next to the sample pages
+            items = json.loads(Path(demo).with_name("questions.json").read_text())["items"] if demo else []
+        except (OSError, ValueError, KeyError):
+            items = []
+        return {"graph": (cfg.data / "graph.db").exists(), "model": os.environ.get("KB_LLM", "").split(":", 1)[-1] or None,
+                "demo": bool(demo), "signed_in": signed_in(layer._token_file(who)),
+                "examples": [i["question"] for i in items if i.get("kind") == "answerable"][:4]}
 
     @app.post("/console/api/ask")
     async def ask(request: Request):
@@ -168,8 +182,9 @@ def register_console(app: FastAPI, cfg, layer, audit, cert, handle) -> None:
         # ponytail: USAGE is process-wide, so tokens are approximate while questions overlap
         used = {k: generation.USAGE[k] - before[k] for k in before}
         return {"graph_pages": graph_pages, "withheld": [{"title": w["title"], "verdict": w["verdict"]} for w in ctx.withheld],
+                "set_aside": ctx.set_aside, "trust_note": ctx.trust_note,
                 "retrieval": {"status": ctx.status, "refusal": ctx.refusal_reason,
-                              "sources": [{"label": s.label, "title": s.title, "url": s.url, "relevance": s.relevance, "text": s.text}
+                              "sources": [{"label": s.label, "title": s.title, "url": s.url, "relevance": s.relevance, "trust": s.trust, "text": s.text}
                                           for s in ctx.sources]},
                 "passes": passes, "draft": draft, "final": final, "note": note,
                 "ms": {"retrieve": round((t1 - t0) * 1000), "answer": round((t2 - t1) * 1000)},

@@ -80,18 +80,38 @@ class GraphHandle:
             return self._store
 
 
+def _demo_pages(path: str):
+    """File-backed stand-ins for Confluence (KB_DEMO_PAGES, the local sample demo only): page ids and a word-overlap search."""
+    import re
+    pages = [{"id": str(p["id"]), "title": p["title"], "url": "https://example.invalid/wiki" + p.get("_links", {}).get("webui", ""),
+              "body": p["body"]["storage"]["value"]} for p in json.loads(Path(path).read_text())]
+    words = lambda t: set(re.findall(r"[a-z0-9]{3,}", t.lower()))  # noqa: E731
+
+    async def by_ids(ids: list[str], tok: Path) -> list[dict]:
+        return [p for i in ids for p in pages if p["id"] == str(i)]
+
+    async def search(q: str, n: int, tok: Path) -> dict:
+        w = words(q)
+        return {"pages": sorted(pages, key=lambda p: -len(w & words(p["title"] + " " + p["body"])))[:n]}
+    return by_ids, search
+
+
 def _fetch(graph: Path):
     from kb.confluence_connector import fetch_by_ids, fetch_pages
     from kb.intelgraph_fetch import LOCATE_PAGES, graph_first
 
     async def search(q: str, n: int, tok: Path) -> dict:
         return await fetch_pages(q, max_pages=n, token_file=tok)
+    nearest = {}
+    if os.environ.get("KB_DEMO_PAGES"):  # off unless set; the console shows a banner while it is on
+        fetch_by_ids, search = _demo_pages(os.environ["KB_DEMO_PAGES"])
+        nearest = {"nearest": lambda q: []}  # no stored vectors in the demo: the graph and the word overlap pick
     handle = GraphHandle(graph)
 
     async def loc(q: str) -> dict:
         from intelgraph.locate import locate
         return locate(handle.get(), q, pages=LOCATE_PAGES)  # enough graph candidates for the merge with the vector pick
-    first = graph_first(loc, fetch_by_ids, search)
+    first = graph_first(loc, fetch_by_ids, search, **nearest)
 
     async def fetch(q: str, n: int, tok: Path) -> dict:
         # Chosen per request: the refresher can publish the first graph long after the app started.
@@ -264,10 +284,12 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
     # Browser screens: a read-only graph map and a question console (their own token dir, never read above).
     from kb.web_console import register_console
     from kb.web_map import register_map
+    from kb.web_settings import register_settings
     graph = GraphHandle(cfg.data / "graph.db")
     register_map(app, graph)
     console_layer = AgentKBLayer(KBGateway([ca], audit), audit, cfg.data / "console-tokens", fetch=fetch)
     register_console(app, cfg, console_layer, audit, lambda: cert("requirement-agent"), graph)
+    register_settings(app, cfg, audit)
     if cfg.volume:
         _start_refresher(cfg, audit_path)
     return app

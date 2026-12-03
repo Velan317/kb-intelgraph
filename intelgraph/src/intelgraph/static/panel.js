@@ -92,6 +92,7 @@
       const groups = Object.entries(info.neighbours);
       const total = groups.reduce((s, [, v]) => s + v.length, 0);
       out.push(...section(`Connections (${total})`));
+      if (info.outside) out.push(el('p', { class: 'meta', text: `${info.outside} more in other repositories: open the full graph` }));
       for (const [rel, items] of groups) {
         const d = el('details', items.length <= 12 ? { open: '' } : {}, el('summary', { text: `${rel.replace(/_/g, ' ')} (${items.length})` }));
         d.append(el('ul', {}, items.map((it) => nodeLink(it, el('span', { class: 'n' },

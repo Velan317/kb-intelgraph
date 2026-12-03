@@ -31,6 +31,7 @@ const KINDS = {
 };
 const STRUCTURAL = new Set(['has_feature', 'in_repo', 'implemented_by', 'anchored_to', 'specified_by', 'child_of', 'contains']);
 
+IG.repo = new URLSearchParams(location.search).get('repo') || '';  // set: this window shows one repository's graph
 const S = IG.state = {
   all: { nodes: [], links: [] }, byId: new Map(), counts: {}, folded: 0,
   kindOn: Object.assign(Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [k, !!v.on])), store.get('kindOn', {})),
@@ -199,8 +200,10 @@ function updateStats() {
   const parts = [[c.repo, 'repos'], [c.feature, 'features'], [(c.file || 0) + (c.test || 0) + (c.doc || 0), 'files'], [c.jira, 'Jira issues'], [c.page, 'Confluence pages'], [c.commit, 'commits']]
     .filter(([n]) => n).map(([n, w]) => `${fmt(n)} ${w}`).join(' · ');
   const asOf = S.builtAt ? ` · built ${S.builtAt.replace('T', ' ').slice(0, 16)} UTC` : '';
-  $('#stats').textContent = `${parts}${asOf} — showing ${fmt(S.visible.nodes.length)} nodes, ${fmt(S.visible.links.length)} links`;
-  $('#stats').title = `${fmt(S.folded)} source edges are drawn as ${fmt(S.all.links.length)} file-level links; ${fmt(S.within)} more sit inside single files (expand a file to see them)${S.unplaced ? `; ${fmt(S.unplaced)} could not be placed on a file` : ''}. Containment and cluster-membership edges are structure, not drawn.`;
+  const line = `${parts}${asOf} — showing ${fmt(S.visible.nodes.length)} nodes, ${fmt(S.visible.links.length)} links`;
+  $('#stats').textContent = line;
+  $('#stats').title = line + '\n\n' + (IG.repo ? `This window shows only ${IG.repo}: ${fmt(S.folded)} source edges drawn as ${fmt(S.all.links.length)} links. Links into other repositories end at that repository's node; the full graph shows the rest.`
+    : `${fmt(S.folded)} source edges are drawn as ${fmt(S.all.links.length)} file-level links; ${fmt(S.within)} more sit inside single files (expand a file to see them)${S.unplaced ? `; ${fmt(S.unplaced)} could not be placed on a file` : ''}. Containment and cluster-membership edges are structure, not drawn.`);
 }
 
 // ------------------------------------------------------------------ selection & modes
@@ -248,7 +251,7 @@ IG.runImpact = async (id) => {
   [...r.files, ...r.features].forEach((x) => { const n = S.byId.get(x); if (n && S.kindOn[n.kind] === false) S.kindOn[n.kind] = true; });
   renderFilters(); rebuild();
   fitTo(S.hiNodes);
-  banner(`Changing this reaches ${r.dependents} symbols in ${r.files.length} files, ${r.features.length} features, ${r.repos.length} repos (Esc to clear)`);
+  banner(`Changing this reaches ${r.dependents} symbols in ${r.files.length} files, ${r.features.length} features, ${r.repos.length} repos${r.outside ? `; ${r.outside} more in other repositories: open the full graph` : ''} (Esc to clear)`);
   return r;
 };
 IG.highlight = (ids) => {
@@ -261,7 +264,7 @@ IG.startPath = (id) => { S.pickPath = id; S.impact = null; S.path = null; comput
 async function finishPath(b) {
   const a = S.pickPath; S.pickPath = null;
   const r = await IG.api('/api/path', { a, b });
-  if (!r.path.length) { banner('No connection between these two'); return; }
+  if (!r.path.length) { banner(IG.repo ? 'No connection inside this repository: open the full graph to look across repositories' : 'No connection between these two'); return; }
   r.path.forEach((x) => { const n = S.byId.get(x); if (n) { if (S.kindOn[n.kind] === false) S.kindOn[n.kind] = true; if (n.repo) S.repoOn[n.repo] = true; } });
   renderFilters(); rebuild();
   S.path = r.path; S.selected = null; computeHi();
@@ -368,7 +371,7 @@ function renderLegend() {
   row(ringSw, 'Impacted by a change');
 }
 
-let searchTimer, results = [], cursor = -1;
+let searchTimer, results = [], cursor = -1, other = 0;
 $('#q').addEventListener('input', (e) => { clearTimeout(searchTimer); searchTimer = setTimeout(() => doSearch(e.target.value), 140); });
 $('#q').addEventListener('keydown', (e) => {
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { cursor = Math.max(0, Math.min(results.length - 1, cursor + (e.key === 'ArrowDown' ? 1 : -1))); paintResults(); e.preventDefault(); }
@@ -377,11 +380,12 @@ $('#q').addEventListener('keydown', (e) => {
 });
 async function doSearch(text) {
   if (!text.trim()) { $('#results').hidden = true; return; }
-  results = await IG.api('/api/search', { q: text }); cursor = results.length ? 0 : -1; paintResults();
+  const r = await IG.api('/api/search', { q: text });
+  results = r.results || r; other = r.other || 0; cursor = results.length ? 0 : -1; paintResults();
 }
 function paintResults() {
   const ul = $('#results'); ul.replaceChildren();
-  if (!results.length) { const li = document.createElement('li'); li.textContent = 'No matches'; li.className = 'muted'; ul.append(li); }
+  if (!results.length) { const li = document.createElement('li'); li.textContent = 'No matches' + (other ? ' in this repository' : ''); li.className = 'muted'; ul.append(li); }
   results.forEach((r, i) => {
     const li = document.createElement('li'); li.setAttribute('role', 'option'); li.setAttribute('aria-selected', String(i === cursor));
     const t = document.createElement('span'); t.textContent = r.label;
@@ -391,11 +395,53 @@ function paintResults() {
     li.addEventListener('mousedown', (e) => { e.preventDefault(); choose(r.id); });
     ul.append(li);
   });
+  if (other) {
+    const li = document.createElement('li'); li.className = 'muted'; li.textContent = `${other} more in other repositories: open the full graph`;
+    li.addEventListener('mousedown', (e) => { e.preventDefault(); IG.openGraph(''); });
+    ul.append(li);
+  }
   ul.hidden = false;
 }
 function choose(id) { $('#results').hidden = true; $('#q').blur(); IG.focusNode(id); }
 
 // ------------------------------------------------------------------ controls
+// ------------------------------------------------------------------ one graph per repository, each in its own window
+// The window URL keeps the current page path, so it works at / (local) and /map (KB service).
+IG.graphUrl = (name) => { const u = new URL(location.pathname, location.origin); if (name) u.searchParams.set('repo', name); return u.href; };
+IG.openGraph = (name) => window.open(IG.graphUrl(name), 'graph-' + (name || 'all'), 'popup,width=1400,height=900');
+async function graphsMenu() {
+  const m = $('#graphs-menu'), b = $('#btn-graphs');
+  if (!m.hidden) { m.hidden = true; b.setAttribute('aria-expanded', 'false'); return; }
+  m.replaceChildren(); m.hidden = false; b.setAttribute('aria-expanded', 'true');
+  let repos;
+  try { repos = await IG.api('/api/repos'); } catch { m.hidden = true; return; }
+  const row = (name, label, count, note) => {
+    const r = document.createElement('button'); r.className = 'row';
+    const t = document.createElement('span'); t.textContent = label;
+    const c = document.createElement('span'); c.className = 'n'; c.textContent = [note, count == null ? '' : count.toLocaleString()].filter(Boolean).join(' · ');
+    r.append(t, c); r.addEventListener('click', () => { IG.openGraph(name); m.hidden = true; b.setAttribute('aria-expanded', 'false'); });
+    return r;
+  };
+  m.append(row('', 'All repositories', null));
+  repos.forEach((r) => m.append(row(r.name, r.name, r.nodes, r.pinned ? 'pinned' : '')));
+  const each = document.createElement('button'); each.className = 'row each'; each.textContent = 'Open each in its own window';
+  const blocked = document.createElement('div'); blocked.className = 'blocked'; blocked.hidden = true;
+  each.addEventListener('click', () => {
+    const miss = repos.filter((r) => !IG.openGraph(r.name));  // browsers allow few popups per click
+    blocked.replaceChildren(); blocked.hidden = !miss.length;
+    if (!miss.length) return;
+    const p = document.createElement('p'); p.textContent = `Your browser blocked ${miss.length} of ${repos.length} windows. Open them one by one:`; blocked.append(p);
+    for (const r of miss) { const a = document.createElement('a'); a.href = IG.graphUrl(r.name); a.target = 'graph-' + r.name; a.textContent = r.name; blocked.append(a); }
+  });
+  m.append(each, blocked);
+}
+$('#btn-graphs').addEventListener('click', (e) => { e.stopPropagation(); graphsMenu(); });
+document.addEventListener('click', (e) => { if (!e.target.closest('.menu')) { $('#graphs-menu').hidden = true; $('#btn-graphs').setAttribute('aria-expanded', 'false'); } });
+if (IG.repo) {
+  document.title = `${IG.repo} · intelgraph map`;
+  $('#scope').textContent = IG.repo; $('#scope').hidden = false; $('#tabs').hidden = true; document.body.classList.add('scoped');
+}
+
 const setTheme = (t) => { document.documentElement.dataset.theme = t; $('#btn-theme').textContent = t === 'dark' ? 'Light' : 'Dark'; store.set('theme', t); readColors(); renderLegend(); renderFilters(); computeHi(); };
 $('#btn-theme').addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
 $('#btn-fit').addEventListener('click', () => G.zoomToFit(600, 60));
@@ -417,7 +463,7 @@ $('#btn-freeze').addEventListener('click', (e) => {
 document.addEventListener('keydown', (e) => {
   if (e.target.matches('input, textarea')) return;
   if (e.key === '/') { e.preventDefault(); $('#q').focus(); }
-  else if (e.key === 'Escape') clearAll();
+  else if (e.key === 'Escape') { $('#graphs-menu').hidden = true; clearAll(); }
   else if (e.key === 'f' || e.key === 'F') G.zoomToFit(600, 60);
 });
 window.addEventListener('resize', () => G.width(window.innerWidth).height(window.innerHeight));
@@ -441,6 +487,7 @@ IG.reloadGraph = async () => {
 IG.api = async (path, params = {}) => {
   const u = new URL(path, location.origin);
   for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
+  if (IG.repo && path !== '/api/repos') u.searchParams.set('repo', IG.repo);  // a scoped window stays scoped on every call
   const r = await fetch(u);
   if (!r.ok) { banner(`Request failed: ${path} (${r.status})`); throw new Error(path + ' ' + r.status); }
   return r.json();
@@ -451,6 +498,7 @@ IG.api = async (path, params = {}) => {
   const g = await IG.api('/api/graph');
   S.notes = g.notes || []; S.builtAt = g.built_at || '';
   if (S.notes.length) { const b = $('#btn-notes'); b.hidden = false; b.textContent = `Notes (${S.notes.length})`; b.addEventListener('click', () => IG.showNotes(S.notes)); }
+  if (g.detail) banner(g.detail);
   S.counts = g.counts; S.folded = g.edges_underlying; S.within = g.edges_within_file; S.unplaced = g.edges_unplaced;
   S.all = { nodes: g.nodes, links: g.links };
   g.nodes.forEach((n) => S.byId.set(n.id, n));

@@ -1,0 +1,42 @@
+[
+  {
+    "spiffe_id": "spiffe://kb.internal/agent/requirement-agent",
+    "resource": "kb.retrieval",
+    "action": "retrieve"
+  },
+  {
+    "spiffe_id": "spiffe://kb.internal/agent/requirement-agent",
+    "resource": "kb.upload",
+    "action": "write"
+  },
+  {
+    "spiffe_id": "spiffe://kb.internal/pipeline/ingestion",
+    "resource": "kb.bronze",
+    "action": "write"
+  },
+  {
+    "spiffe_id": "spiffe://kb.internal/agent/requirement-agent",
+    "resource": "kb.confluence",
+    "action": "read"
+  },
+  {
+    "spiffe_id": "spiffe://kb.internal/agent/functional-test-case",
+    "resource": "kb.confluence",
+    "action": "read"
+  },
+  {
+    "spiffe_id": "spiffe://kb.internal/agent/functional-test-case",
+    "resource": "kb.upload",
+    "action": "write"
+  },
+  {
+    "spiffe_id": "spiffe://kb.internal/agent/requirement-agent",
+    "resource": "kb.memory",
+    "action": "write"
+  },
+  {
+    "spiffe_id": "spiffe://kb.internal/agent/requirement-agent",
+    "resource": "kb.memory",
+    "action": "read"
+  }
+]

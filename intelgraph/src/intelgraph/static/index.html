@@ -12,12 +12,17 @@
 
 <header class="topbar">
   <div class="brand">intelgraph</div>
+  <span id="scope" class="scope" hidden></span>
   <div class="search">
     <input id="q" type="search" placeholder="Search files, features, functions, tickets…  ( / )" autocomplete="off" aria-label="Search the graph">
     <ul id="results" role="listbox" hidden></ul>
   </div>
   <div id="stats" class="stats"></div>
   <div class="top-actions">
+    <div class="menu">
+      <button id="btn-graphs" title="One graph per repository, each in its own window" aria-haspopup="true" aria-expanded="false">Graphs</button>
+      <div id="graphs-menu" class="menu-pop" hidden></div>
+    </div>
     <button id="btn-accuracy" title="How accurate this map is, measured">Accuracy</button>
     <button id="btn-review" title="Check inferred links: each answer improves the map">Review</button>
     <button id="btn-changes" title="What changed recently">Changes</button>
