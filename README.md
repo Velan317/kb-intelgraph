@@ -1,24 +1,78 @@
 # kb-intelgraph
 
-A knowledge-base retrieval service combined with a code-and-document knowledge graph.
+kb-intelgraph answers questions from a team's Confluence pages for people and for AI agents. It does not copy the pages into a search index: it uses a graph of code, tickets and pages to pick a few pages, reads them live under the asking person's own Confluence sign-in, and shows the passages it used. It checks every sentence of the answer against those passages, and it refuses when the pages do not hold the answer.
 
-**Start here:** [docs/HOW_TO_USE.md](docs/HOW_TO_USE.md) (setup, tests, graph map, deploy, and known limits).
+```
+ build time (hourly job, or "Build" on the Settings page)
+   GitHub  Jira  Confluence --> intelgraph build --> graph.db  --+
+                    pages  --> pre-embed (passages) -> vectors.db +--> read by the service
+ question time                                                   |
+   question --> authorise --> pick pages (graph + meaning + keywords)
+            --> fetch live from Confluence as the user --> scan --> rank + evidence gate
+            --> page trust --> model writes an answer --> answer guard --> audit log
+            --> checked answer with sources, or a refusal with the reason
+```
 
-What it can and cannot do today:
+## Quick start (2 minutes, no accounts)
 
-- It answers questions from Confluence pages, shows the evidence it used, and checks the answer against that evidence.
-- It refuses questions the pages do not answer (all 10 unanswerable questions in the measured set).
-- intelgraph builds a graph linking code, commits, tickets and pages, and shows it as a local map or in the deployed app.
-- It deploys to Databricks Apps as an app. The scheduled graph-refresh job is defined but has not run there yet.
-- It cannot yet connect sources from a browser page, or tell a correct page from an outdated one.
-- Accuracy has been measured only on a synthetic knowledge base, not on real company content.
+```sh
+./demo.sh
+```
 
-| Folder | What it is |
+Then open http://127.0.0.1:8780/ (console), `/map` (graph map) or `/settings`. The demo builds a graph from the fictional sample project in `orbit-notify/` and its page and ticket export in `eval/orbit/`, then serves the service on your machine, signed in as `demo@local`. It reads the sample pages from a file instead of Confluence. To get written answers, set a model first, for example `KB_LLM=databricks:<serving endpoint> ./demo.sh` or `KB_LLM=ollama ./demo.sh` for a local Ollama model (see `docs/HOW_TO_USE.md`). Without a model the console shows the evidence and says no answer was written. The first run needs Python 3.12 (`python3.12`, or set `PYTHON`) and installs two virtual environments under `.venv/`.
+
+A short screen recording of this demo (console, graph map, Settings; no sound) is in [docs/demo.mp4](docs/demo.mp4).
+
+## What is in each folder
+
+| Folder | What it holds |
 |---|---|
-| `kb-service/` | The KB service: graph-first and meaning-based page selection, live Confluence fetch under the user's own sign-in, security scans, ranking, evidence gate, answer check, agentic search (opt-in), documentation from code, a question console and a graph map. Deploys to Databricks Apps (`kb-service/deploy/databricks`). |
-| `intelgraph/` | Builds the graph that links code, commits, tickets and pages, and serves the map. |
-| `orbit-notify/` | A small fictional project used as end-to-end test material. |
-| `eval/` | Question sets, checkers, test runners and recorded results. `eval/orbit/OBSERVATIONS.md` lists what was measured and what is still open. |
+| `kb-service/` | The service: a FastAPI app with the question console (`/`), the graph map (`/map`), the Settings page (`/settings`) and the signed agent API (`/api/read`, `/api/guard`, `/api/health`). Deploys as a Databricks App from `kb-service/deploy/databricks/`. |
+| `intelgraph/` | Builds one SQLite graph of code, Jira tickets and Confluence pages, and serves its own map with one window per repository. |
+| `orbit-notify/` | A small fictional repository used as sample data. |
+| `eval/` | Question sets, checkers, recorded results and `eval/orbit/OBSERVATIONS.md` (what was measured and what is open). |
+| `docs/` | `HOW_TO_USE.md` (task guide) and `solution.html` (the full solution document, functional and technical). |
+| `demo.sh` | The one-command local demo. |
+
+## Run the tests
+
+There are two virtual environments because the two halves pin different versions of the `mcp` package. `demo.sh` creates them as `.venv/kb` and `.venv/graph`; the commands below create them by hand.
+
+```sh
+# service
+python3.12 -m venv .venv/kb && .venv/kb/bin/pip install -r kb-service/requirements-dev.txt
+cd kb-service && ../.venv/kb/bin/python -m pytest
+
+# graph builder
+cd .. && python3.12 -m venv .venv/graph && .venv/graph/bin/pip install -e "./intelgraph[all,dev]"
+cd intelgraph && ../.venv/graph/bin/python -m pytest
+```
+
+In an activated environment these are `cd kb-service && pytest` and `cd intelgraph && pytest`. If ClamAV is installed on your machine its daemon must be running for the service tests, or the run stops with a message that says how to start it or how to run without it. `.github/workflows/tests.yml` runs the same two commands in CI; it skips `tests/test_reranking.py` because that test downloads models.
+
+## Guides
+
+- [docs/HOW_TO_USE.md](docs/HOW_TO_USE.md): demo, Settings page for admins, calling the agent API, troubleshooting.
+- [docs/solution.html](docs/solution.html): what it is, why it is built this way, how, where, when, who, security controls, measured results, limits. Open it in a browser.
+- [kb-service/deploy/databricks/README.md](kb-service/deploy/databricks/README.md): deploy steps and the API contract.
+- [eval/orbit/OBSERVATIONS.md](eval/orbit/OBSERVATIONS.md): measurements and open items.
+
+## Status
+
+Proven (seen working):
+
+- The service and the graph builder pass their tests locally.
+- The local demo runs end to end on the fictional sample data.
+- On a Databricks development workspace (2026-12-02) the bundle deployed: the app runs with the console, the map and Settings, using a hosted model serving endpoint. The job `kb-refresh` and the Settings secret scope were created and the app was granted write access to that scope.
+- Measured on a lab knowledge base of 914 pages, on a blind set scored once: the right evidence reached the answer step for 39 of 40 answerable questions, 33 of 40 final answers were correct, and all 10 unanswerable questions were refused. See `docs/solution.html` for the conditions and limits.
+
+Not yet proven:
+
+- A console question answered end to end on Databricks (it needs a person to sign in to Confluence in a browser).
+- A graph build started from the Settings page with real tokens, and "Test connection" against a real Atlassian site.
+- A run of the `kb-refresh` job. In a development target its schedule is paused, and it has never run.
+- Accuracy on real company content. Nothing has been measured on any.
+- Telling apart two pages that both look clean but disagree.
+- Reading tickets live from Jira (the sample uses a file).
 
 Client documents, credentials, logs, databases and model files are not part of this repository.
-Measured results and open issues: `eval/orbit/OBSERVATIONS.md`.

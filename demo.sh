@@ -39,6 +39,8 @@ echo "KB demo on http://127.0.0.1:${PORT:-8780}/settings  (signed in as demo@loc
 # hide ClamAV so the built-in signature check runs instead. Start clamd to demo with the real scanner.
 if command -v clamdscan >/dev/null && ! clamdscan --ping 1 >/dev/null 2>&1; then
   echo "Note: ClamAV is installed but its daemon is not running; using the built-in scan check for this demo."
+  # The Databricks SDK finds its command-line sign-in on PATH: keep that reachable for KB_LLM=databricks:...
+  [ -z "$DATABRICKS_CLI_PATH" ] && command -v databricks >/dev/null && export DATABRICKS_CLI_PATH="$(command -v databricks)"
   PATH=/usr/bin:/bin
 fi
 cd kb-service

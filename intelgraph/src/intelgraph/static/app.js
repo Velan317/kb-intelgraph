@@ -197,10 +197,10 @@ IG.computeHi = computeHi;
 
 function updateStats() {
   const c = S.counts, fmt = (x) => (x || 0).toLocaleString();
-  const parts = [[c.repo, 'repos'], [c.feature, 'features'], [(c.file || 0) + (c.test || 0) + (c.doc || 0), 'files'], [c.jira, 'Jira issues'], [c.page, 'Confluence pages'], [c.commit, 'commits']]
-    .filter(([n]) => n).map(([n, w]) => `${fmt(n)} ${w}`).join(' · ');
-  const asOf = S.builtAt ? ` · built ${S.builtAt.replace('T', ' ').slice(0, 16)} UTC` : '';
-  const line = `${parts}${asOf} — showing ${fmt(S.visible.nodes.length)} nodes, ${fmt(S.visible.links.length)} links`;
+  const parts = [[c.repo, 'repo', 'repos'], [c.feature, 'feature', 'features'], [(c.file || 0) + (c.test || 0) + (c.doc || 0), 'file', 'files'], [c.jira, 'issue', 'issues'], [c.page, 'page', 'pages'], [c.commit, 'commit', 'commits']]
+    .filter(([n]) => n).map(([n, one, many]) => `${fmt(n)} ${n === 1 ? one : many}`).join(' · ');
+  const asOf = S.builtAt ? ` · built ${S.builtAt.slice(0, 10)}` : '';
+  const line = `${parts}${asOf} · ${fmt(S.visible.nodes.length)} nodes, ${fmt(S.visible.links.length)} links shown`;
   $('#stats').textContent = line;
   $('#stats').title = line + '\n\n' + (IG.repo ? `This window shows only ${IG.repo}: ${fmt(S.folded)} source edges drawn as ${fmt(S.all.links.length)} links. Links into other repositories end at that repository's node; the full graph shows the rest.`
     : `${fmt(S.folded)} source edges are drawn as ${fmt(S.all.links.length)} file-level links; ${fmt(S.within)} more sit inside single files (expand a file to see them)${S.unplaced ? `; ${fmt(S.unplaced)} could not be placed on a file` : ''}. Containment and cluster-membership edges are structure, not drawn.`);

@@ -76,7 +76,7 @@ def test_ask_without_a_model_says_so(tmp_path, monkeypatch):
     monkeypatch.delenv("KB_LLM", raising=False)
     with app_for(tmp_path) as c:
         d = c.post("/console/api/ask", json={"question": "ledger reconciliation"}, headers=ME).json()
-    assert "KB_LLM is not set" in d["note"] and d["final"] is None and d["retrieval"]["sources"]
+    assert "No answer model" in d["note"] and d["final"] is None and d["retrieval"]["sources"]
 
 
 async def signin_fetch(question, max_pages, token_file):

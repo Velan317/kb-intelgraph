@@ -12,7 +12,7 @@ Two backends, chosen at startup:
   Databricks  a secret scope (env KB_SOURCES_SCOPE): config under key "sources-config", tokens under their
               own keys. NOT YET RUN AGAINST A REAL WORKSPACE: written to the installed databricks-sdk's
               signatures (secrets.put_secret / get_secret / delete_secret) and tested with a fake client only.
-              The app's service principal needs MANAGE on the scope to write; the build job needs READ.
+              The app's service principal needs WRITE on the scope (databricks secrets put-acl); the build job needs READ.
 """
 from __future__ import annotations
 
