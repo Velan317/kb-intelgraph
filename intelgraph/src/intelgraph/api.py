@@ -18,13 +18,13 @@ LOCAL = {"name": "local", "allow": [], "roles": ["read", "review", "approve", "a
 ROUTES = [
     ("GET", "/api/features", [], "read", "Every feature: id, label, whether it is a draft derived from code."),
     ("GET", "/api/card", ["id"], "read", "The ~350-token feature card: spec, tickets, code, entry points, owners, gaps."),
-    ("GET", "/api/search", ["q"], "read", "Files, features, tickets and pages matching text."),
+    ("GET", "/api/search", ["q", "repo?"], "read", "Files, features, tickets and pages matching text."),
     ("GET", "/api/locate", ["q", "pages?", "issues?", "code?"], "read",
      "Which pages, tickets and code an answer should be read from, ranked, each with the reasons."),
-    ("GET", "/api/node", ["id"], "read", "One node: attributes, neighbours by relation, card or symbols."),
+    ("GET", "/api/node", ["id", "repo?"], "read", "One node: attributes, neighbours by relation, card or symbols."),
     ("GET", "/api/neighbours", ["id"], "read", "Direct connections of any node with each edge's provenance."),
-    ("GET", "/api/impact", ["id"], "read", "What a change to a file, symbol or feature reaches: files, features, repos."),
-    ("GET", "/api/path", ["a", "b"], "read", "How two nodes connect."),
+    ("GET", "/api/impact", ["id", "repo?"], "read", "What a change to a file, symbol or feature reaches: files, features, repos."),
+    ("GET", "/api/path", ["a", "b", "repo?"], "read", "How two nodes connect."),
     ("GET", "/api/source", ["id", "lines?"], "read", "Source lines of a code node."),
     ("GET", "/api/draft", ["id"], "read", "Draft epic, stories and spec page for a feature, with evidence ids."),
     ("GET", "/api/owners", ["id"], "read", "Who created and last changed any node; CODEOWNERS and committers for files and features."),
@@ -34,8 +34,9 @@ ROUTES = [
     ("GET", "/api/accuracy", [], "read", "Measured accuracy: import and call audits, runtime traces, gold set, reviews."),
     ("GET", "/api/review", ["mode?", "limit?"], "review", "Inferred links to check: mode=boundary (most uncertain) or sample (random)."),
     ("GET", "/api/drafts", ["status?"], "read", "Drafts proposed for Jira/Confluence and their status."),
-    ("GET", "/api/graph", [], "read", "The whole file-level map (large)."),
-    ("GET", "/api/expand", ["id"], "read", "A file's symbols and their links (map)."),
+    ("GET", "/api/graph", ["repo?"], "read", "The file-level map (large); repo= gives one repository's own graph."),
+    ("GET", "/api/repos", [], "read", "Every repository in the graph with its node count; pinned snapshots flagged."),
+    ("GET", "/api/expand", ["id", "repo?"], "read", "A file's symbols and their links (map)."),
     ("GET", "/api/me", [], "read", "Who you are and what you may do."),
     ("POST", "/api/feedback", ["src", "dst", "rel", "verdict", "mode?", "note?"], "review",
      "Confirm or reject a link. Survives rebuilds; mode=sample counts toward the unbiased precision."),
@@ -97,13 +98,13 @@ class App:
         return {"id": a["id"], "card": self.store.card(a["id"]) or ""}
 
     def _get_search(self, a, u):
-        return self.view().search(a.get("q", ""))
+        return self.view().search(a.get("q", ""), a.get("repo") or None)
 
     def _get_locate(self, a, u):
         return locate.locate(self.store, a.get("q", ""), int(a.get("pages", 10)), int(a.get("issues", 5)), int(a.get("code", 6)))
 
     def _get_node(self, a, u):
-        return self.view().node(a["id"])
+        return self.view().node(a["id"], a.get("repo") or None)
 
     def _get_neighbours(self, a, u):
         if not query.allowed(self.store.node(a["id"])):
@@ -113,10 +114,10 @@ class App:
     def _get_impact(self, a, u):
         if not query.allowed(self.store.node(a["id"])):
             raise KeyError(a["id"])
-        return self.view().impact(a["id"])
+        return self.view().impact(a["id"], a.get("repo") or None)
 
     def _get_path(self, a, u):
-        return {"path": self.view().path(a["a"], a["b"])}
+        return {"path": self.view().path(a["a"], a["b"], a.get("repo") or None)}
 
     def _get_source(self, a, u):
         return {"id": a["id"], "source": query.source(self.store, a["id"], int(a.get("lines", 60)))}
@@ -170,10 +171,13 @@ class App:
                 if not d["feature"] or query.allowed(self.store.node(d["feature"]))]
 
     def _get_graph(self, a, u):
-        return self.view().graph()
+        return self.view().graph(a.get("repo") or None)
+
+    def _get_repos(self, a, u):
+        return self.view().repos()
 
     def _get_expand(self, a, u):
-        return self.view().expand(a["id"])
+        return self.view().expand(a["id"], a.get("repo") or None)
 
     def _get_me(self, a, u):
         return {"name": u["name"], "allow": u["allow"], "roles": u["roles"],

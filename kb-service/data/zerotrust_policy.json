@@ -1,0 +1,42 @@
+[
+  {
+    "spiffe_id": "spiffe://kb.internal/agent/intake-agent",
+    "resource": "kb.retrieval",
+    "action": "retrieve"
+  },
+  {
+    "spiffe_id": "spiffe://kb.internal/agent/intake-agent",
+    "resource": "kb.upload",
+    "action": "write"
+  },
+  {
+    "spiffe_id": "spiffe://kb.internal/pipeline/ingestion",
+    "resource": "kb.bronze",
+    "action": "write"
+  },
+  {
+    "spiffe_id": "spiffe://kb.internal/agent/intake-agent",
+    "resource": "kb.confluence",
+    "action": "read"
+  },
+  {
+    "spiffe_id": "spiffe://kb.internal/agent/test-agent",
+    "resource": "kb.confluence",
+    "action": "read"
+  },
+  {
+    "spiffe_id": "spiffe://kb.internal/agent/test-agent",
+    "resource": "kb.upload",
+    "action": "write"
+  },
+  {
+    "spiffe_id": "spiffe://kb.internal/agent/intake-agent",
+    "resource": "kb.memory",
+    "action": "write"
+  },
+  {
+    "spiffe_id": "spiffe://kb.internal/agent/intake-agent",
+    "resource": "kb.memory",
+    "action": "read"
+  }
+]

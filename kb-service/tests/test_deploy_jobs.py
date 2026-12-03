@@ -16,7 +16,7 @@ def _job(name):
 
 
 def test_pre_embed_picks_pages_changed_since_last_run_and_skips_stubs(tmp_path):
-    sys.path.insert(0, str(Path.home() / "Projects/intelgraph/src"))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "intelgraph/src"))
     from intelgraph.store import Store
     s = Store(tmp_path / "g.db")
     s.add_node("conf:1", "page", "Old", page_id="1", last_changed_at="2026-11-01T00:00:00+00:00")
@@ -52,3 +52,20 @@ def test_graph_build_reads_its_secrets_from_the_scope_and_never_prints_them(monk
     assert seen == {"email": "svc@example.com", "token": "s3cret-value"} and asked == [("kb-service", "ATLASSIAN_API_TOKEN")]
     out = capsys.readouterr()
     assert "s3cret-value" not in out.out + out.err
+
+
+def test_graph_build_with_sources_scope_needs_no_config_and_bundle_wires_it(monkeypatch, tmp_path):
+    job = _job("build_graph")
+    monkeypatch.setattr(job, "config_from_scope", lambda scope, work: tmp_path / "intelgraph.toml")
+    monkeypatch.setattr(job.assets, "pull", lambda volume, name, local: False)
+    ran = []
+    monkeypatch.setattr(subprocess, "run", lambda cmd: ran.append(cmd) or SimpleNamespace(returncode=1))
+    monkeypatch.setattr(sys, "argv", ["build_graph.py", "--sources-scope", "kb-sources", "--volume", "/Volumes/c/s/v"])
+    assert job.main() == 1 and str(tmp_path / "intelgraph.toml") in ran[0]
+    # the bundle gives build_graph the sources scope and pre_embed the service scope; the app can start the job
+    bundle = (ROOT / "deploy/databricks/databricks.yml").read_text()
+    assert '"--sources-scope", "${var.sources_scope}"]' in bundle and '"--secret-scope", "${var.secret_scope}"]' in bundle
+    assert "id: \"${resources.jobs.kb_refresh.id}\"" in bundle and "KB_ADMINS" in bundle and "KB_SOURCES_SCOPE" in bundle
+    # every variable is in the bundle: its env list replaces app.yaml's, so a second list there would be dropped
+    assert 'value_from: "kb-refresh-job"' in bundle and 'value_from: "kb-signing-key"' in bundle
+    assert "env:" not in (ROOT / "deploy/databricks/kb-service/app.yaml").read_text()

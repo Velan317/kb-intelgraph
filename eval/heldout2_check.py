@@ -1,7 +1,7 @@
 import json, re
 from collections import Counter
 
-ROOT = '$HOME/Projects/kb-intelgraph-eval/'
+import os; ROOT = os.path.dirname(os.path.abspath(__file__)) + '/'
 KB = ROOT + 'lab/hw-kb-rag-lab/knowledge_base/'
 norm = lambda s: re.sub(r'\s+', ' ', s).strip().lower()
 pages = json.load(open(KB + 'manifest.json'))['pages']

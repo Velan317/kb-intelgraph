@@ -28,7 +28,9 @@ new MutationObserver(() => document.querySelectorAll('#panel button').forEach((b
   if (HIDE.has(b.textContent.trim())) b.hidden = true;
 })).observe(document.documentElement, { childList: true, subtree: true });
 """
-OVERRIDE_CSS = "#btn-accuracy, #btn-review, #btn-changes, #btn-drafts { display: none !important; }\n"
+OVERRIDE_CSS = ("#btn-accuracy, #btn-review, #btn-changes, #btn-drafts { display: none !important; }\n"
+                ".top-actions a { font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--border);"
+                " border-radius: 6px; padding: 4px 10px; text-decoration: none; }\n.top-actions a:hover { border-color: var(--muted); }\n")
 NODE_DROP = ("review", "rejected", "card", "text")  # review data, and page/ticket text beyond the title
 
 
@@ -61,6 +63,7 @@ def register_map(app: FastAPI, handle) -> None:
         html = (STATIC / "index.html").read_text()
         html = re.sub(r'(href|src)="/(app\.css|force-graph\.min\.js|panel\.js|app\.js)"', r'\1="/map/static/\2"', html)
         html = html.replace('<link rel="icon"', '<link rel="stylesheet" href="/map/static/override.css">\n<link rel="icon"', 1)
+        html = html.replace('<div class="top-actions">', '<div class="top-actions"><a href="/">Console</a><a href="/settings">Settings</a>', 1)
         html = html.replace("<script", '<script src="/map/static/override.js"></script>\n<script', 1)  # before app.js starts fetching
         return Response(html, media_type="text/html; charset=utf-8", headers={"Content-Security-Policy": CSP, "Cache-Control": "no-store"})
 
@@ -79,15 +82,18 @@ def register_map(app: FastAPI, handle) -> None:
     async def api(name: str, request: Request):
         identity(request)
         q = request.query_params
+        repo = q.get("repo") or None
         try:
             if name == "graph":
-                return view().graph()
+                return view().graph(repo)
+            if name == "repos":
+                return view().repos()
             if name == "search":
-                return view().search(q.get("q", ""))
+                return view().search(q.get("q", ""), repo)
             if name == "path":
-                return {"path": view().path(q["a"], q["b"])}
+                return {"path": view().path(q["a"], q["b"], repo)}
             if name in ("node", "expand", "impact"):
-                out = getattr(view(), name)(q["id"])
+                out = getattr(view(), name)(q["id"], repo)
                 return {k: v for k, v in out.items() if k not in NODE_DROP} if name == "node" else out
         except KeyError:
             raise HTTPException(404, "unknown node or missing parameter")

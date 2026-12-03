@@ -88,6 +88,8 @@ def graph_first(locate: Locate, fetch_by_ids: FetchByIds, search: Search, code_s
         else:
             # Graph and search run at the same time: the slower of the two, not their sum.
             (found, pages), rest = await asyncio.gather(from_graph(question, max_pages, token_file), search(question, max_pages, token_file))
+        stale = {str(p["page_id"]) for p in found["pages"] if p.get("stale")}  # code changed after the page was edited
+        pages = [p | {"graph_stale": True} if p["id"] in stale else p for p in pages]
         seen = {p["id"] for p in pages}
         pages += [p for p in rest["pages"] if p["id"] not in seen][:max_pages - len(pages)]
         for c in found.get("code", [])[:code] if code_source else []:

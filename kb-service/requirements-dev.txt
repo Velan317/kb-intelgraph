@@ -1,0 +1,4 @@
+# Everything the test suite imports: one install for `pytest tests`.
+-r requirements.txt
+-r deploy/databricks/kb-service/requirements.txt
+-r requirements-databricks.txt

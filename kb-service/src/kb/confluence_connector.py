@@ -138,7 +138,7 @@ def _auth(token_file: Path = STATE_FILE, redirect_handler=None, callback_handler
     return OAuthClientProvider(
         server_url=MCP_URL,
         client_metadata=OAuthClientMetadata(
-            client_name="HW-KB RAG live demo",
+            client_name="KB RAG live demo",
             redirect_uris=[redirect_uri or f"http://localhost:{CALLBACK_PORT}/callback"],
             grant_types=["authorization_code", "refresh_token"],
             response_types=["code"],
@@ -243,8 +243,16 @@ async def _fetch_by_ids_once(page_ids: list[str], token_file: Path) -> list[dict
                 data = full.get("data", full)
                 webui = (data.get("_links") or {}).get("webui", "")
                 out.append({"id": str(pid), "title": data.get("title", str(pid)), "url": site["url"] + "/wiki" + webui if webui else None,
-                            "match": "graph", "body": _extract_body(full)})
+                            "match": "graph", "body": _extract_body(full), **_trust_facts(data)})
             return out
+
+
+def _trust_facts(data: dict) -> dict:
+    """What the page read already returns about the page's standing (kb.page_trust): its status, and when and
+    by which version it was last saved. Labels are not in this response; they would need one more call per page."""
+    version = (data.get("metadata") or {}).get("version") or {}
+    return {k: v for k, v in (("status", data.get("status")), ("modified", version.get("createdAt")),
+                              ("version", version.get("number"))) if v}
 
 
 def _extract_body(full: dict) -> str:

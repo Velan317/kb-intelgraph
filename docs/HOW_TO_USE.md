@@ -40,7 +40,7 @@ This builds a small graph from the sample project and opens the map in your brow
 2. Build a graph from the sample code and its Confluence export:
 
    ```bash
-   intelgraph --db ~/intelgraph-demo.db build --repo orbit-notify=./orbit-notify --confluence-json eval/orbit/pages.json --project-keys ORB
+   intelgraph --db ~/intelgraph-demo.db build --repo orbit-notify=./orbit-notify --confluence-json eval/orbit/pages.json --jira-json eval/orbit/jira.json --project-keys ORB
    ```
 
 3. Open the map. It runs on your own machine only, at `http://127.0.0.1:8740/`:
@@ -65,7 +65,7 @@ There are two test suites. Run them separately.
    cd kb-service
    python3.12 -m venv .venv
    source .venv/bin/activate
-   pip install -r requirements.txt
+   pip install -r requirements-dev.txt
    ```
 
 2. Run the tests:
@@ -74,7 +74,7 @@ There are two test suites. Run them separately.
    KB_EMBEDDING_BACKEND=hash PYTHONPATH=src python -m pytest -q tests
    ```
 
-`KB_EMBEDDING_BACKEND=hash` tells the service to use a simple built-in stand-in for meaning search. It avoids downloading models. Some malware-scan tests need the ClamAV scanner daemon (`clamd`) running. See `kb-service/README.md`.
+`KB_EMBEDDING_BACKEND=hash` tells the service to use a simple built-in stand-in for meaning search. It avoids downloading models. If ClamAV is installed on your machine, its scanner daemon (`clamd`) must be running, or the test run stops at the start with a message. Start it with `clamd --config-file=/opt/homebrew/etc/clamav/clamd.conf` (Homebrew on a Mac). With no ClamAV installed, the tests use a built-in simpler check.
 
 **intelgraph tests** (46 tests):
 
@@ -120,11 +120,11 @@ For a whole setup in one file, copy `intelgraph/examples/intelgraph.toml` and ru
 
 Databricks Apps runs a web app inside your Databricks workspace. The deploy files are in `kb-service/deploy/databricks/`. The full guide is `kb-service/deploy/databricks/README.md`. Read it before you start.
 
-1. Build the app folder and the intelgraph package. Set `INTELGRAPH_SRC` to the intelgraph source in this repository. Without it, the script looks in `~/Projects/intelgraph/src/intelgraph`:
+1. Build the app folder and the intelgraph package. The script uses the intelgraph source in this repository. To use another copy, set `INTELGRAPH_SRC` to its `src/intelgraph` folder:
 
    ```bash
    cd kb-service/deploy/databricks
-   INTELGRAPH_SRC="$(cd ../../../intelgraph/src/intelgraph && pwd)" ./build.sh
+   ./build.sh
    ```
 
    The script writes `dist/kb-service/` and `dist/intelgraph-wheel/`. It needs `uv` and Python 3.11. If Python 3.11 is missing, the script says to run `uv python install 3.11`.
@@ -201,6 +201,7 @@ Controls (both maps):
 - Drag a node to move it. It stays where you drop it. **Unfreeze** releases dropped nodes.
 - Click a node to see its links and its buttons (for example **Impact** and **Path to…**).
 - The deployed map hides **Source**, **Draft tickets** and the other write or review buttons.
+- **Graphs** (top bar) lists every repository with its node count. Pick one to open that repository's own graph in its own browser window, titled with the repository name. Picking it again brings the same window forward. **Open each in its own window** opens all of them; if your browser blocks some pop-ups, the list shows links to open them one by one. In a repository window, search, details and impact stay inside that repository, and a line tells you how many results are in other repositories (open the full graph for those).
 
 ## Generate or audit documentation from code
 
@@ -269,6 +270,8 @@ Where to look:
 | `kb-service/src/kb/docs_from_code.py` | Documentation from code: `document` and `audit` |
 | `kb-service/tests/` | The service tests |
 | `kb-service/requirements.txt` | Python packages for the service |
+| `kb-service/requirements-dev.txt` | Everything the tests need (installs the files above and the Databricks ones) |
+| `kb-service/data/zerotrust_policy.json` | Which agents may read what (the only file kept in `data/`) |
 | `kb-service/deploy/databricks/` | Deploy files: `build.sh`, `databricks.yml`, `README.md` |
 | `kb-service/deploy/databricks/kb-service/app.yaml` | App settings (`KB_LLM`, `KB_EMBEDDING_BACKEND`, and others) |
 | `kb-service/deploy/databricks/jobs/` | The refresh job's scripts |

@@ -76,7 +76,8 @@ def locate(store: Store, question: str, pages: int = 10, issues: int = 5, code: 
         a = n["attrs"]
         item = {"id": nid, "label": n["label"], "score": round(score[nid], 3), "why": why[nid][:4]}
         if b == "pages":
-            item |= {"page_id": a.get("page_id") or nid.split(":", 1)[1], "url": a.get("url", ""), "space": a.get("space", "")}
+            item |= {"page_id": a.get("page_id") or nid.split(":", 1)[1], "url": a.get("url", ""), "space": a.get("space", ""),
+                     "stale": bool(a.get("stale"))}
         elif b == "issues":
             item |= {"key": a.get("key") or nid.split(":", 1)[1], "status": a.get("status", "")}
         else:

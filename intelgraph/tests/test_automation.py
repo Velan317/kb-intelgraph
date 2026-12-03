@@ -239,3 +239,45 @@ def test_audit_scores_and_fills_imports(tmp_path):
     rep = __import__("intelgraph.audit", fromlist=["report"]).report(s)
     assert rep["import_links"]["recall"] is not None and rep["reviewed_inferred_links"]["precision"] is None
     s.close()
+
+
+def _two_repo_store(tmp_path):
+    s = Store(tmp_path / "scoped.db")
+    for r in ("alpha", "beta", "beta@1.0"):
+        s.add_node(f"repo:{r}", "repo", r, pinned="@" in r)
+        for f in ("main.py", "util.py"):
+            s.add_node(f"file:{r}:{f}", "file", f, source_file=f, repo=r)
+    s.add_node("jira:A-1", "story", "alpha ticket widget", key="A-1")
+    s.add_node("jira:B-1", "story", "beta ticket widget", key="B-1")
+    s.add_edge("file:alpha:main.py", "file:alpha:util.py", "imports_from")
+    s.add_edge("file:alpha:main.py", "file:beta:util.py", "imports_from")  # cross-repo
+    s.add_edge("jira:A-1", "file:alpha:main.py", "implemented_by")
+    s.add_edge("jira:B-1", "file:beta:main.py", "implemented_by")
+    return s
+
+
+def test_ui_one_graph_per_repository(tmp_path):
+    from intelgraph.ui import View
+    s = _two_repo_store(tmp_path)
+    v = View(s)
+    whole = v.graph()
+    assert set(whole) >= {"edges_within_file", "edges_unplaced"} and "repo" not in whole
+    assert v.repos() == [{"name": "alpha", "nodes": 2, "pinned": False}, {"name": "beta", "nodes": 2, "pinned": False},
+                         {"name": "beta@1.0", "nodes": 2, "pinned": True}]
+    g = v.graph("alpha")
+    ids = {n["id"] for n in g["nodes"]}
+    assert ids == {"repo:alpha", "file:alpha:main.py", "file:alpha:util.py", "jira:A-1", "repo:beta"}
+    assert all(l["source"] in ids and l["target"] in ids for l in g["links"])
+    fold = next(l for l in g["links"] if l["target"] == "repo:beta")  # the cross-repo import ends at beta's node
+    assert fold["source"] == "file:alpha:main.py" and fold["cross"] and fold["rels"] == ["imports_from"]
+    assert g["counts"]["file"] == 2 and "edges_within_file" not in g and g["edges_underlying"] == 3
+    assert whole["edges_underlying"] == v.graph()["edges_underlying"]  # unscoped unchanged by scoped calls
+    bad = v.graph("nope")
+    assert bad["nodes"] == [] and "nope" in bad["detail"]
+    r = v.search("widget", "alpha")
+    assert [x["id"] for x in r["results"]] == ["jira:A-1"] and r["other"] == 1
+    assert len(v.search("widget")) == 2
+    assert v.path("jira:A-1", "file:alpha:util.py", "alpha") and not v.path("jira:A-1", "jira:B-1", "alpha")
+    info = v.node("file:alpha:main.py", "alpha")
+    assert info["outside"] == 1 and "file:beta:util.py" not in json.dumps(info["neighbours"])
+    s.close()

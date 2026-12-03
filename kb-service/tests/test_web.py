@@ -14,7 +14,7 @@ from kb.confluence_connector import SIGN_IN, FileTokenStorage
 from kb.service import Config, create_app
 from mcp.shared.auth import OAuthToken
 
-sys.path.insert(0, str(Path.home() / "Projects/intelgraph/src"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "intelgraph/src"))
 KEY = "test-signing-key"
 PAGES = [{"id": "1", "title": "Ledger Reconciliation Service", "url": "https://x/wiki/1",
           "body": "The ledger reconciliation job runs nightly at 02:00 UTC and writes mismatches to the recon_exceptions table."}]
@@ -117,3 +117,15 @@ def test_signed_api_still_needs_a_signature(tmp_path):
     with app_for(tmp_path) as c:
         r = c.post("/api/read", json={"user": "u", "question": "ledger"}, headers={"X-Forwarded-Email": "sp-req@example"})
         assert r.status_code == 403
+
+
+def test_map_one_graph_per_repository(tmp_path):
+    with app_for(tmp_path, graph=True) as c:
+        repos = c.get("/map/api/repos", headers=ME).json()
+        assert repos == [{"name": "r1", "nodes": 0, "pinned": False}]
+        g = c.get("/map/api/graph", params={"repo": "r1"}, headers=ME).json()
+        assert [n["id"] for n in g["nodes"]] == ["repo:r1"] and g["repo"] == "r1"
+        assert "no repository" in c.get("/map/api/graph", params={"repo": "zz"}, headers=ME).json()["detail"]
+        assert c.get("/map/api/search", params={"q": "ledger", "repo": "r1"}, headers=ME).json() == {"results": [], "other": 1}
+        assert "SECRET BODY TEXT" not in c.get("/map/api/node", params={"id": "conf:1", "repo": "r1"}, headers=ME).text
+        assert c.get("/map/api/repos").status_code == 401 and c.get("/map/api/graph?repo=r1").status_code == 401
