@@ -166,7 +166,7 @@ def register_console(app: FastAPI, cfg, layer, audit, cert, handle) -> None:
             graph_pages = [{"title": p["label"], "why": p["why"][:2]} for p in locate(handle.get(), question, pages=3)["pages"]]
         draft, final, note = "", None, None
         if ctx.status == "ok" and not os.environ.get("KB_LLM"):
-            note = "KB_LLM is not set on this deployment, so no answer was written. The evidence found is shown."
+            note = "No answer model is connected on this deployment, so no answer was written. The evidence found is shown."
         else:
             try:
                 if ctx.status == "ok":

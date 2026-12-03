@@ -1,0 +1,23 @@
+name: tests
+on: [push, pull_request]
+# Two jobs because the two halves pin different versions of the mcp package (same split as demo.sh).
+jobs:
+  kb-service:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install -r kb-service/requirements-dev.txt
+      # test_reranking downloads real models from the internet, so CI skips it; run it locally.
+      - run: python -m pytest -q --ignore=tests/test_reranking.py
+        working-directory: kb-service
+  intelgraph:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install "./intelgraph[all,dev]"
+      - run: python -m pytest -q
+        working-directory: intelgraph

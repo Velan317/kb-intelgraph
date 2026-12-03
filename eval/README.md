@@ -2,6 +2,17 @@
 
 Question sets, checkers and recorded results from testing the KB service.
 
+## The question sets (each has 40 answerable questions plus traps, except `heldout.json`: 40 plus 8)
+
+| File | Role today |
+|---|---|
+| `heldout.json`, `heldout2.json`, `heldout3.json` | Used while building and tuning. Spent: a score on them is a tuned score. |
+| `heldout4.json` | Hard, heavily reworded questions. Scored blind first (17/40 right evidence), then used for tuning. Spent. |
+| `heldout5.json` | Blind set, scored once after the fix phase (see `orbit/OBSERVATIONS.md`). Spent after that scoring: any change tuned on it needs a new blind set. |
+| `orbit/questions.json` | 20 questions on the fictional sample project. Written by the author of the pages: a smoke test, not an accuracy measurement. |
+
+The lab knowledge base behind the first five sets (914 pages, served by a local Confluence simulator) is not published.
+
 ## What runs from a clone
 
 - The question sets: `heldout*.json`, `heldout2_pages.json`, `heldout3_pages.json`, `orbit/`.
@@ -12,7 +23,7 @@ Question sets, checkers and recorded results from testing the KB service.
 ## What does not run from a clone
 
 - The `heldout*_check.py` checkers and the shell runners (`a.sh`, `rest.sh`, `replay_heldout.sh`,
-  `combo/`, `verify.py`). They need the lab knowledge base of 914 synthetic pages, local model
+  `combo/`, `verify.py`). They need the lab knowledge base of 914 pages, local model
   files and local databases. None of those are published, so these scripts stop at the first
   missing file. Some also point at folders under `~/Projects/` on the author's machine.
 - Anything in `orbit/` that runs the full service against that knowledge base.

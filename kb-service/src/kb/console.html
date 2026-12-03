@@ -42,7 +42,7 @@
 <body>
 <header>
   <h1>KB console</h1>
-  <span class="muted">Ask the knowledge base: evidence is fetched under your own Confluence sign-in, and every sentence is checked.</span>
+  <span class="muted">Ask the knowledge base: every sentence in an answer is checked against the evidence it cites.</span>
   <span class="sp"></span>
   <a href="/" aria-current="page">Console</a>
   <a href="/map">Graph map</a>
@@ -52,7 +52,7 @@
 <main>
   <div id="demo" class="note" hidden>Sample data: the bundled ORBIT pages, not live Confluence. No sign-in is needed.</div>
   <section class="card">
-    <textarea id="q" placeholder="Ask what an engineer would ask the Requirement Agent…"></textarea>
+    <textarea id="q" placeholder="Ask a question about the project documentation…"></textarea>
     <div class="row">
       <button class="btn" id="go">Ask</button>
       <label class="hint"><input type="checkbox" id="agentic"> Retry search on thin evidence</label>
@@ -63,7 +63,7 @@
     <p class="hint" id="state"></p>
   </section>
   <div id="signin" class="card" hidden>
-    <b>Confluence sign-in needed.</b> <span class="muted">Answers are read under your own Confluence access. Sign in in the new tab, then ask again.</span>
+    <b>Confluence sign-in needed.</b> <span class="muted">Answers are read under your own Confluence access. Sign in in the new tab and this question is asked again when you come back.</span>
     <div class="row"><a class="btn" id="signin-link" target="_blank" rel="noopener noreferrer">Sign in to Confluence</a></div>
   </div>
   <div id="out" hidden>
@@ -92,14 +92,16 @@ const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&
 const H = {"Content-Type": "application/json", "X-KB-Console": "1"};  // the custom header blocks cross-site posts
 const withCites = t => esc(t).replace(/\[(S\d+)\]/g, '<a class="cite" data-s="$1">[$1]</a>');
 
+let retry = false;  // set when a sign-in is pending: asking again once on return
 async function ask() {
+  retry = false;
   const q = $("q").value.trim(); if (!q) return;
   $("go").disabled = true; $("status").textContent = "Working…"; $("signin").hidden = true;
   try {
     const r = await fetch("/console/api/ask", {method: "POST", headers: H, body: JSON.stringify({question: q, agentic: $("agentic").checked})});
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.status);
     const d = await r.json();
-    if (d.sign_in) { $("signin-link").href = d.sign_in; $("signin").hidden = false; $("out").hidden = true; $("status").textContent = ""; }
+    if (d.sign_in) { $("signin-link").href = d.sign_in; $("signin").hidden = false; retry = true; $("out").hidden = true; $("status").textContent = ""; }
     else { show(d); $("status").textContent = ""; }
   } catch (e) { $("status").textContent = "Error: " + e.message; }
   finally { $("go").disabled = false; }
@@ -133,6 +135,7 @@ function show(d) {
   });
 }
 $("go").onclick = ask;
+window.addEventListener("focus", () => { if (retry && !$("go").disabled) ask(); });
 $("q").addEventListener("keydown", e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) ask(); });
 $("signout").onclick = async () => {
   await fetch("/console/api/sign-out", {method: "POST", headers: H});
@@ -141,7 +144,7 @@ $("signout").onclick = async () => {
 fetch("/console/api/state").then(r => r.json()).then(s => {
   $("demo").hidden = !s.demo;
   $("signout").hidden = !s.signed_in || s.demo;
-  $("state").innerHTML = [s.demo ? "" : "Live Confluence", s.model ? "model " + esc(s.model) : "No model set: evidence is shown, no answer is written",
+  $("state").innerHTML = [s.demo ? "" : "Live Confluence", s.model ? "model " + esc(s.model) : "",
     s.graph ? "" : 'No graph yet: <a href="/settings">build one in Settings</a>'].filter(Boolean).join(" · ");
   $("examples").hidden = !s.examples.length;
   $("examples").innerHTML = s.examples.map(e => `<button class="chip">${esc(e)}</button>`).join("");
