@@ -72,10 +72,12 @@ three times as long as a single pass; measure it against the Apps request timeou
 With `KB_RERANKER=llm:<endpoint>` every pass also pays the model re-rank. Every pass is in the audit chain
 (`kb_layer_read` with its search query) and one `kb_agentic` event closes the loop.
 
-**Turn it on** (off by default, both steps needed):
+**Turn it on** (both steps needed):
 
-1. Service: uncomment resource `kb-llm` in `databricks.yml` and `KB_LLM` in `kb-service/app.yaml`, with the
-   serving endpoint's name in both; deploy. `GET /api/health` then shows `"agentic": true`.
+1. Service: `KB_LLM` is set in `databricks.yml` (`config.env`, from the variable `llm_endpoint`) and the `kb-llm`
+   resource grants the app `CAN_QUERY` on that serving endpoint. In the dev target deployed on 2026-12-02 both
+   are active. `GET /api/health` shows `"agentic": true` when `KB_LLM` is set. To run without a model, remove the
+   `KB_LLM` and `KB_RERANKER` entries and the `kb-llm` resource, then deploy.
 2. Caller: send `"agentic": true` on the reads that should retry.
 
 `KB_RERANKER=llm:<endpoint>` is a separate switch on the same resource: the model scores passages on every read
@@ -98,42 +100,62 @@ code per run.
 
 ## Results
 
-Retrieval and answer accuracy are being re-measured and are deliberately not quoted here. Results will be
-recorded in the evaluation workspace (`~/Projects/kb-intelgraph-eval`; open observations in
-`orbit/OBSERVATIONS.md`).
+Measured results, their conditions and what is still open are in `eval/orbit/OBSERVATIONS.md` and in
+`docs/solution.html` (section "Measured results"). They come from a lab knowledge base, not from real company
+content, and are not repeated here.
 
 ## Deploy
 
-Every step below is **not yet run on a real workspace** unless it says otherwise. Replace `<catalog>`, `<schema>`, `<owner>`
-(your sign-in name), and use profile `company` (`-p company`) if you have one.
+Status of each step is stated in its own line. "Run on a dev workspace 2026-12-02" means it was run on a
+development workspace on that date and worked as described. "Not yet run" means it has never been run
+anywhere. Placeholders: `<catalog>`, `<schema>`, `<your sign-in>` (your Databricks user name, used as the
+Settings admin), `<profile>` (a profile from `~/.databrickscfg`; leave `-p <profile>` out to use the default).
 
-1. Build the app folder and the wheel. *Not yet run on a real workspace.* `./build.sh` makes `dist/kb-service/` (1 MB, compiles on
-   Python 3.11) and `dist/intelgraph-wheel/`.
-2. Log in and check the bundle. *Not yet run on a real workspace.*
-   `databricks auth login --host <workspace>`, then
-   `databricks bundle validate -t dev --var catalog=<catalog> --var schema=<schema> --var admins=<owner>`.
-   (`admins` has no default on purpose; `--var admins=` means nobody can use Settings.)
-3. One-time setup. *Not yet run on a real workspace* (the `kb-service` scope and `kb_assets` volume from the 2026-11-30 app deploy exist):
-   - Scope `kb-service` (already exists): keys `signing-key`, `agent-principals`, and `KB_PREEMBED_TOKEN` (see "Needs the owner").
-   - Scope for the Settings page: `databricks secrets create-scope kb-sources`. Leave it empty; the Settings page fills it.
-   - Volumes `<catalog>.<schema>.kb_assets` (upload the model files to `models/`) and `kb_audit`.
-   - Only for agentic search or LLM re-ranking: a serving endpoint in state READY.
-4. Deploy. *Not yet run on a real workspace* (the app alone was deployed 2026-11-30; the job and the new resources were not).
-   `databricks bundle deploy -t dev --var catalog=<catalog> --var schema=<schema> --var admins=<owner>`
-5. Let the app write the sources scope. The bundle cannot do this: an app's secret resource is one key with one permission, and the
-   Settings page creates keys. Take the app's id from `databricks apps get kb-service` (`service_principal_client_id`), then:
-   `databricks secrets put-acl kb-sources <service_principal_client_id> WRITE`. *Not yet run on a real workspace.*
+1. **Build** the app folder and the wheel. Run on a dev workspace 2026-12-02.
+   `./build.sh` makes `dist/kb-service/` (compiles on Python 3.11) and `dist/intelgraph-wheel/`.
+   Needs `uv` and zsh.
+2. **Log in and check the bundle.** Run on a dev workspace 2026-12-02.
+   `databricks auth login --host <workspace url> -p <profile>`, then
+   `databricks bundle validate -t dev -p <profile> --var catalog=<catalog> --var schema=<schema> --var admins=<your sign-in>`.
+   `admins` has no default on purpose; `--var admins=` means nobody can use Settings.
+3. **One-time setup.** The `kb-service` scope and the `kb_assets` volume were created for the 2026-11-30 app deploy; the
+   `kb-sources` scope was created on 2026-12-02. The `kb_audit` volume and the serving endpoint are what the bundle
+   names, and the 2026-12-02 deploy succeeded with them.
+   - Scope `kb-service` with keys `signing-key` and `agent-principals`: `databricks secrets create-scope kb-service -p <profile>`, then `databricks secrets put-secret kb-service <key> -p <profile>`.
+     Key `KB_PREEMBED_TOKEN` is also read by the job (see "Needs the owner"); that it exists is not confirmed.
+   - Scope for the Settings page: `databricks secrets create-scope kb-sources -p <profile>`. Leave it empty; the Settings page fills it.
+   - Volumes `<catalog>.<schema>.kb_assets` (upload the model files to `models/`) and `<catalog>.<schema>.kb_audit`.
+   - A serving endpoint in state READY, named in the variable `llm_endpoint`.
+4. **Deploy.** Run on a dev workspace 2026-12-02.
+   `databricks bundle deploy -t dev -p <profile> --var catalog=<catalog> --var schema=<schema> --var admins=<your sign-in>`
+   This created the app, the `kb-refresh` job and the resource grants. In a development target (`mode: development`)
+   the job's hourly schedule is created **paused**. Unpause it, or deploy a production target, to get hourly runs.
+5. **Let the app write the sources scope.** Run on a dev workspace 2026-12-02. The bundle cannot do this: an app's secret
+   resource is one key with one permission, and the Settings page creates keys. Take the app's id from
+   `databricks apps get kb-service -p <profile>` (`service_principal_client_id`), then:
+   `databricks secrets put-acl kb-sources <service_principal_client_id> WRITE -p <profile>`.
    The job reads that scope as its run-as identity (you, in the dev target): you made the scope, so you already have MANAGE.
    In a production target give the job's run-as service principal `READ` the same way.
-6. Start the app: `databricks bundle run kb_service -t dev ...`, then open the app URL, open **Settings**, save the Atlassian
-   account (site URL, email, read-only API token) and the spaces or projects. *Not yet run on a real workspace.*
-7. Press **Build** on the Settings page, or run `databricks bundle run kb_refresh -t dev ...`. Both start the same job
-   `kb-refresh` (build_graph, then pre_embed). *Not yet run on a real workspace.* Hourly runs follow by schedule.
-8. Success looks like this. *Not yet run on a real workspace.* The job run ends `SUCCESS`; the Settings page says the refresh
-   finished; `GET /api/health` on the app shows `graph: true` and `vectors: true`.
-9. Give each worker agent's service principal `CAN USE` on the app; agents sign each request (see the contract above).
+6. **Start the app.** Run on a dev workspace 2026-12-02: `databricks bundle run kb_service -t dev -p <profile> --var ...`.
+   The app starts with the console (`/`), the map (`/map`) and Settings (`/settings`), and uses the hosted model.
+7. **Ask a question in the console.** Not yet run on Databricks. Needs a person to sign in to Confluence in a browser the first time.
+8. **Save sources on Settings and press Test connection.** Not yet run against a real Atlassian site from the deployed app.
+   Save the Atlassian account (site URL, email, read-only API token), the spaces or projects and the repositories.
+9. **Press Build on the Settings page, or run the job:** `databricks bundle run kb_refresh -t dev -p <profile> --var ...`.
+   Both start the same job `kb-refresh` (`build_graph`, then `pre_embed`). Not yet run. The job has been created and has
+   never run.
+10. **Success looks like this.** Not yet seen: the job run ends `SUCCESS`; the Settings page says the refresh finished;
+    `GET /api/health` on the app shows `graph: true` and `vectors: true`.
+11. **Give each worker agent's service principal `CAN USE` on the app;** agents sign each request (see the contract above). Not yet run.
 
-Roll back. *Not yet run on a real workspace.*
+Two lessons from the 2026-12-02 deploy (both already fixed in `databricks.yml`):
+
+- The repository's `.gitignore` drops `dist/`, and a bundle sync follows `.gitignore`. Without
+  `sync.include: [dist/**]` the bundle uploads no app code and no wheel.
+- The bundle's `config.env` **replaces** the `env` list in `app.yaml`; it does not merge. Every environment variable
+  therefore lives in `databricks.yml`, and `app.yaml` holds only the start command and the health check.
+
+Roll back. Not yet run.
 - Stop the schedule: `databricks bundle destroy` removes everything the bundle made (it asks first), or pause the job in the UI.
 - Bad graph: a failed build or a tripped guard leaves the published graph unchanged. To undo a published graph, put the earlier
   `graph.db` back on the `kb_assets` volume (the app picks it up on the next request).
@@ -144,7 +166,7 @@ Roll back. *Not yet run on a real workspace.*
 
 - A read-only Atlassian API token (Settings page asks for it). Only the owner can create it.
 - `KB_PREEMBED_TOKEN` in scope `kb-service`: an Atlassian **OAuth** token JSON for a read-only account, not the API token above.
-  The pre-embed task fetches pages through the Confluence MCP client, which uses OAuth. Open decision D-21. Until it exists, `pre_embed`
+  The pre-embed task fetches pages through the Confluence MCP client, which uses OAuth. Open decision (pre-embed identity). Until it exists, `pre_embed`
   fails after `build_graph` has published the graph (keyword search plus graph, no vectors).
 - Approval to deploy, and the choice of who goes in `admins`.
 
@@ -160,17 +182,17 @@ Roll back. *Not yet run on a real workspace.*
 | An existing per-key resource shows up as READ on the whole scope | seen in workspace: `databricks secrets list-acls kb-service` lists the app's id with READ |
 | `dbutils.secrets` works for workspace secret scopes in jobs | read in docs: docs.databricks.com/aws/en/security/secrets/ ; that a serverless `spark_python_task` reaches it through `WorkspaceClient().dbutils` is **unverified** |
 | Job `permissions` entries: `level`, plus `user_name`, `group_name` or `service_principal_name`; levels as for the job resource above | seen in CLI schema; docs example for job permissions not found; not used here |
-| App `config.env` / `config.command` in the bundle override same-named entries of `app.yaml` | seen in installed CLI (its schema text); whether other `app.yaml` entries are kept is **unverified** |
+| App `config.env` in the bundle replaces the whole `env` list of `app.yaml` (no merge) | seen on a real deploy, 2026-12-02 |
 | `KB_REFRESH_JOB_ID`, `KB_SOURCES_SCOPE`, `KB_ADMINS` are what the Settings page reads | seen in `src/kb/settings_build.py`, `settings_store.py`, `web_settings.py` |
 | Settings-page calls (`secrets.put_secret`, `jobs.run_now`, `get_run`) against a real workspace | **unverified**: tested with a fake client only |
 
-Checked on 2026-11-30 with the installed CLI: `databricks bundle validate -t dev -p company --var catalog=workspace --var schema=kb_service --var admins=...` answers "Validation OK!" (run from a copy with stand-in `dist/` files). Without `admins` it stops, as intended.
+Checked on 2026-11-30 with the installed CLI: `databricks bundle validate -t dev -p <profile> --var catalog=<catalog> --var schema=<schema> --var admins=...` answers "Validation OK!" (run from a copy with stand-in `dist/` files). Without `admins` it stops, as intended.
 
 ## Verified locally
 
 | Check | Result |
 |---|---|
-| KB tests (`pytest tests`, hash embeddings), 2026-11-30, on Python 3.12 and on Python 3.11 | 273 pass on each |
+| KB tests (`pytest tests`, hash embeddings), 2026-11-30, on Python 3.12 and on Python 3.11 | 273 pass on each (the suite has grown since; run it for the current count) |
 | intelgraph tests on Python 3.11, installed from the wheel | 45 pass |
 | App run as Apps runs it (bundle folder, `app.yaml` command, platform env vars) | health OK; unknown caller / bad signature → 403; user without Atlassian token → 401 `sign_in_required` in 2.8 s (no hang) |
 | Retrieval, latency, memory, fallback (verify suite) | 11/11 |
@@ -178,7 +200,7 @@ Checked on 2026-11-30 with the installed CLI: `databricks bundle validate -t dev
 ## Deployed 2026-11-30 (dev target, app only)
 
 `databricks bundle deploy -t dev --select apps.kb_service ...`, then `databricks bundle run kb_service`.
-Volume `workspace.kb_service.kb_assets` (models uploaded), secret scope `kb-service`.
+Volume `kb_assets` (models uploaded), secret scope `kb-service`.
 
 | Live check | Result |
 |---|---|
@@ -187,12 +209,20 @@ Volume `workspace.kb_service.kb_assets` (models uploaded), secret scope `kb-serv
 | Bad signature / hour-old request | 403 / 403 |
 | Valid signed call by a mapped user, no Atlassian token | 401 `sign_in_required` in 3.1 s |
 
-- `sync.include` in `databricks.yml` is required: `.gitignore` has `data/`, so the first deploy left the
-  policy file out and the app (failing closed) denied every read.
+- The first deploy left the policy file out and the app, failing closed, denied every read. The policy file is now part
+  of `dist/kb-service/data/`, which the bundle's `sync.include` covers (see the two lessons in "Deploy").
 - That deployment gave the app `WRITE_VOLUME` on `kb_assets` for its audit chain copy, so it could also overwrite
   the graph, vectors and models.
 
-## Changed after that deployment (tested locally, not deployed)
+## Deployed 2026-12-02 (dev target, the whole bundle)
+
+The app runs with the console, the map and Settings; its model is a hosted serving endpoint; the job `kb-refresh`
+exists with its schedule paused (development target); the `kb-sources` scope exists and the app has `WRITE` on it.
+Not yet proven there: a console question answered end to end (needs a person's Confluence sign-in in a browser), a
+graph build started from Settings with real tokens, a run of the refresh job, Test connection against a real
+Atlassian site.
+
+## Changed after the 2026-11-30 deployment (in the bundle deployed 2026-12-02; each behaviour not re-checked there)
 
 - **Audit volume**: `KB_AUDIT_VOLUME` / resource `kb-audit` (see step 3). Create `kb_audit` before the next deploy.
 - **Graph route per request**: a graph published after the app started is used on the next request, no restart.
@@ -202,16 +232,17 @@ Volume `workspace.kb_service.kb_assets` (models uploaded), secret scope `kb-serv
   present before the request, is left alone).
 - **Replay**: a signed request (timestamp + signature) is accepted once within the 300 s window. A caller that
   retries adds `X-KB-Nonce` (or waits for a new timestamp). Kept in memory: one replica only.
-- **Agentic search**: `/api/read` accepts `"agentic": true`; `kb-llm` resource and `KB_LLM` / `KB_RERANKER` are
-  in the config, commented out.
+- **Agentic search**: `/api/read` accepts `"agentic": true`; the `kb-llm` resource and `KB_LLM` / `KB_RERANKER` are
+  in `databricks.yml`.
 - **Job secrets**: read by the task scripts from the secret scope (see step 3 and "Not verified yet").
 
 ## Not verified yet
 
 - **A real Confluence read and `/api/guard` on the deployed app**: need a user's Atlassian token.
-- **kb-refresh job: not deployed.** It reads the sources the Settings page saved (`--sources-scope`), which need a
+- **kb-refresh job: created, never run.** It reads the sources the Settings page saved (`--sources-scope`), which need a
   read-only Atlassian credential. Until it runs there is no graph or vectors: keyword search only.
-- **Settings page on Databricks**: the secret-scope store, the job start and the scope ACL step are not run against a real workspace.
+- **Settings page on Databricks**: the scope ACL step was run (2026-12-02). Saving a token to the scope, starting the job and
+  Test connection from the deployed app have not been run against a real workspace.
 - **Job secrets on serverless: not run.** The scripts call `WorkspaceClient().dbutils.secrets.get(scope, key)`
   (in a job: the runtime's `dbutils`). Read in the docs: `dbutils.secrets` is supported in jobs; the job-level
   "environment variables" feature that can hold `{{secrets/scope/key}}` is Beta, needs an admin preview switch and
@@ -219,12 +250,12 @@ Volume `workspace.kb_service.kb_assets` (models uploaded), secret scope `kb-serv
   that `dbutils` is reachable this way from a serverless `spark_python_task`.
 - **`kb-audit` resource**: `bundle validate` accepts it; that `valueFrom` yields the volume path for a second
   volume as it does for `kb-assets` is unproven until deployed.
-- **Serving endpoint from the app: not deployed, not run.** Read in the docs (Apps "Add a model serving endpoint
+- **Serving endpoint from the app: deployed 2026-12-02; a model call from the app is not proven.** Read in the docs (Apps "Add a model serving endpoint
   resource", bundle resource reference): an app resource `serving_endpoint: {name, permission}` with `CAN_QUERY`
   ("send inference requests") grants the app's service principal; `valueFrom` gives the endpoint *name*; the
   endpoint must be READY; whoever adds the resource needs Can Manage on it; the app's own credentials are
-  injected as `DATABRICKS_CLIENT_ID` / `DATABRICKS_CLIENT_SECRET`. Checked here: `bundle validate` accepts the
-  resource when uncommented. Assumed, to prove on the first deploy: that the SDK's default login inside the app
+  injected as `DATABRICKS_CLIENT_ID` / `DATABRICKS_CLIENT_SECRET`. Checked: `bundle validate` accepts the
+  resource and the deploy succeeded. Assumed, to prove with the first console answer: that the SDK's default login inside the app
   picks those credentials up for `serving_endpoints.query`, and that the chosen endpoint answers the chat format
   the code sends. The same docs page marks Databricks-hosted foundation endpoints (`databricks-...`) as legacy in
   the resource picker and points to a Unity Catalog "model service" (`uc_securable`, `EXECUTE`) instead; the code
@@ -241,11 +272,11 @@ Volume `workspace.kb_service.kb_assets` (models uploaded), secret scope `kb-serv
 - **Request timeout**: the docs don't state it; earlier community reports say ~30–120 s. A read takes 0.5 s plus
   the live Confluence fetch (5–16 s measured), which is inside that, but it is unmeasured on Apps.
 
-## Open decisions (owner: client)
+## Open decisions (owner: whoever runs the deployment)
 
-- **D-15 / CR-08**: where the vectors and graph live (UC volume recommended).
-- **D-21**: the pre-embed job's read identity, which reads more pages than any one user.
-- **D-18**: reusing a page version's scan verdict for 24 h.
+- **Data residency**: where the vectors and graph live (a Unity Catalog volume is what the bundle uses).
+- **Pre-embed identity**: the pre-embed job's read identity, which reads more pages than any one user.
+- **Scan reuse**: reusing a page version's scan verdict for 24 h.
 - **ClamAV on Apps**: see above.
 
 ## Browser screens: question console (`/`) and graph map (`/map`)
@@ -270,4 +301,4 @@ HMAC-signed (a browser cannot sign): the console's posts carry a custom header i
 
 **Caveat:** the map shows page and ticket titles and code structure to every workspace user who can open the app,
 whatever their Confluence permissions. Console answers are different: they are fetched under the asking user's own
-Confluence sign-in. `KB_DEV_IDENTITY` (local screenshots only) supplies an identity when no header is present; never set it in `app.yaml`.
+Confluence sign-in. `KB_DEV_IDENTITY` (local screenshots only) supplies an identity when no header is present; never set it in a deployed app.

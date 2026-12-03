@@ -1,286 +1,270 @@
 # How to use kb-intelgraph
 
-## What this is
+This guide has three parts, one per reader:
 
-kb-intelgraph has two tools that work together.
+- **A. Try the local demo.** No accounts. Two minutes.
+- **B. Admin: connect Confluence, Jira and GitHub on the Settings page and build the graph.**
+- **C. Developer: call the agent API (`/api/read`, `/api/guard`).**
 
-- **kb-service** answers questions from Confluence pages (a team wiki). It shows the evidence it used and checks the answer against that evidence.
-- **intelgraph** builds a graph (a set of items joined by links) of code, commits, tickets and pages. It shows the graph as a map.
+After them: other tasks (tests, command-line graph builds, Databricks deploy, documentation from code), troubleshooting, known limits and a map of the code. For the full design see [solution.html](solution.html).
 
-The repository also holds a sample project and the question sets used to measure results. Nothing has been measured on real company content yet.
+Terms: a **graph** is a set of items (code, tickets, pages) joined by links, stored in one SQLite file. A **virtual environment** (`.venv`) is a private folder of Python packages. An **environment variable** is a named setting you set in your shell.
 
-## What you need before you start
+---
 
-- Python 3.11 or 3.12. The Databricks app runs Python 3.11.
-- Git, if you want commit history in a graph. A folder without git still builds.
-- For the tests: the packages listed below, and the ClamAV scanner daemon for some malware-scan tests. The `hash` setting (below) avoids downloading machine-learning models.
-- For live Jira or Confluence: an Atlassian API token and your site address. A read-only account is recommended. Keep the token in environment variables, not in files: `ATLASSIAN_EMAIL` (your login email) and `ATLASSIAN_API_TOKEN`.
-- For the Databricks deploy: a Databricks workspace, the Databricks CLI (`databricks`, used to log in and deploy), `uv` (a Python package tool) and zsh (the build script uses it). See the deploy steps below.
-- For the question console and the map on Databricks: only a login to the workspace.
-- For agentic search or documentation from code: a model endpoint. Optional.
+## A. Try the local demo
 
-Terms used below:
+You need Python 3.12 (`python3.12` on your path, or set `PYTHON=...`) and Git. Nothing else.
 
-- **Virtual environment** (`.venv`): a private folder of Python packages for one project.
-- **Graph file**: a single database file that holds one built graph. Pick any path you like.
-- **Environment variable**: a named setting for a program, set in your shell before you run it.
-
-## Quick start: see the graph map locally
-
-This builds a small graph from the sample project and opens the map in your browser. Run every command from the repository root.
-
-1. Create a virtual environment and install intelgraph:
-
-   ```bash
-   python3.12 -m venv .venv
-   source .venv/bin/activate
-   pip install -e "./intelgraph[all]"
-   ```
-
-2. Build a graph from the sample code and its Confluence export:
-
-   ```bash
-   intelgraph --db ~/intelgraph-demo.db build --repo orbit-notify=./orbit-notify --confluence-json eval/orbit/pages.json --jira-json eval/orbit/jira.json --project-keys ORB
-   ```
-
-3. Open the map. It runs on your own machine only, at `http://127.0.0.1:8740/`:
-
-   ```bash
-   intelgraph --db ~/intelgraph-demo.db ui
-   ```
-
-4. To stop the map, press Ctrl+C in the terminal.
-
-Without `--db`, intelgraph uses its default graph file. That file is empty until you build a graph into it.
-
-## Quick start: run the tests
-
-There are two test suites. Run them separately.
-
-**kb-service tests** (293 tests):
-
-1. Install the service's packages. Do this in a virtual environment, as above:
-
-   ```bash
-   cd kb-service
-   python3.12 -m venv .venv
-   source .venv/bin/activate
-   pip install -r requirements-dev.txt
-   ```
-
-2. Run the tests:
-
-   ```bash
-   KB_EMBEDDING_BACKEND=hash PYTHONPATH=src python -m pytest -q tests
-   ```
-
-`KB_EMBEDDING_BACKEND=hash` tells the service to use a simple built-in stand-in for meaning search. It avoids downloading models. If ClamAV is installed on your machine, its scanner daemon (`clamd`) must be running, or the test run stops at the start with a message. Start it with `clamd --config-file=/opt/homebrew/etc/clamav/clamd.conf` (Homebrew on a Mac). With no ClamAV installed, the tests use a built-in simpler check.
-
-**intelgraph tests** (46 tests):
-
-```bash
-cd intelgraph
-python3.12 -m venv .venv
-source .venv/bin/activate
-pip install -e ".[all,dev]"
-python -m pytest -q tests
+```sh
+./demo.sh
 ```
 
-The sample project has its own checks. See `orbit-notify/README.md`.
+Then open:
 
-## Build a graph from your own repository and Confluence export
+| URL | What it is |
+|---|---|
+| http://127.0.0.1:8780/ | The question console |
+| http://127.0.0.1:8780/map | The graph map (read-only) |
+| http://127.0.0.1:8780/settings | The Settings page (you are signed in as `demo@local`, an admin) |
 
-You can build offline from files you already have, or live from Jira and Confluence.
+What the script does:
 
-**Offline build.** Use a folder of code (a git repository is best) and a JSON file of Confluence pages:
+- The first run installs two virtual environments, `.venv/kb` (the service) and `.venv/graph` (the graph builder). There are two because the two halves pin different versions of the `mcp` package.
+- It builds a graph from the fictional sample project `orbit-notify/`, its pages `eval/orbit/pages.json` and its tickets `eval/orbit/jira.json`, into `~/.kb-intelgraph-demo/graph.db` (change the folder with `KB_DATA_DIR`). Later runs reuse it.
+- It sets `KB_DEMO_PAGES`, so the console reads the sample pages from that file instead of Confluence. No Confluence sign-in is needed, and the console shows a banner while this is on.
+- It generates a fresh signing key on each start. No agent can call the signed API of the demo; see part C to run your own instance for that.
+- It uses `KB_EMBEDDING_BACKEND=hash`, a built-in stand-in for meaning search, so no models are downloaded. Set `KB_EMBEDDING_BACKEND=local` before `./demo.sh` for the real embedding model (it downloads models once; `KB_MODEL_CACHE` sets where they go).
+- `PORT=<n>` changes the port. Ctrl+C stops it.
 
-```bash
-intelgraph --db <graph file> build --repo <NAME>=<PATH> --confluence-json <pages.json> --project-keys <KEYS>
+**Get written answers.** Without a model the console finds and shows the evidence and says "no answer was written". Set a model:
+
+```sh
+KB_LLM=databricks:<serving endpoint> ./demo.sh   # needs Databricks sign-in on your machine (default SDK login)
+KB_LLM=ollama ./demo.sh                          # a local Ollama; model qwen2.5:7b-instruct unless KB_LLM_MODEL says otherwise
 ```
 
-- `--repo` can be given more than once. Use `NAME=PATH`, for example `payments=../payments`.
-- `--confluence-json` takes a JSON list of pages. Each page needs `id`, `title`, `spaceKey` and `body.storage.value`. The sample file `eval/orbit/pages.json` has this shape.
-- `--project-keys` lists Jira project keys to look for in commit messages, separated by commas, for example `PAY,OPS`.
+Any non-empty `KB_LLM` that does not start with `databricks:` uses Ollama at `KB_OLLAMA_URL` (default `http://127.0.0.1:11434`).
 
-**Live build.** Set the two Atlassian variables first, then:
+**Use the console.** Type a question and press **Ask** (or Ctrl/Cmd+Enter). The page shows the pages the graph picked, pages withheld by the security scans, pages set aside as outdated-looking, the evidence with its relevance, the model's draft, and the checked answer with each removed sentence and the reason. If the pages do not answer the question, it refuses and says why. Try the example questions it offers.
 
-```bash
-intelgraph --db <graph file> build --repo <NAME>=<PATH> --jira-url https://<your-site>.atlassian.net --jql '<JQL>' --space <SPACE_KEY>
+**Use the map.** Drag a node to move it; it stays where you drop it (**Unfreeze** releases dropped nodes). Click a node for its links and buttons such as **Impact** and **Path to...**. **Graphs** (top bar) lists each repository; picking one opens that repository's own graph in its own window. Solid links were read from a source; dashed links are inferred. In the service's `/map` the write and review buttons are hidden.
+
+**Serve your own graph instead.** `GRAPH=<path to a graph file> ./demo.sh` serves a read-only copy of that graph. It replaces any graph already in the demo data folder; use a fresh `KB_DATA_DIR`. Page text is then fetched from Confluence, so you need a Confluence sign-in (part B, "Confluence sign-in").
+
+---
+
+## B. Admin: connect sources and build the graph (Settings page)
+
+The Settings page is at `<service url>/settings`.
+
+**Who can use it.** Anyone who can open the service can open the page and see its state. Only identities listed in `KB_ADMINS` (comma-separated, not case-sensitive) can save, test, disconnect or build. If `KB_ADMINS` is empty, nobody can. Each change, test, build and each refused attempt is written to the audit log with a hash of the caller and the source name, never a value.
+
+**What you connect.** The page has five steps.
+
+| Step | Fields | What they mean |
+|---|---|---|
+| 1. Atlassian account | Site URL, Email, API token | One account for both Confluence and Jira. The URL must be `https://<site>.atlassian.net` (or a host the deployer allows with `KB_SOURCE_HOSTS`): no port, path or login in it. |
+| 2. Confluence | Space keys | The spaces to read, comma-separated, for example `ORBIT, ENG`. Up to 20. |
+| 3. Jira | JQL, Project keys | The JQL picks which issues to read, for example `project = ORB`. Project keys let the builder recognise ticket references such as `ORB-12` in commit messages and pages. Optional for Confluence-only setups. |
+| 4. GitHub | Repositories (owner/name, branch, short name) and a token | Up to 20 repositories. They are read through the GitHub REST API and are never cloned. The short name labels the repository in the graph. |
+| 5. Build | **Build graph now** | Builds the graph from what is saved. Needs at least one source. |
+
+**Which token, with what access.**
+
+- **Atlassian:** an API token (created under your Atlassian account's security settings) for a **read-only** account. The build uses it with your email for HTTP basic authentication and only sends GET requests. The account needs to see the Confluence spaces and the Jira projects you list. Jira must be active on the site; where it is not, the Jira test reports "not found at that site" (seen on a site without Jira: the API answered 404).
+- **GitHub:** a token with read access to each listed repository. **Building needs a token even for public repositories**, because the build reads every file, commit and per-line author through the API, far past the unauthenticated rate limit. Test connection works without one.
+- Do not use a token for an account that can write.
+
+**Where tokens are stored.**
+
+- Locally (the demo and any run without `KB_SOURCES_SCOPE`): `<KB_DATA_DIR>/settings/secrets.json`, a file readable only by you (mode 0600) in a folder that only you can open (0700). The source list is in `sources.json` next to it.
+- On Databricks (`KB_SOURCES_SCOPE` set): in that secret scope, config under the key `sources-config` and tokens under `atlassian-api-token` and `github-token`.
+- No route ever returns a token, whole or in part; the page only shows that one is set. A blank token field on save keeps the stored token. **Disconnect** deletes it. The build receives tokens only through its own process environment, never on a command line or in a file, and a failed build's message has every token value blanked.
+
+**What Test connection checks.** Each test makes one read-only request to the real service, using only the stored settings, with a 10-second timeout and no redirects followed:
+
+| Test | The request | Passes when |
+|---|---|---|
+| Confluence | Confluence Cloud REST v2, `GET /wiki/api/v2/spaces?keys=...` | The site accepts the email and token and every listed space key is found and visible. |
+| Jira | Jira Cloud REST v3, `GET /rest/api/3/search/jql` for one issue | The site accepts the login and the JQL runs. |
+| GitHub | `GET /repos/<owner>/<name>/branches/<branch>` for each repository | Every repository and branch is readable. Private repositories need the token. |
+
+The result is a short sentence made from the status code (for example "Atlassian rejected the email or token"). It never contains a response body, URL or token. A pass means the build can read the same thing; it does not prove the account can read every page.
+
+**Build the graph.** Press **Build graph now**.
+
+- Locally it runs the graph builder in the background and replaces the live graph in one step when it succeeds. A failed build keeps the old graph and shows the last lines of its message.
+- On Databricks it starts the job `kb-refresh` (graph build, then pre-embedding of changed pages). In a development target the job's schedule is paused, so only this button or `databricks bundle run kb_refresh` starts it.
+- A build already running answers "a build is already running".
+- The status strip shows the graph's node and edge counts and when the file last changed.
+
+**Confluence sign-in (for people asking questions).** Answers are read from Confluence under each person's own access. The first time, the console shows **Sign in to Confluence**. A new tab opens; approve there, return to the console, and the question runs again. The sign-in is per person and lasts until Atlassian expires it; **Sign out of Confluence** deletes it. This is separate from the Atlassian API token above, which is only for building the graph.
+
+---
+
+## C. Developer: call the agent API
+
+Three routes serve agents. All need a caller the service recognises and a signed request.
+
+| Route | What it does |
+|---|---|
+| `POST /api/read` | Returns the cleared sources `S1..Sn` for a question, or a refusal with the reason, plus `context_sig`. |
+| `POST /api/guard` | Checks your model's answer against that same context and removes unsupported sentences. |
+| `GET /api/health` | Status: scanner in use, embedding backend, whether the graph and vectors exist, number of agents, whether a model is set. |
+
+**Who may call.** On Databricks the platform authenticates the caller and forwards its identity. The service maps that identity to an agent name through `KB_AGENT_PRINCIPALS` (a JSON object, service principal to agent name). Unmapped callers are refused before any work. What the agent may read is then decided by the zero-trust policy file (`kb-service/data/zerotrust_policy.json`, default deny). Give the agent's service principal `CAN USE` on the app.
+
+**Sign each request.** Three headers:
+
+| Header | Value |
+|---|---|
+| `X-KB-Timestamp` | Unix seconds. Accepted within 300 seconds of the service's clock. |
+| `X-KB-Signature` | Hex HMAC-SHA256, with the shared signing key (`KB_SIGNING_KEY`), over `"<ts>.<body>"`, or over `"<ts>.<nonce>.<body>"` when you send a nonce. |
+| `X-KB-Nonce` (optional) | A fresh random value per attempt, 8 to 64 characters of `A-Z a-z 0-9 _ -`. |
+
+A signed request is accepted once. The timestamp has one-second resolution, so a retry with the same body in the same second is refused as a replay. Send a new nonce on every attempt. Any refusal for identity, signature, age or replay is a 403 with one message.
+
+```python
+import hashlib, hmac, json, secrets, time
+import httpx
+
+key = b"<shared signing key>"                       # from your secret store, never in code
+body = json.dumps({
+    "user": "<the person you act for>",
+    "question": "<the request, as the user wrote it>",
+    "atlassian_token": {"access_token": "<user's Atlassian OAuth token>", "token_type": "Bearer"},
+}).encode()
+ts, nonce = str(int(time.time())), secrets.token_urlsafe(16)
+sig = hmac.new(key, f"{ts}.{nonce}.".encode() + body, hashlib.sha256).hexdigest()
+r = httpx.post("<app url>/api/read", content=body, headers={
+    "Authorization": "Bearer <Databricks OAuth token of the agent's service principal>",
+    "X-KB-Timestamp": ts, "X-KB-Nonce": nonce, "X-KB-Signature": sig})
+read = r.json()                                      # {"context": {...}, "context_sig": "..."}
 ```
 
-- `--jira-url` can be left out if `ATLASSIAN_URL` is set.
-- `--jql` picks the Jira issues to load.
-- `--space` is the Confluence space key.
-- Add `--incremental` to load only what changed since the last sync.
-- Add `--guard` to publish only if no source shrank by more than 30 percent. Without `--guard`, the build publishes whatever it read.
+**`/api/read` request fields.** `user`, `question`, `atlassian_token` (that user's Atlassian OAuth token; it is on the service's disk only while the request runs), and optionally `previous` (the earlier request in the conversation), `files` (`[{"name", "data_b64"}]`, needs the agent's upload grant) and `agentic` (`true` retries a thin-evidence refusal with other search words, at most 2 extra passes; needs `KB_LLM`).
 
-For a whole setup in one file, copy `intelgraph/examples/intelgraph.toml` and run `intelgraph --config <file> build --guard`. Both examples are described in `intelgraph/README.md`.
+**Response.** `context.status` is `ok` or `refused`. With `ok`, `context.sources` holds `label` (`S1`...), `title`, `url`, `text`, `relevance` and `trust`. `refusal_reason` says why when refused. Also returned: `withheld` (pages a scan quarantined), `masked`, `set_aside` and `trust_note` (outdated-looking pages passed over, and why), `thin_evidence`. The full field list is in `kb-service/deploy/databricks/README.md`.
 
-## Deploy the service to Databricks Apps
+**Then write the answer with your own model, citing `[S1]`, `[S2]`...** and guard it:
 
-Databricks Apps runs a web app inside your Databricks workspace. The deploy files are in `kb-service/deploy/databricks/`. The full guide is `kb-service/deploy/databricks/README.md`. Read it before you start.
-
-1. Build the app folder and the intelgraph package. The script uses the intelgraph source in this repository. To use another copy, set `INTELGRAPH_SRC` to its `src/intelgraph` folder:
-
-   ```bash
-   cd kb-service/deploy/databricks
-   ./build.sh
-   ```
-
-   The script writes `dist/kb-service/` and `dist/intelgraph-wheel/`. It needs `uv` and Python 3.11. If Python 3.11 is missing, the script says to run `uv python install 3.11`.
-
-2. Log in to your workspace with the Databricks CLI:
-
-   ```bash
-   databricks auth login --host https://<your-workspace>
-   ```
-
-3. Check the bundle (the deploy definition in `databricks.yml`):
-
-   ```bash
-   databricks bundle validate -t dev
-   ```
-
-4. Create the one-time setup in the workspace. The deploy README lists each item in its step 3. In short: a secret scope named `kb-service` with the signing key and the list of calling agents, a volume for model files (`kb_assets`), a second volume for the audit copy (`kb_audit`), and your `intelgraph.toml` in the workspace.
-
-5. Deploy the bundle, filling in your own names:
-
-   ```bash
-   databricks bundle deploy -t dev --var catalog=<catalog> --var schema=<schema> --var intelgraph_config=<workspace path to intelgraph.toml>
-   ```
-
-   The dev deploy in `eval/orbit/OBSERVATIONS.md` used `--select apps.kb_service` to deploy the app alone.
-
-6. Run the graph refresh job once. The job is defined in `databricks.yml`, but it has not been run on Databricks yet:
-
-   ```bash
-   databricks bundle run kb_refresh
-   ```
-
-7. Start the app:
-
-   ```bash
-   databricks bundle run kb_service
-   ```
-
-8. Check the app. Open `<your-app-url>/api/health` while signed in to the workspace. The response should show `graph` and `vectors` as `true`. The `agentic` value is `true` only when a model is set.
-
-9. Give each calling agent's service principal (the workspace identity an agent runs as) the `CAN USE` permission on the app. The request format agents must send is in `kb-service/deploy/databricks/README.md`. It is not repeated here.
-
-To turn on agentic search, the deploy README's "Agentic search" section lists the two changes to make.
-
-## Use the question console
-
-The console is the web page at the root of the app, `<your-app-url>/`.
-
-1. Open the app in your browser and sign in to Databricks if asked.
-2. The first time, the page asks you to sign in to Confluence. Click **Sign in to Confluence**. A new tab opens. Approve the request there, then go back to the console and ask again. You do this once. Answers are read under your own Confluence access, so you see only the pages you may see in Confluence.
-3. Type a question and click **Ask**.
-4. Optional: tick **Retry search on thin evidence**. This is agentic search. It is off unless you tick it. It only works if the service has a model set (`KB_LLM`). Otherwise the search runs once.
-5. If the pages do not answer the question, the console refuses. It does not guess.
-6. To sign out of Confluence, click **Sign out of Confluence**.
-
-## Use the graph map
-
-There are two maps.
-
-**On your own machine.** Run the local map from the quick start:
-
-```bash
-intelgraph --db <graph file> ui
+```python
+guard_body = json.dumps({"context": read["context"], "context_sig": read["context_sig"],
+                         "answer": "<your model's answer, every sentence citing a source>"}).encode()
+# sign it the same way, with a new timestamp and nonce, and POST it to /api/guard
+# -> {"status": "answered" | "partial" | "refused", "answer": "...", "refusal_reason": ..., "removed": [...]}
 ```
 
-It runs at `http://127.0.0.1:8740/` and only your machine can reach it. Use `--port` to pick another port. Use `--no-browser` to skip opening a browser.
+Pass `context` and `context_sig` back exactly as received. If the context was changed or was not issued by this service, `/api/guard` answers 400.
 
-**On Databricks.** The map is at `<your-app-url>/map`. It is read-only. Any workspace user who can open the app can see it.
+**Errors.** 403: caller not recognised, signature bad or stale, request replayed, or the policy denies the read. 401 `{"error": "sign_in_required"}`: the user's Atlassian token is missing or expired; send the user through sign-in and retry. 400 from `/api/guard`: altered context.
 
-> **Warning:** the deployed map shows page titles, ticket titles and code structure to every workspace user who can open the app. This is true even when that user has no Confluence access to those pages. Do not put anything in the graph that must stay private from those users.
+**Run your own instance to try it.**
 
-Controls (both maps):
+```sh
+cd kb-service
+KB_SIGNING_KEY=$(python3 -c "import secrets; print(secrets.token_hex(32))") \
+KB_AGENT_PRINCIPALS='{"my-sp":"requirement-agent"}' KB_DATA_DIR=/tmp/kb-try \
+PYTHONPATH=src:../intelgraph/src ../.venv/kb/bin/python -m uvicorn kb.service:create_app --factory --port 8781
+```
 
-- Drag a node to move it. It stays where you drop it. **Unfreeze** releases dropped nodes.
-- Click a node to see its links and its buttons (for example **Impact** and **Path to…**).
-- The deployed map hides **Source**, **Draft tickets** and the other write or review buttons.
-- **Graphs** (top bar) lists every repository with its node count. Pick one to open that repository's own graph in its own browser window, titled with the repository name. Picking it again brings the same window forward. **Open each in its own window** opens all of them; if your browser blocks some pop-ups, the list shows links to open them one by one. In a repository window, search, details and impact stay inside that repository, and a line tells you how many results are in other repositories (open the full graph for those).
+Locally no proxy sets the caller's identity, so send `X-Forwarded-Email: my-sp` yourself; on Databricks the platform sets it. The agent name must have a profile in `kb/agent_kb_layer.py` and a `kb.confluence` `read` entry in the policy file. Use your own key value if your agent needs it (the command above generates one inline and does not show it).
 
-## Generate or audit documentation from code
+---
 
-This tool is for when a documentation page is messy and the code is clear. It is a command-line tool. Nothing calls it, and it never publishes anything. It prints a draft or a list of findings for a person to review.
+## Other tasks
 
-It needs a model. Set `KB_LLM` first. The app's `kb-service/deploy/databricks/kb-service/app.yaml` shows the form, for example `databricks:<endpoint-name>`. A local model also works.
+### Run the tests
 
-Run these from the `kb-service` folder, with `PYTHONPATH=src`:
+Two suites, two environments (`demo.sh` creates `.venv/kb` and `.venv/graph`):
 
-1. Write a page draft from the code:
+```sh
+python3.12 -m venv .venv/kb && .venv/kb/bin/pip install -r kb-service/requirements-dev.txt
+cd kb-service && ../.venv/kb/bin/python -m pytest
 
-   ```bash
-   PYTHONPATH=src python -m kb.docs_from_code document ../orbit-notify/orbit/escalation.py --title "Escalation"
-   ```
+cd .. && python3.12 -m venv .venv/graph && .venv/graph/bin/pip install -e "./intelgraph[all,dev]"
+cd intelgraph && ../.venv/graph/bin/python -m pytest
+```
 
-   Every line in the draft must cite the file it comes from. Lines the check cannot confirm are dropped, and the tool lists them on stderr.
+In an activated environment these are `cd kb-service && pytest` and `cd intelgraph && pytest`. Set `KB_EMBEDDING_BACKEND=hash` to avoid model downloads (the CI file `.github/workflows/tests.yml` skips `tests/test_reranking.py`, which downloads models). If ClamAV is installed its daemon must be running or the service run stops at the start with a message (see troubleshooting). The sample project has its own checks; see `orbit-notify/README.md`.
 
-2. Check an existing page against the code:
+### Build a graph from the command line
 
-   ```bash
-   PYTHONPATH=src python -m kb.docs_from_code audit ../orbit-notify/orbit/escalation.py --page <existing-page.md>
-   ```
+```sh
+python3.12 -m venv .venv/graph && .venv/graph/bin/pip install -e "./intelgraph[all]"
+.venv/graph/bin/intelgraph --db ~/intelgraph-demo.db build --repo orbit-notify=./orbit-notify \
+  --confluence-json eval/orbit/pages.json --jira-json eval/orbit/jira.json --project-keys ORB
+.venv/graph/bin/intelgraph --db ~/intelgraph-demo.db ui          # map at http://127.0.0.1:8740/
+```
 
-   The audit lists statements in the page that the code contradicts. Each finding quotes the code line that proves it.
+Live from Atlassian: export `ATLASSIAN_EMAIL` and `ATLASSIAN_API_TOKEN` (and `ATLASSIAN_URL`, or pass `--jira-url`), then add `--jql '<JQL>' --space <SPACE_KEY>`. `--incremental` loads only what changed. `--guard` publishes only if no source shrank by more than 30 percent. A whole setup in one file: `intelgraph/examples/intelgraph.toml` with `intelgraph --config <file> build --guard`. More in `intelgraph/README.md`.
 
-A run reads at most 24,000 characters of code. Pass fewer files per run if you hit that limit.
+### Deploy to Databricks Apps
 
-## How accuracy was measured and where the results are
+The guide, with what was run and what was not, is `kb-service/deploy/databricks/README.md`. In short: `./build.sh`, `databricks bundle validate`, one-time setup (secret scopes, volumes), `databricks bundle deploy`, a one-time `databricks secrets put-acl` so the app can write the Settings scope, then `databricks bundle run kb_service`. Check `<app url>/api/health` while signed in to the workspace: `graph` and `vectors` should be `true` once a refresh has run.
 
-The main measured results are on a synthetic knowledge base of 914 pages. The questions were written for the test. They were scored once and never used for tuning.
+**Warning:** the deployed map shows page titles, ticket titles and code structure to every workspace user who can open the app, even a user with no Confluence access to those pages. Do not put anything in the graph that must stay private from those users. Console answers are different: they are read under the asking person's own Confluence sign-in.
 
-- Right evidence was retrieved for 39 of 40 questions.
-- The final answer was correct for 33 of 40 questions.
-- All 10 unanswerable questions were refused.
+### Generate or audit documentation from code
 
-An earlier, harder question set scored 17 of 40 before pages were chosen by meaning, and 31 of 40 after. That set was then used for tuning, so treat its later score as a tuned score.
+A command-line tool. Nothing calls it and it never publishes: it prints a draft or a list of findings for a person to review. It needs a model (`KB_LLM`). Run from `kb-service` with `PYTHONPATH=src`:
 
-Agentic search gave no measurable gain in testing, once pages were also chosen by meaning.
+```sh
+PYTHONPATH=src python -m kb.docs_from_code document ../orbit-notify/orbit/escalation.py --title "Escalation"
+PYTHONPATH=src python -m kb.docs_from_code audit ../orbit-notify/orbit/escalation.py --page <existing-page.md>
+```
 
-Nothing has been measured on real company content.
+Every line of a draft must cite its file; lines the check cannot confirm are dropped and listed on stderr. The audit lists statements the code contradicts, each quoting the code line. A run reads at most 24,000 characters of code.
 
-Where to look:
+---
 
-- `eval/heldout5.json` is the blind question set behind the first results. The checker files sit next to it as `eval/heldout5_check.py`.
-- `eval/heldout4.json` is the harder set.
-- `eval/orbit/OBSERVATIONS.md` lists what was measured, what changed, and what is still open. Read it before you quote any figure.
+## Troubleshooting
+
+| What you see | Cause | What to do |
+|---|---|---|
+| Every page is "withheld by security scans", with findings like `clamscan exited 2` or "could not connect to clamd" | ClamAV is installed but its daemon (`clamd`) is not running. The scan fails closed, so no page passes. | Start it (macOS Homebrew: `clamd --config-file=/opt/homebrew/etc/clamav/clamd.conf`), or run without ClamAV so the built-in check is used. `demo.sh` does the second automatically when it finds ClamAV installed but not answering, and prints a note. The built-in check only looks for the standard antivirus test string; it is a stand-in, not protection. |
+| The tests stop at the start with "ClamAV is installed but the clamd daemon is not running" | Same cause. | Start `clamd`, or make `clamdscan` and `clamscan` unavailable on `PATH` for the run. |
+| The console shows evidence but says no answer was written ("KB_LLM is not set...") | No model is set. | Set `KB_LLM` (part A). On Databricks it is set in `databricks.yml`. |
+| "The model call failed, so no answer was written. The evidence found is shown." | The model endpoint did not answer (not running, no permission, wrong name). | Check the endpoint is ready and `KB_LLM` names it. The evidence is still valid. |
+| Build says "save a GitHub token first: building needs one, even for public repositories" | A GitHub source is saved but no GitHub token. | Save a token with read access on the GitHub step, then build again. |
+| Build says "connect at least one source first" | Nothing is saved yet. | Complete step 1 and at least one of steps 2 to 4. |
+| Save says "save the Atlassian account first: Confluence and Jira both use it" | Confluence or Jira saved before the account. | Save step 1 first. |
+| Settings buttons answer "only admins can change sources" | Your sign-in is not in `KB_ADMINS`, or the request lacked the page's header. | Add your sign-in name to `KB_ADMINS` and restart; use the page, not a hand-made request. |
+| Build button unavailable: "the refresh job is not deployed" | On Databricks `KB_REFRESH_JOB_ID` is not set to a number. | Deploy the bundle (it sets it from the job resource). |
+| The console shows **Sign in to Confluence** | You have no valid Confluence sign-in. | Click it, approve in the new tab, return. If it asks again after an approval, try once more; sign-ins also expire. |
+| Console or API answers "refused" with "evidence gate: best passage relevance 0.xx < 0.3" | No passage scored high enough. This is the intended refusal. | Reword with terms the pages use, or accept that the pages do not hold the answer. |
+| "...the request asks about X, which no cleared passage contains" | The setting or identifier you named is on no page that was read. | Check its exact spelling; check the page is in a connected space. |
+| `/api/health` shows `"malware_scanner": "heuristic (ClamAV unavailable)"` | No ClamAV on this machine (always the case on Databricks Apps today). | Expected. See the deploy README on the security decision. |
+| `/api/health` shows `graph: false` or `vectors: false` | No graph or vectors published yet. | Run a build (Settings or the job). Until then the service uses keyword search alone. |
+| A signed API call returns 403 | Unknown caller, wrong signature, a timestamp more than 300 seconds off, or a replayed request. | Check the key, the clock, and that every retry has a new nonce. |
+
+---
 
 ## Known limits and open items
 
-- There is no settings page in the browser for connecting GitHub, Jira or Confluence. Sources are set in a configuration file, and credentials are stored as secrets.
-- The scheduled job that rebuilds the graph is in the bundle, but it has not been run on Databricks.
-- When a correct page and an outdated page both exist, nothing yet tells the system which one to trust.
-- Malware scanning on Databricks uses a simpler built-in check. The ClamAV scanner is not available there.
-- The deployed map shows titles and code structure to every workspace user who can open the app (see above).
-- Agentic search is off unless you turn it on. It needs a model.
-- Accuracy has been measured only on synthetic data.
+- Accuracy has been measured only on a lab knowledge base, not on real company content (see `docs/solution.html` and `eval/orbit/OBSERVATIONS.md`).
+- Not yet proven on Databricks: a console question end to end, a build from Settings with real tokens, a run of the refresh job, Test connection against a real Atlassian site.
+- When a correct page and an outdated one both exist, the page-trust check sets aside pages that look outdated (title markers, labels, same-title pages, stale code). Two pages that both look clean but disagree are not told apart.
+- The Confluence page read does not return labels today, so the label signal of page trust is unused.
+- Malware scanning on Databricks uses the built-in check; the ClamAV scanner is not available there.
+- Agentic search is off unless a model is set and the caller asks for it, and it gave no measurable gain in testing.
+- The deployed map shows titles and code structure to every user who can open the app.
 
 ## Where things live
 
 | Path | What it is |
 |---|---|
-| `kb-service/src/kb/service.py` | The service: the signed API for agents, and the app setup |
-| `kb-service/src/kb/web_console.py` | The question console (`/`) and its Confluence sign-in |
-| `kb-service/src/kb/web_map.py` | The read-only map page (`/map`) |
-| `kb-service/src/kb/agentic.py` | Agentic search: the optional retry |
-| `kb-service/src/kb/docs_from_code.py` | Documentation from code: `document` and `audit` |
-| `kb-service/tests/` | The service tests |
-| `kb-service/requirements.txt` | Python packages for the service |
-| `kb-service/requirements-dev.txt` | Everything the tests need (installs the files above and the Databricks ones) |
-| `kb-service/data/zerotrust_policy.json` | Which agents may read what (the only file kept in `data/`) |
-| `kb-service/deploy/databricks/` | Deploy files: `build.sh`, `databricks.yml`, `README.md` |
-| `kb-service/deploy/databricks/kb-service/app.yaml` | App settings (`KB_LLM`, `KB_EMBEDDING_BACKEND`, and others) |
-| `kb-service/deploy/databricks/jobs/` | The refresh job's scripts |
-| `intelgraph/src/intelgraph/cli.py` | The `intelgraph` command and its options |
-| `intelgraph/src/intelgraph/build.py` | The build steps |
-| `intelgraph/src/intelgraph/ui.py` | The local map (`intelgraph ui`) |
-| `intelgraph/src/intelgraph/server.py` | The team server (`intelgraph central`) |
-| `intelgraph/examples/` | Example configuration files (`intelgraph.toml`, `agents-local.toml`) |
-| `intelgraph/tests/` | The intelgraph tests |
-| `orbit-notify/` | A small fictional project used as test material |
-| `eval/` | Question sets, checkers, test runners and recorded results |
-| `eval/orbit/OBSERVATIONS.md` | What was measured and what is still open |
+| `kb-service/src/kb/service.py` | The service: signed API, app setup |
+| `kb-service/src/kb/agent_kb_layer.py` | The read and guard pipeline |
+| `kb-service/src/kb/web_console.py`, `console.html` | The question console |
+| `kb-service/src/kb/web_settings.py`, `settings_store.py`, `settings_probe.py`, `settings_build.py`, `settings.html` | The Settings page |
+| `kb-service/src/kb/web_map.py` | The read-only map in the service |
+| `kb-service/src/kb/page_trust.py` | Outdated-page detection |
+| `kb-service/src/kb/grounding.py` | The evidence gate and the answer guard |
+| `kb-service/src/kb/agentic.py`, `docs_from_code.py` | Agentic search; documentation from code |
+| `kb-service/data/zerotrust_policy.json` | Which agent may do what |
+| `kb-service/deploy/databricks/` | Bundle (`databricks.yml`), `build.sh`, jobs, deploy guide |
+| `intelgraph/src/intelgraph/` | The graph builder (`cli.py`, `build.py`, `confluence.py`, `jira.py`, `github.py`, `remote.py`, `gitlog.py`, `link.py`, `locate.py`, `ui.py`) |
+| `orbit-notify/` | The fictional sample project |
+| `eval/` | Question sets, checkers, recorded results; `eval/orbit/OBSERVATIONS.md` |

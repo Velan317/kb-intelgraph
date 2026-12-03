@@ -1,14 +1,14 @@
-# KB service — Requirement Agent Knowledge Base
+# KB service
 
-The knowledge base (KB) that powers retrieval for the client's Requirement Agent. It ingests source documents (Jira, Confluence, code repos), scans them for threats, understands and organizes their content, makes them searchable, and serves that search to the agent through a zero-trust gateway — with every step logged to a tamper-evident audit trail.
+A knowledge-base service for AI agents. For a question it picks pages (graph first, then meaning, then keyword search), reads them live from Confluence under the asking user's own sign-in, scans them for threats, ranks passages, refuses when the evidence is thin, and checks the answer sentence by sentence. Callers pass a zero-trust gateway and every step is logged to a tamper-evident audit trail. It deploys as a Databricks App.
 
-This document is written to stand on its own: if you're reading this without the person who built it in the room, you should be able to explain what it does, what's real versus prototype, and what's left before it's production.
+For the whole picture start at the repository `README.md` and `docs/solution.html`. This file is the module-level reference. Some tables below are older than the current code; where they disagree with `docs/HOW_TO_USE.md`, `docs/solution.html` or `deploy/databricks/README.md`, those win.
 
 ---
 
 ## 1. The one-paragraph version
 
-Nine pipeline stages (M1–M9, numbered after the architecture diagram this was built from) take a raw document and turn it into something an AI agent can search: ingest → scan for threats → store → classify & chunk → organize & index → embed → retrieve → *(generate an answer — not built yet)* → govern. A separate zero-trust security layer sits between the agent and the search index, so every query is cryptographically authenticated and authorized, not just trusted because it's "inside the network." All of it is real, tested code — but it currently runs against **local stand-ins** for the production Databricks services (Vector Search, Lakebase) it's designed to plug into, because this development machine has no live Databricks workspace connected yet.
+Nine pipeline stages (M1–M9, numbered after the architecture diagram this was built from) take a raw document and turn it into something an AI agent can search: ingest → scan for threats → store → classify & chunk → organize & index → embed → retrieve → generate an answer (a model writes it; the answer guard checks it) → govern. A separate zero-trust security layer sits between the agent and the search index, so every query is cryptographically authenticated and authorized, not just trusted because it's "inside the network." All of it is real, tested code. The service has been deployed as an app to a Databricks dev workspace (2026-11-30 and 2026-12-02). Vector Search and Lakebase are still local stand-ins or unproven there; see `deploy/databricks/README.md` for what has and has not run.
 
 ---
 
@@ -16,25 +16,25 @@ Nine pipeline stages (M1–M9, numbered after the architecture diagram this was 
 
 | Stage | What it does | Status |
 |---|---|---|
-| M1 — Ingestion | Pulls documents from Jira, Confluence, Git | ✅ Built & tested (fixture data — no live connectors yet) |
+| M1 — Ingestion | Pulls documents from Jira, Confluence, Git | ✅ Built & tested. At question time pages are fetched live from Confluence through the Atlassian MCP server; Jira, Confluence and GitHub are read at graph-build time by intelgraph |
 | M2 — Security Validation | Malware, exploit, DLP, prompt-injection scanning | ✅ Built & tested (real ClamAV antivirus engine) |
 | M3 — Bronze Storage | Stores cleared documents; routes flagged ones to a review queue | ✅ Built & tested (local files; Delta table version exists, untested against a live workspace) |
 | M4 — Understanding | Classifies documents, splits them into chunks, extracts entities | ✅ Built & tested |
 | M5 — Organization | Hashes, partitions, builds the keyword (BM25) search index | ✅ Built & tested |
 | M1 — Uploaded files | Session-only PDF/DOCX/TXT uploads searched alongside Confluence, cited by file and page | ✅ Built & tested (2026-11-17). `kb/file_intake.py` mirrors agent-kit's intake rules (true type, no macros/encryption/zip bombs) plus per-page text and remote-template refusal; then ClamAV + exploit scan on raw bytes, DLP + injection scan on extracted text. Scanned PDFs (no text layer) are refused — no OCR |
 | M4 — chunk sizing | Paragraph chunks bounded 250–1,500 chars; headings merge into their body; fenced code kept whole | ✅ Built & tested (2026-11-17) |
-| M6 — Embedding & Storage | Turns chunks into searchable vectors | ✅ Real semantic model available (`KB_EMBEDDING_BACKEND=local`: bge-small-en-v1.5, run on-machine, no content leaves it). Default stays the hash stand-in so tests run offline. Not the approved production endpoint (CR-12 open) |
+| M6 — Embedding & Storage | Turns chunks into searchable vectors | ✅ Real semantic model available (`KB_EMBEDDING_BACKEND=local`: bge-small-en-v1.5, run on-machine, no content leaves it). Default stays the hash stand-in so tests run offline. On Databricks the model that writes answers is a hosted serving endpoint set by `KB_LLM` |
 | M7 — Retrieval | Answers a search query by combining keyword + vector search, then a cross-encoder re-ranks the shortlist | ✅ Built & tested; re-ranker (ms-marco-MiniLM, local) returns absolute 0–1 relevance |
-| M8 — Generation | The agent actually writing an answer using an LLM | ✅ Built with a **local** LLM (Ollama, qwen2.5:7b-instruct — nothing leaves the machine), behind 4 hallucination controls: evidence gate → cite-every-sentence prompt → per-sentence verification (citation, verbatim literals, judge) → enforcement (unsupported removed + disclosed, or refuse). The approved production model (CR-12) is still open; it swaps into `kb.generation.chat()` |
+| M8 — Generation | The agent actually writing an answer using an LLM | ✅ Built with a **local** LLM (Ollama, qwen2.5:7b-instruct — nothing leaves the machine), behind 4 hallucination controls: evidence gate → cite-every-sentence prompt → per-sentence verification (citation, verbatim literals, judge) → enforcement (unsupported removed + disclosed, or refuse). The model is chosen by `KB_LLM` (`databricks:<serving endpoint>`, or the local Ollama model); it is called through `kb.generation.chat()` |
 | M9 — Governance | Audit logging, cache invalidation, dependency tracking | ✅ Built & tested |
 | Zero-Trust Gateway | Authenticates/authorizes every agent query to the KB | ✅ Built & tested |
-| Databricks/Lakebase integration | Real production backends for the above | ⚠️ Deployed as an app to a Databricks dev workspace (2026-11-30); the scheduled refresh job has not run there yet |
+| Databricks/Lakebase integration | Real production backends for the above | ⚠️ Deployed as an app to a Databricks dev workspace (2026-11-30, whole bundle 2026-12-02); the refresh job was created there and has not run |
 
 **Accuracy:** no figures are quoted in this README. Results are in `eval/` in this repository (open observations in `eval/orbit/OBSERVATIONS.md`).
 
-**Test suite: 293 tests, all passing** (2026-11-30, `KB_EMBEDDING_BACKEND=hash PYTHONPATH=src pytest tests`; the ClamAV tests need `clamd` running; the model tests download ~150 MB of local models once). Every module has a runnable self-check in addition to its test file.
+**Test suite:** run `cd kb-service && pytest` (the suite grows; 273 passed on 2026-11-30 and the run on a fresh checkout is the authority). If ClamAV is installed its daemon `clamd` must be running, or the run stops with a message; the model tests download about 150 MB of local models once unless `KB_EMBEDDING_BACKEND=hash` is set. Every module has a runnable self-check in addition to its test file.
 
-**What would make a manager nervous, said plainly:** the Databricks side has run only as an app in a dev workspace, and nothing here has touched a real LLM. It's a fully working, well-tested *design proof* — the logic, the security model, and the interfaces are real and would plug into production Databricks services with a backend swap, not a rewrite. But "runs on my laptop against fixture data" and "runs in production against the client's real documents" are two different claims, and only the first one is true today.
+**What would make a manager nervous, said plainly:** the Databricks side has run only as an app in a dev workspace; a console question answered end to end there, a graph build started from the Settings page with real tokens, and a run of the refresh job have not been seen. Accuracy has been measured only on a lab knowledge base, not on real company content. "Runs on a laptop and in a dev workspace" and "runs in production against real documents" are two different claims, and only the first is true today.
 
 ---
 
@@ -43,7 +43,7 @@ Nine pipeline stages (M1–M9, numbered after the architecture diagram this was 
 ```mermaid
 flowchart TB
     subgraph M1["M1 — Ingestion"]
-        A["Jira / Confluence / Git\n(fixture data today)"]
+        A["Jira / Confluence / Git\n(graph build) + live Confluence fetch"]
     end
     subgraph M2["M2 — Security Validation"]
         B["Malware (ClamAV) · Exploit · DLP · Prompt-injection scan"]
@@ -68,7 +68,7 @@ flowchart TB
         H{"Certificate check\n+ authorization policy"}
     end
     subgraph M8["M8 — Generation (agent)"]
-        I["NOT BUILT\nblocked on LLM decision"]
+        I["Model writes the answer\n+ answer guard checks it"]
     end
     subgraph M9["M9 — Governance"]
         J["Tamper-evident audit log\nDependency cascade\nResponse cache"]
@@ -99,11 +99,11 @@ This is the most important section for understanding what you're actually lookin
 | Threat scanning (M2) | A real antivirus engine (ClamAV, 3.6M+ signatures), real recursive zip-bomb detection, real credential-leak patterns (AWS/GitHub/Slack keys, JWTs, credit cards); the entropy check skips readable URL slugs (it was quarantining most real Confluence pages on citation links) | Prompt-injection detection is pattern-matching, not a real defense against a determined attacker — that needs an AI-based classifier, a separate future project |
 | Audit trail (M9) | A real cryptographic hash chain (tamper-evident) with optional digital signing | Currently a local file — production would write this to Databricks' Lakebase database |
 | Zero-trust security | Real certificate-based identity verification (the same cryptographic standard, SPIFFE, that companies like Google use internally), real access-control policy, real revocation | Runs as one program on one machine — a real deployment needs the search index to be a genuinely separate, network-isolated service, not code in the same process |
-| Vector search (M6) | Real, correct search logic (ranking, filtering, combining with keyword search) | The "AI understanding" of document meaning is currently a mathematical stand-in (word-overlap hashing), not a real language-understanding AI model — swapping in a real one is a backend change, not a rewrite, but it hasn't happened because no AI model has been approved for this project yet |
-| Databricks/Lakebase modules | Real code, written against Databricks' actual published documentation and verified against the real software libraries | Deployed as an app to a Databricks dev workspace (2026-11-30). The scheduled job has not run there yet |
+| Vector search (M6) | Real, correct search logic (ranking, filtering, combining with keyword search), and a real embedding model (`KB_EMBEDDING_BACKEND=local`) | The default `hash` backend is a word-overlap stand-in so tests run offline. Vectors are stored in a local SQLite file, not in Databricks Vector Search |
+| Databricks/Lakebase modules | Real code, written against Databricks' actual published documentation and verified against the real software libraries | Deployed as an app to a Databricks dev workspace (2026-11-30, whole bundle 2026-12-02). The scheduled job has not run there yet |
 | Scale | Tested and correct at the scale of a small pilot (tens of thousands of documents) | Not yet tested at "hundreds of millions of documents" scale — that requires the real Databricks backends above, not more work on this code |
 
-**The short version to repeat to your manager:** the *design* is production-grade and the *logic* is genuinely tested. The *infrastructure it's meant to run on* hasn't been connected yet, and one piece (the AI model itself) is still waiting on a company-wide decision outside this team's control.
+**The short version:** the logic is tested locally. The infrastructure it is meant to run on has been touched only in a dev workspace, and several paths there are unproven (see `deploy/databricks/README.md`).
 
 ---
 
@@ -136,7 +136,7 @@ src/kb/
 ├── fixtures/                                     Sample test documents (safe, synthetic)
 └── metrics.py, generate_dashboard.py             Pipeline health dashboard generator
 
-tests/            One test file per module — 293 tests (2026-11-30)
+tests/            One test file per module
 requirements.txt  Core dependencies
 requirements-dev.txt   Installs everything the tests import (run `pip install -r requirements-dev.txt`)
 requirements-databricks.txt   Only needed once a real Databricks workspace exists
@@ -150,9 +150,9 @@ requirements-databricks.txt   Only needed once a real Databricks workspace exist
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
 
-# run everything (set KB_EMBEDDING_BACKEND=hash and PYTHONPATH=src as in docs/HOW_TO_USE.md)
+# run everything (pytest.ini sets the import path; KB_EMBEDDING_BACKEND=hash avoids model downloads)
 # if ClamAV is installed, start clamd first or the run stops with a message
-pytest tests/ -v
+KB_EMBEDDING_BACKEND=hash pytest tests/ -v
 
 # run any module's own self-check directly, e.g.
 PYTHONPATH=src python src/kb/security_validation.py
@@ -167,25 +167,9 @@ PYTHONPATH=src python src/kb/generate_dashboard.py
 
 ---
 
-## 8. What's next, in priority order
+## 8. What's next
 
-1. **Get real Databricks workspace credentials** — unblocks testing everything in `databricks/` against a live environment instead of just verifying it against documentation.
-2. **Resolve the LLM decision** — M8 (the actual answer-generation step) can't be built until the company decides which AI model the agent uses.
-3. **Real embedding model** — once an LLM/embedding provider is approved, swap it in for the current hash-based stand-in; the interface is already built for this.
-
----
-
-## Client-facing deliverables
-
-The presentation, cost analysis, architecture rationale, security/governance notes, POC evidence, and both a static and an animated architecture diagram live in [`deliverables/`](deliverables/) — built alongside this engineering repo, not a substitute for reading the code:
-
-- [`presentation.pptx`](deliverables/presentation.pptx) — the slide deck version of this README
-- [`architecture_overview.html`](deliverables/architecture_overview.html) — one-page visual summary
-- [`flowchart_animated.html`](deliverables/flowchart_animated.html) — the pipeline, animated
-- [`architecture_rationale.md`](deliverables/architecture_rationale.md) — *why* each design choice was made, not just what it does
-- [`cost_analysis.md`](deliverables/cost_analysis.md) — scaling, maintenance, and zero-maintenance path, with measured vs. reference vs. pending numbers clearly separated
-- [`security_governance.md`](deliverables/security_governance.md) — distilled for a security/compliance reviewer
-- [`poc_notes.md`](deliverables/poc_notes.md) — what "working" means here and how to see it run
+See "Known limits and open items" in `docs/solution.html` and `eval/orbit/OBSERVATIONS.md`. In short: prove a console answer, a Settings-driven build and the refresh job on Databricks; tell two clean-looking but disagreeing pages apart; measure on real content.
 
 ---
 
