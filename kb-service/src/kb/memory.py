@@ -32,7 +32,7 @@ Scope and safety:
   (drop_stale) - memory never outlives its evidence.
 - Recalled memory is a hint for the agent, never a citable source: answers
   are still grounded in, and cited to, live sources.
-- Default store is in-memory (CR-08: no Confluence content persisted). A
+- Default store is in-memory (data residency: no Confluence content persisted). A
   file path makes it durable - opt-in, once data residency allows it.
 - The audit log gets hashes and counts only, never question/answer text.
 

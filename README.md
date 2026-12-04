@@ -73,6 +73,7 @@ Not yet proven:
 - A run of the `kb-refresh` job. In a development target its schedule is paused, and it has never run.
 - Accuracy on real company content. Nothing has been measured on any.
 - Telling apart two pages that both look clean but disagree.
-- Reading tickets live from Jira (the sample uses a file).
+- Reading tickets live from Jira (the sample uses a file). More broadly, a graph build that reads Jira and Confluence live from a site: the sample builds from files.
+- Mapping of pull requests: no GitHub repository with pull requests has been built into a graph.
 
 Client documents, credentials, logs, databases and model files are not part of this repository.

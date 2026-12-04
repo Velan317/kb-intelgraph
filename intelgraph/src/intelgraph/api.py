@@ -95,7 +95,7 @@ class App:
         f = self.store.node(a["id"])
         if not query.allowed(f) or f["kind"] != "feature":
             raise KeyError(a["id"])
-        return {"id": a["id"], "card": self.store.card(a["id"]) or ""}
+        return {"id": a["id"], "card": cards.card_for(self.store, a["id"])}
 
     def _get_search(self, a, u):
         return self.view().search(a.get("q", ""), a.get("repo") or None)

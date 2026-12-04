@@ -1,8 +1,8 @@
 """Pre-embed the ORBIT test pages exactly as the pre-embed job would (same connector, same passages)."""
 import asyncio, json, os, sys
 from pathlib import Path
-O = Path.home() / "Projects/kb-intelgraph-eval/orbit"
-sys.path.insert(0, str(Path.home() / "Projects/sow2-engagement-repo/src"))
+O = Path.home() / "Projects/kb-intelgraph/eval/orbit"
+sys.path.insert(0, str(Path.home() / "Projects/kb-intelgraph/kb-service/src"))
 os.environ["KB_EMBEDDING_BACKEND"] = "local"; os.environ["KB_VECTOR_DB"] = str(O / "vectors.db"); os.environ["KB_NONINTERACTIVE"] = "1"
 from kb.confluence_connector import fetch_by_ids
 from kb.precompute import warm

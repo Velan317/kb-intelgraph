@@ -1,4 +1,4 @@
-cd $HOME/Projects/kb-intelgraph-eval; cat > build_heldout.py <<'EOF'
+cd $HOME/Projects/kb-intelgraph/eval; cat > build_heldout.py <<'EOF'
 import json,os
 KB='lab/hw-kb-rag-lab/knowledge_base/'
 meta={p['id']:p for p in json.load(open(KB+'manifest.json'))['pages']}

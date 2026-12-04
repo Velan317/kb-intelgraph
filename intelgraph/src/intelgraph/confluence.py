@@ -118,6 +118,7 @@ def load(store: Store, pages: list[dict], base_url: str = "", projects: set[str]
                        last_changed_by=(p.get("version") or {}).get("authorName") or (p.get("version") or {}).get("authorId", ""),
                        last_changed_at=(p.get("version") or {}).get("createdAt", ""),
                        url=f"{base_url.rstrip('/')}/wiki{webui}" if base_url and webui else "")
+        store.db.execute("DELETE FROM edges WHERE src=? AND rel IN ('child_of','specifies')", (pid,))  # a re-sync replaces them
         if p.get("parentId"):
             store.add_node(f"conf:{p['parentId']}", "page", str(p["parentId"]), stub=True)
             store.add_edge(pid, f"conf:{p['parentId']}", "child_of")

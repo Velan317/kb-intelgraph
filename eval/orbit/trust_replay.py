@@ -7,7 +7,7 @@ Pages: eval/orbit/pages.json (the export; it already holds the three messy pages
 The fake fetch hands the layer the 5 pages whose words overlap the question most, a stand-in for the graph +
 search pick. "before" runs the same read with the trust step switched off. Without --llm only the evidence is
 compared (which pages supplied passages): not an accuracy number. With --llm (KB_LLM set) the answer is written
-and guarded as in live.py. Loads the local cross-encoder: run it through ~/Projects/kb-intelgraph-eval/runlock.sh.
+and guarded as in live.py. Loads the local cross-encoder: run it through ~/Projects/kb-intelgraph/eval/runlock.sh.
 """
 import asyncio
 import json

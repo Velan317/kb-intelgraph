@@ -10,6 +10,23 @@ import urllib.parse
 import urllib.request
 
 
+class _SameHostRedirect(urllib.request.HTTPRedirectHandler):
+    """Follow redirects, but never carry credentials to a different host or scheme."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new is not None:
+            a, b = urllib.parse.urlsplit(req.full_url), urllib.parse.urlsplit(newurl)
+            if (a.scheme, a.hostname, a.port) != (b.scheme, b.hostname, b.port):
+                for h in ("Authorization", "Cookie"):
+                    new.headers.pop(h, None)
+                    new.unredirected_hdrs.pop(h, None)
+        return new
+
+
+OPENER = urllib.request.build_opener(_SameHostRedirect)
+
+
 def request(method: str, url: str, params: dict | None = None, headers: dict | None = None,
             body: dict | list | None = None, retries: int = 3, strip_xssi: bool = False, timeout: int = 60):
     if params:
@@ -19,7 +36,7 @@ def request(method: str, url: str, params: dict | None = None, headers: dict | N
     req = urllib.request.Request(url, data=data, method=method, headers=hdrs)
     for attempt in range(retries):
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
+            with OPENER.open(req, timeout=timeout) as resp:
                 raw = resp.read().decode("utf-8", "replace")
                 if strip_xssi and raw.startswith(")]}'"):  # Gerrit prefixes JSON to stop XSSI
                     raw = raw[4:]

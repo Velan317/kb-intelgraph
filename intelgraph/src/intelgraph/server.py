@@ -41,6 +41,22 @@ def _token(scope_headers: dict, cookies: dict) -> tuple[str, bool]:
     return cookies.get("ig_token", ""), True
 
 
+async def _read(request: Request, limit: int) -> bytes | None:
+    """The body, or None if it exceeds `limit`: counted as it streams, so a lying or missing
+    Content-Length (chunked upload) cannot make the server buffer an unbounded body."""
+    try:
+        if int(request.headers.get("content-length") or 0) > limit:
+            return None
+    except ValueError:
+        return None
+    body = b""
+    async for chunk in request.stream():
+        body += chunk
+        if len(body) > limit:
+            return None
+    return body
+
+
 def create_app(cfg: dict, start_jobs: bool = True) -> Starlette:
     users = Users(cfg["server"].get("users"), os.environ.get("INTELGRAPH_TOKEN", ""))
     if not users.enabled():
@@ -72,10 +88,11 @@ def create_app(cfg: dict, start_jobs: bool = True) -> Starlette:
             if by_cookie and request.headers.get("x-intelgraph") != "1":  # cookie auth: block cross-site forms
                 return JSONResponse({"error": "missing X-Intelgraph header"}, 403)
             limit = MAX_TRACE if path == "/api/traces" else MAX_BODY
-            if int(request.headers.get("content-length") or 0) > limit:
+            raw = await _read(request, limit)
+            if raw is None:
                 return JSONResponse({"error": "body too large"}, 413)
             try:
-                args = json.loads(await request.body() or b"{}")
+                args = json.loads(raw or b"{}")
             except json.JSONDecodeError:
                 return JSONResponse({"error": "body must be JSON"}, 400)
             if not isinstance(args, dict):
@@ -93,9 +110,9 @@ def create_app(cfg: dict, start_jobs: bool = True) -> Starlette:
         return Response(json.dumps(out, default=str), media_type="application/json")
 
     async def hook(request: Request) -> Response:
-        if int(request.headers.get("content-length") or 0) > MAX_BODY:
+        body = await _read(request, MAX_BODY)
+        if body is None:
             return JSONResponse({"error": "body too large"}, 413)
-        body = await request.body()
         code, out = webhooks.handle(request.path_params["source"], dict(request.headers), body,
                                     dict(request.query_params), cfg, jobs)
         return JSONResponse(out, code)

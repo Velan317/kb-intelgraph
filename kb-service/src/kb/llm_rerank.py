@@ -7,7 +7,7 @@ states the answer, 0 = unrelated. Scores become 0-1 relevance, so the evidence g
 
 On by KB_RERANKER=llm:<serving endpoint>; auth is the Databricks SDK default (app service principal on
 Apps, DATABRICKS_CONFIG_PROFILE locally). Content goes to a model inside the client's own workspace
-(CR-08); which endpoint is approved is CR-12. Any failure falls back to the local cross-encoder.
+(data residency); which endpoint is approved is a separate decision. Any failure falls back to the local cross-encoder.
 """
 from __future__ import annotations
 

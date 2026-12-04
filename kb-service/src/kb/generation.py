@@ -1,8 +1,8 @@
 """M8 — Generation: answer a requirement question from retrieved sources only.
 
 Runs a local LLM through Ollama (default qwen2.5:7b-instruct on this
-machine) — no content leaves the machine, so CR-08 holds. The approved
-production model (CR-12 open) replaces `chat()`; callers don't change.
+machine) — no content leaves the machine, so the data-residency constraint holds. The approved
+production model (approval pending) replaces `chat()`; callers don't change.
 
 Hallucination control is layered, never trusted to the prompt alone
 (defense-in-depth rule): this module is layer 2 of 4.

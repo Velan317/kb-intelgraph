@@ -1,12 +1,12 @@
 """Locally-run semantic models for M6 (embedding) and M7 (re-ranking).
 
 Both run in-process on CPU via ONNX Runtime (fastembed) — no API call, so no
-document content leaves the machine (CR-08: real content stays out of any
+document content leaves the machine (data residency: real content stays out of any
 external LLM/embedding call). Model weights are downloaded once from Hugging
 Face and cached under KB_MODEL_CACHE (default ~/.cache/kb-models).
 
 These are a real, working stand-in for the production embedding/re-ranking
-endpoint, not the approved one: once a model is approved (CR-12), swap the
+endpoint, not the approved one: once a model is approved (model approval), swap the
 two loaders below for that endpoint — callers only see `embed_*`/`rerank`.
 
     # ponytail: loaded lazily once per process (~1-2 s each); fine for one
@@ -59,7 +59,7 @@ BATCH = 16
 
 
 # Passage vectors by text hash: a page read again embeds nothing. float32 arrays, ~1.6 KB each,
-# so the cap is ~30 MB. Process memory only, nothing written to disk (CR-08).
+# so the cap is ~30 MB. Process memory only, nothing written to disk (data residency).
 # ponytail: per-process LRU; a shared vector store (AI Search) replaces it when agents scale out.
 VECTOR_CACHE = 20_000
 _vectors: OrderedDict[bytes, array] = OrderedDict()
@@ -69,7 +69,7 @@ _vectors: OrderedDict[bytes, array] = OrderedDict()
 def _vector_db() -> sqlite3.Connection | None:
     """KB_VECTOR_DB: a file that keeps passage vectors across processes, filled ahead of time by
     kb.precompute when pages change. Unset (default): memory only. Vectors are derived from page
-    text, so the file must live inside the client environment (CR-08) - in production, a
+    text, so the file must live inside the client environment (data residency) - in production, a
     Delta/AI Search index; this SQLite file is the local stand-in."""
     path = os.environ.get("KB_VECTOR_DB")
     if not path:

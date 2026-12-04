@@ -20,7 +20,10 @@ def read(repo: Path, max_commits: int = 5000) -> list[dict]:
     )
     if proc.returncode != 0:
         raise RuntimeError(f"git log failed in {repo}: {proc.stderr.strip()}")
-    return parse(proc.stdout)
+    commits = parse(proc.stdout)
+    for c in commits:  # files still in the checkout: load() gives the ones with no node (YAML, config) a node
+        c["exists"] = [f for f in c["files"] if (repo / f).is_file()]
+    return commits
 
 
 def parse(out: str) -> list[dict]:
@@ -49,6 +52,8 @@ def load(store: Store, commits: list[dict], name: str, projects: set[str]) -> in
         store.add_node(cid, "commit", c["subject"], text=f"{c['subject']}\n{c['body']}", acl=acl,
                        repo=name, sha=c["sha"], author=c["author"], date=c["date"])
         for f in c["files"]:
+            if not store.node(f"file:{name}:{f}") and f in c.get("exists", ()):
+                store.add_node(f"file:{name}:{f}", "file", f, text=f, acl=acl, repo=name, source_file=f)
             if store.node(f"file:{name}:{f}"):
                 store.add_edge(cid, f"file:{name}:{f}", "touches")
         for key in keys_in(f"{c['subject']} {c['body']} {c['refs']}", projects):

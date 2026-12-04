@@ -9,8 +9,8 @@ chosen by KB_EMBEDDING_BACKEND:
   token-overlap similarity only (won't know "auth" and "login" are related).
   Kept as the default so the test suite stays offline and deterministic.
 - `local`: a real semantic embedding model run on-machine (kb.local_models,
-  bge-small-en-v1.5) — no content leaves the machine, so CR-08 holds. Not the
-  approved production endpoint (CR-12 still open); that swap happens inside
+  bge-small-en-v1.5) — no content leaves the machine, so the data-residency constraint holds. Not the
+  approved production endpoint (model approval still open); that swap happens inside
   kb.local_models, invisible to callers.
 
 Vector store here is in-memory only, not file-persisted — nothing yet needs

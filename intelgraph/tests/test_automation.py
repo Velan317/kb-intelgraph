@@ -281,3 +281,23 @@ def test_ui_one_graph_per_repository(tmp_path):
     info = v.node("file:alpha:main.py", "alpha")
     assert info["outside"] == 1 and "file:beta:util.py" not in json.dumps(info["neighbours"])
     s.close()
+
+
+def test_ui_repo_graph_includes_jira_issues_of_its_features(tmp_path):
+    from intelgraph.ui import View
+    s = _two_repo_store(tmp_path)
+    s.add_node("feature:pay", "feature", "Payments")
+    s.add_node("jira:E-1", "story", "epic issue", key="E-1")
+    s.add_node("jira:E-2", "story", "unrelated issue", key="E-2")
+    s.add_node("page:p", "page", "Some page")
+    s.add_edge("feature:pay", "file:alpha:main.py", "implemented_by")
+    s.add_edge("jira:E-1", "feature:pay", "belongs_to")
+    s.add_node("jira:E-3", "story", "child of the epic", key="E-3")
+    s.add_edge("jira:E-3", "jira:E-1", "child_of")
+    s.add_edge("page:p", "jira:E-1", "mentions")  # chaining stops: the page is not pulled in
+    v = View(s)
+    g = v.graph("alpha")
+    ids = {n["id"] for n in g["nodes"]}
+    assert {"jira:E-1", "jira:E-3"} <= ids and "jira:E-2" not in ids and "page:p" not in ids
+    assert any({l["source"], l["target"]} == {"jira:E-1", "feature:pay"} for l in g["links"])
+    assert next(r for r in v.repos() if r["name"] == "alpha")["nodes"] == 2  # counts by repo, unchanged
