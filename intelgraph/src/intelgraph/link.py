@@ -194,6 +194,7 @@ def _doc_code_refs(store: Store) -> int:
 
 def _epic_features(store: Store) -> int:
     epics = store.nodes(kind="epic")
+    owner = {i: e["id"] for e in epics for i in issue_tree(store, e["id"])}  # ticket -> its epic
     for epic in epics:
         fid = f"feature:{epic['attrs']['key']}"
         store.add_node(fid, "feature", epic["label"], text=epic["text"], acl=epic["acl"],
@@ -204,7 +205,9 @@ def _epic_features(store: Store) -> int:
                 src = e["src"]
                 if src.startswith("conf:"):
                     store.add_edge(fid, src, "specified_by", evidence=f"{src} -> {issue}")
-                    for n in store.edges(src=src, rel="names_code"):
+                    # a page specifying tickets of several epics is an overview: it names every epic's code
+                    own = {owner.get(s["dst"]) for s in store.edges(src=src, rel="specifies")} - {None}
+                    for n in store.edges(src=src, rel="names_code") if len(own) < 2 else []:
                         store.add_edge(fid, n["dst"], "implemented_by", evidence=f"spec page {src} {n['evidence']}")
                 elif src.startswith(("git:", "pr:", "change:")):  # commit, GitHub PR or Gerrit change naming the ticket
                     for t in store.edges(src=src, rel="touches"):

@@ -37,7 +37,7 @@ NODE_DROP = ("review", "rejected", "card", "text")  # review data, and page/tick
 def identity(request: Request) -> str:
     """The Databricks login forwarded by the Apps proxy. KB_DEV_IDENTITY is for local screenshots only."""
     who = (request.headers.get("x-forwarded-email") or request.headers.get("x-forwarded-user")
-           or os.environ.get("KB_DEV_IDENTITY", ""))
+           or ("" if os.environ.get("DATABRICKS_APP_NAME") else os.environ.get("KB_DEV_IDENTITY", "")))  # never in a deployed app
     if not who:
         raise HTTPException(401, "sign in to Databricks first")
     return who

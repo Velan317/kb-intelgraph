@@ -46,7 +46,7 @@ source reads its credentials from environment variables (see README).
 
     [databricks]                                # read-only: DATABRICKS_HOST + DATABRICKS_TOKEN env
     host = "https://adb-123.azuredatabricks.net"
-    endpoints = { "requirement-agent" = "agent-kit" }   # serving endpoint -> repo it deploys (optional)
+    endpoints = { "my-endpoint" = "agent-kit" }   # serving endpoint -> repo it deploys (optional)
 
     [writeback]                                 # approved drafts only; off unless enabled
     enabled = false

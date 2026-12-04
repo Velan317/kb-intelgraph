@@ -15,7 +15,7 @@ and the content Confluence returns. No agent talks to Confluence directly.
 
 Every step is written to the hash-chain audit log, allow or deny.
 
-Profiles follow each agent's annex (Part 09.8): only the Requirement Agent
+Profiles follow each calling agent's needs: only the requirements agent
 does retrieval; the others get whole cleared pages and, if their LLM writes
 text from them, the answer guard. Confluence access itself is default-deny in
 data/zerotrust_policy.json (resource kb.confluence, action read): an agent is
@@ -102,7 +102,7 @@ class AgentProfile:
 
 
 # Keyed by the last segment of the agent's SPIFFE ID (spiffe://<domain>/agent/<name>).
-# The Supervisor is absent on purpose: it does no retrieval (Supervisor annex 09.8).
+# The Supervisor is absent on purpose: it does no retrieval (an orchestrating agent).
 PROFILES: dict[str, AgentProfile] = {
     "requirement-agent": AgentProfile(retrieval=True, answer_guard=True),
     "functional-test-case": AgentProfile(retrieval=False, answer_guard=True),
@@ -242,7 +242,7 @@ class AgentKBLayer:
     def _attach(self, files: list[tuple[str, bytes]]) -> tuple[list[dict], list[dict]]:
         """Attached files -> (pages to scan like Confluence pages, refusals). The raw bytes
         are scanned here (malware, exploit shapes); the text goes through _scan with the pages.
-        Held in memory for this call only: nothing is stored (CR-08-safe)."""
+        Held in memory for this call only: nothing is stored (data-residency safe)."""
         pages, refused = [], []
         for name, data in files:
             file_id = f"upload-{hashlib.sha256(data).hexdigest()[:12]}"

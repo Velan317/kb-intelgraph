@@ -2,7 +2,7 @@
 import asyncio, json, sys, time
 from pathlib import Path
 S = Path(__file__).resolve().parents[1]; LAB = S / "lab/hw-kb-rag-lab"
-sys.path[:0] = [str(S / "pylib"), str(Path.home() / "Projects/sow2-engagement-repo/src"), str(LAB / "lab"), str(Path.home() / "Projects/intelgraph/src")]
+sys.path[:0] = [str(S / "pylib"), str(Path.home() / "Projects/kb-intelgraph/kb-service/src"), str(LAB / "lab"), str(Path.home() / "Projects/kb-intelgraph/intelgraph/src")]
 from confluence_sim import LocalConfluence
 from kb.confluence_search import collect_pages
 from intelgraph.store import Store

@@ -123,7 +123,8 @@ const G = IG.graph = ForceGraph()(document.getElementById('graph'))
   .onNodeClick((n) => pick(n.id))
   .onBackgroundClick(() => { if (!S.pickPath) clearAll(); })
   .onNodeDragEnd((n) => { n.fx = n.x; n.fy = n.y; })  // dropped nodes stay put; Unfreeze releases them
-  .d3VelocityDecay(0.32).warmupTicks(60).cooldownTicks(500);
+  .d3VelocityDecay(0.32).warmupTicks(60).cooldownTicks(500)
+  .onEngineStop(() => { if (S.refit) { S.refit = false; fit(null, 400); } });
 
 function centerForce(k) {
   let nodes = [];
@@ -166,7 +167,7 @@ function rebuild(keepView = true) {
   G.graphData(S.visible);
   computeHi();
   updateStats();
-  if (!keepView) setTimeout(() => G.zoomToFit(600, 60), 900);
+  if (!keepView) { S.refit = true; setTimeout(() => fit(null, 600), 900); } // refit again once the layout settles
 }
 function adjacency(links) {
   const m = new Map();
@@ -227,6 +228,7 @@ function ensureVisible(id) {
   if (changed) { renderFilters(); rebuild(); }
 }
 IG.focusNode = (id) => {
+  if (S.pickPath) { pick(id); return; } // choosing a path destination: finishPath fits the whole path
   pick(id);
   const go = () => { const n = S.visible.nodes.find((x) => x.id === id); if (n && n.x != null) { G.centerAt(n.x, n.y, 600); G.zoom(Math.max(G.zoom(), 2.6), 600); } };
   setTimeout(go, 60); setTimeout(go, 700);
@@ -260,7 +262,7 @@ IG.highlight = (ids) => {
   renderFilters(); rebuild(); fitTo(S.hiNodes);
   banner(`${ids.size} changed nodes highlighted (Esc to clear)`);
 };
-IG.startPath = (id) => { S.pickPath = id; S.impact = null; S.path = null; computeHi(); banner('Path: click the destination node, or search for it (Esc to cancel)'); };
+IG.startPath = (id) => { $('#q').value = ''; $('#results').hidden = true; S.pickPath = id; S.impact = null; S.path = null; computeHi(); banner('Path: click the destination node, or search for it (Esc to cancel)'); };
 async function finishPath(b) {
   const a = S.pickPath; S.pickPath = null;
   const r = await IG.api('/api/path', { a, b });
@@ -276,9 +278,21 @@ function linkBetween(a, b) {
   const l = S.all.links.find((x) => (nid(x.source) === a && nid(x.target) === b) || (nid(x.source) === b && nid(x.target) === a));
   return l ? { detail: l.detail || {}, forward: nid(l.source) === a } : null;
 }
-function fitTo(ids) { setTimeout(() => G.zoomToFit(700, 140, (n) => ids.has(n.id)), 250); }
+// Fit nodes (all when ids is null) into the part of the window the left panels, top bars and open right panel leave free.
+function fit(ids, ms = 700) {
+  const ns = S.visible.nodes.filter((n) => n.x != null && (!ids || ids.has(n.id)));
+  if (!ns.length) return;
+  const edge = (sel, side) => { const e = $(sel); if (!e || e.hidden || !e.getClientRects().length) return 0; const r = e.getBoundingClientRect(); return side === 'l' ? r.right : side === 'r' ? innerWidth - r.left : r.bottom; };
+  const L = Math.max(edge('#filters', 'l'), edge('#legend', 'l')) + 30, R = edge('#panel', 'r') + 30, T = Math.max(edge('#tabs', 't'), edge('.topbar', 't')) + 40, B = 40;
+  const W = G.width(), H = G.height();
+  const x0 = Math.min(...ns.map((n) => n.x)), x1 = Math.max(...ns.map((n) => n.x)), y0 = Math.min(...ns.map((n) => n.y)), y1 = Math.max(...ns.map((n) => n.y));
+  const k = Math.min(4, Math.max(0.05, Math.min((W - L - R) / Math.max(x1 - x0, 1), (H - T - B) / Math.max(y1 - y0, 1))));
+  G.zoom(k); // set at once: centerAt works from the current zoom, so animating both would land off-centre
+  G.centerAt((x0 + x1) / 2 + (W / 2 - (L + W - R) / 2) / k, (y0 + y1) / 2 + (H / 2 - (T + H - B) / 2) / k, ms);
+}
+function fitTo(ids) { setTimeout(() => fit(ids), 250); }
 IG.fitTo = fitTo;
-IG.toggleLocal = (depth) => { S.local = S.local === depth ? 0 : depth; rebuild(); setTimeout(() => G.zoomToFit(500, 80), 500); };
+IG.toggleLocal = (depth) => { S.local = S.local === depth ? 0 : depth; rebuild(); setTimeout(() => fit(null, 500), 500); };
 IG.toggleExpand = async (fid) => {
   if (S.expanded.has(fid)) { S.expanded.delete(fid); rebuild(); return false; }
   const ex = await IG.api('/api/expand', { id: fid });
@@ -298,6 +312,14 @@ function tabNodes(repo) {
     if (!a || !b) continue;
     if (ids.has(a.id) && !b.repo && b.kind !== 'repo') ids.add(b.id);
     if (ids.has(b.id) && !a.repo && a.kind !== 'repo') ids.add(a.id);
+  }
+  // Jira issues of those features: the feature's epic, then the issues under it (issue-to-issue links only).
+  const seen = new Set([...ids].filter((x) => S.byId.get(x)?.kind === 'feature'));
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const l of S.all.links) for (const [a, b] of [[nid(l.source), nid(l.target)], [nid(l.target), nid(l.source)]]) {
+      if (seen.has(a) && b.startsWith('jira:') && !seen.has(b)) { seen.add(b); ids.add(b); grew = true; }
+    }
   }
   return ids;
 }
@@ -444,7 +466,7 @@ if (IG.repo) {
 
 const setTheme = (t) => { document.documentElement.dataset.theme = t; $('#btn-theme').textContent = t === 'dark' ? 'Light' : 'Dark'; store.set('theme', t); readColors(); renderLegend(); renderFilters(); computeHi(); };
 $('#btn-theme').addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
-$('#btn-fit').addEventListener('click', () => G.zoomToFit(600, 60));
+$('#btn-fit').addEventListener('click', () => fit(null, 600));
 $('#btn-accuracy').addEventListener('click', () => IG.showAccuracy());
 $('#btn-review').addEventListener('click', () => IG.showReview('boundary'));
 $('#btn-changes').addEventListener('click', () => IG.showChanges(7));
@@ -463,8 +485,8 @@ $('#btn-freeze').addEventListener('click', (e) => {
 document.addEventListener('keydown', (e) => {
   if (e.target.matches('input, textarea')) return;
   if (e.key === '/') { e.preventDefault(); $('#q').focus(); }
-  else if (e.key === 'Escape') { $('#graphs-menu').hidden = true; clearAll(); }
-  else if (e.key === 'f' || e.key === 'F') G.zoomToFit(600, 60);
+  else if (e.key === 'Escape') { $('#graphs-menu').hidden = true; clearAll(); fitTo(null); }
+  else if (e.key === 'f' || e.key === 'F') fit(null, 600);
 });
 window.addEventListener('resize', () => G.width(window.innerWidth).height(window.innerHeight));
 

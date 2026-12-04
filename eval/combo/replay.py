@@ -4,7 +4,7 @@ import asyncio, json, os, re, sys, time
 from pathlib import Path
 S = Path(__file__).resolve().parents[1]; LAB = S / "lab/hw-kb-rag-lab"
 os.environ.setdefault("KB_EMBEDDING_BACKEND", "local")
-os.environ.setdefault("KB_POLICY_PATH", str(Path.home() / "Projects/sow2-engagement-repo/data/zerotrust_policy.json"))
+os.environ.setdefault("KB_POLICY_PATH", str(Path.home() / "Projects/kb-intelgraph/kb-service/data/zerotrust_policy.json"))
 sys.path[:0] = [str(S / "pylib"), str(S / "baseline"), str(LAB / "lab")]
 from confluence_sim import LocalConfluence
 from kb.agent_kb_layer import AgentKBLayer

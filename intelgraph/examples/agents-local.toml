@@ -33,7 +33,7 @@ path = "~/Projects/test-case-agent"
 name = "vulnerability-agent"
 path = "~/Projects/vulnerability-agent"
 [[repos]]                 # read through the GitHub API only: never cloned, nothing written to disk
-name = "knackforge-website"
+name = "example-website"
 remote = true
-github = "KnackForge-Inc/knackforge-website"
+github = "Velan317/example-website"
 branch = "main"

@@ -4,7 +4,7 @@ Fixture-based for now (no Jira/Confluence credentials confirmed yet) — same
 output contract (`IngestionArtifact`) a real API-backed connector would
 produce, so swapping the fixture read for an `httpx` call later doesn't
 change anything downstream. Content is synthetic/public sample data only,
-per CR-08.
+per the data-residency constraint.
 
 Trigger: BR-002/FR-011 release-gated batch — the sole active trigger for
 Instance 1 ("refreshed only after release," not continuous polling).

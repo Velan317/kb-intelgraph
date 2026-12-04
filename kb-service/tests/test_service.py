@@ -261,3 +261,52 @@ def test_a_read_without_a_token_leaves_nothing_at_the_users_token_path(tmp_path,
     assert call(c, "/api/read", {"user": "u1", "question": "ledger"}).status_code == 401
     assert written == [True]  # the client did write its registration there
     assert list((tmp_path / "tokens").iterdir()) == []  # before the fix: one file per user, never removed
+
+
+def test_malformed_signed_bodies_are_400_not_500(tmp_path):
+    c = TestClient(create_app(config(tmp_path), fetch=fetch), raise_server_exceptions=False)
+
+    def post(path, body):
+        ts = str(int(time.time()))
+        return c.post(path, content=body, headers={"X-Forwarded-Email": "sp-fta@example", "X-KB-Timestamp": ts,
+                                                    "X-KB-Signature": sign(KEY.encode(), ts, body)})
+    for b in (b"notjson", b"[]", b"{}", b'{"user":1,"question":"x"}', b'{"user":"u","question":"x","files":[{"name":"a"}]}'):
+        assert post("/api/read", b).status_code == 400, b
+    for b in (b"not json", b"{ }", b'{"context":5,"answer":"a"}', b'{"context":{},"answer":3}'):  # distinct from the read bodies: a repeat is a replay
+        assert post("/api/guard", b).status_code == 400, b
+
+
+def test_non_ascii_signature_header_is_refused_not_a_500(tmp_path):
+    c = TestClient(create_app(config(tmp_path), fetch=fetch), raise_server_exceptions=False)
+    body = b'{"user":"u","question":"x"}'
+    r = c.post("/api/read", content=body, headers={"X-Forwarded-Email": "sp-fta@example", "X-KB-Timestamp": str(int(time.time())),
+                                                   "X-KB-Signature": "caf\xe9".encode("latin-1")})
+    assert r.status_code == 403
+
+
+def test_same_signed_request_twice_is_refused_the_second_time(tmp_path):
+    c = client(tmp_path)
+    body = b'{"user":"u","question":"ledger"}'
+    ts = str(int(time.time()))
+    h = {"X-Forwarded-Email": "sp-fta@example", "X-KB-Timestamp": ts, "X-KB-Signature": sign(KEY.encode(), ts, body)}
+    assert c.post("/api/read", content=body, headers=h).status_code == 200
+    assert c.post("/api/read", content=body, headers=h).status_code == 403
+
+
+def test_pages_cannot_be_framed_and_map_keeps_its_own_policy(tmp_path):
+    c = client(tmp_path)
+    r = c.get("/settings")
+    assert r.headers["x-frame-options"] == "DENY" and "frame-ancestors 'none'" in r.headers["content-security-policy"]
+    assert r.headers["x-content-type-options"] == "nosniff"
+    assert c.get("/api/health").headers["x-frame-options"] == "DENY"
+
+
+def test_dev_identity_and_demo_pages_are_refused_in_a_deployed_app(tmp_path, monkeypatch):
+    monkeypatch.setenv("KB_DEV_IDENTITY", "anyone@x")
+    c = client(tmp_path)
+    assert c.get("/settings/api/state").status_code == 200  # local: the dev identity is honoured
+    monkeypatch.setenv("DATABRICKS_APP_NAME", "kb-service")
+    assert c.get("/settings/api/state").status_code == 401  # deployed: only the proxy's header counts
+    monkeypatch.setenv("KB_DEMO_PAGES", str(tmp_path / "pages.json"))
+    with pytest.raises(RuntimeError, match="local demo only"):
+        service._fetch(tmp_path / "graph.db")

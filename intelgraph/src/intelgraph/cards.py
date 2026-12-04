@@ -110,6 +110,12 @@ def render(store: Store, fx: dict, max_tokens: int = 600) -> str:
     return clip("\n".join(lines), max_tokens)
 
 
+def card_for(store: Store, fid: str) -> str:
+    """The stored card, or (caller has an access list) one rendered live from what they may see."""
+    from .query import restricted
+    return render(store, facts(store, fid)) if restricted() else (store.card(fid) or "")
+
+
 def build_all(store: Store) -> int:
     feats = store.nodes(kind="feature")
     for f in feats:

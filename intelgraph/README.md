@@ -153,6 +153,7 @@ drafts/decide, sync, traces}`; admin `GET /api/{jobs, export}`.
 - **On each node:** Impact, Path to…, Local graph, Expand symbols, Source, and Draft tickets.
   Owners and stale-spec warnings show on the node.
 - PRs, review comments, builds, Gerrit changes and chat messages are filters, off by default.
+- **One repository:** `/map?repo=<name>` (the per-repository tab) also shows the Jira issues that belong to that repository's features. Fitting the view keeps nodes clear of the side panels. A commit is tied to a ticket by the ticket key in its commit message, so a repository with no git history shows no commits. Pull requests need a GitHub repository and `GITHUB_TOKEN` in the central config.
 - The page loads nothing from the internet (force-graph 1.51.4, MIT, is bundled).
 
 ## Accuracy, measured
@@ -179,7 +180,7 @@ impact, deployment; 2026-11-23):
 | Imports between files | precision 100%, recall 100% (426 imports) | the reference |
 | Calls | precision 97.7–99.4%, recall 66–70% of the Jedi-checked calls | the reference |
 
-The knackforge-website (TypeScript, read the same way): all 535 imports between its code files resolve,
+The example-website (TypeScript, read the same way): all 535 imports between its code files resolve,
 through the `@/*` alias; there is no second parser to score them against.
 
 JS/TS and Go imports are scored the same way by `imports.py` (a regex reader, not a full parser).

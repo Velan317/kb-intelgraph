@@ -2,7 +2,7 @@
 
 Shared by every KB module (M2 security validation now; M9 change capture,
 versioning, and the feedback loop later) — one logger, one file format, per
-the engagement's existing audit-log pattern (ported from vkatos_agentos).
+a hash-chained audit-log pattern.
 
 Optional notary signing: pass `notary_key` (an Ed25519 private key) at
 construction and every entry also gets a signature over its entry_hash,

@@ -10,7 +10,7 @@ volume (by the build/pre-embed job, or once by hand for the models) and copied t
     <volume>/audit/<app>-<date>.jsonl   the service's audit chain, uploaded here (local copy is lost on restart);
                                         KB_AUDIT_VOLUME set = uploaded to that volume instead, this one stays read-only
 
-Where these live is CR-08's open decision (D-15): a volume inside the client's Databricks is the
+Where these live is a still-open data-residency decision: a volume inside the client's Databricks is the
 recommended option, not a settled one. Unset KB_ASSET_VOLUME = local files only (development).
 """
 from __future__ import annotations
