@@ -153,6 +153,7 @@ drafts/decide, sync, traces}`; admin `GET /api/{jobs, export}`.
 - **On each node:** Impact, Path to…, Local graph, Expand symbols, Source, and Draft tickets.
   Owners and stale-spec warnings show on the node.
 - PRs, review comments, builds, Gerrit changes and chat messages are filters, off by default.
+- **One repository:** `/map?repo=<name>` (the per-repository tab) also shows the Jira issues that belong to that repository's features. Fitting the view keeps nodes clear of the side panels. A commit is tied to a ticket by the ticket key in its commit message, so a repository with no git history shows no commits. Pull requests need a GitHub repository and `GITHUB_TOKEN` in the central config.
 - The page loads nothing from the internet (force-graph 1.51.4, MIT, is bundled).
 
 ## Accuracy, measured

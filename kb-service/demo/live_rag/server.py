@@ -57,7 +57,7 @@ AUDIT = HashChainLogger(STATE / "audit.jsonl")
 BRONZE = BronzeStore(STATE / "bronze.jsonl")
 REVIEW = ReviewQueue(STATE / "review_queue.jsonl")
 
-# Zero-trust identities: the Requirement Agent is in the policy; a second,
+# Zero-trust identities: the requirements agent is in the policy; a second,
 # validly-signed identity is not, to show default-deny on demand.
 CA_CERT, CA_KEY = generate_trust_bundle("kb.internal")
 GATEWAY = KBGateway([CA_CERT], AUDIT)

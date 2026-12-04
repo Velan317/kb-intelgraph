@@ -110,6 +110,7 @@ def load(store: Store, issues: list[dict], base_url: str = "", index_body: bool 
             created_at=f.get("created", ""), last_changed_at=f.get("updated", ""),
             url=f"{base_url.rstrip('/')}/browse/{key}" if base_url else "",
         )
+        store.db.execute("DELETE FROM edges WHERE src=? AND rel='child_of'", (f"jira:{key}",))  # moved or un-parented
         parent = (f.get("parent") or {}).get("key")
         if parent:
             store.add_node(f"jira:{parent}", "issue", parent, stub=True)

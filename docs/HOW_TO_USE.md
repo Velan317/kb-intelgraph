@@ -50,6 +50,8 @@ Any non-empty `KB_LLM` that does not start with `databricks:` uses Ollama at `KB
 
 **Use the map.** Drag a node to move it; it stays where you drop it (**Unfreeze** releases dropped nodes). Click a node for its links and buttons such as **Impact** and **Path to...**. **Graphs** (top bar) lists each repository; picking one opens that repository's own graph in its own window. Solid links were read from a source; dashed links are inferred. In the service's `/map` the write and review buttons are hidden.
 
+**One repository.** `/map?repo=<name>` (or a repository's tab) shows only that repository: its code, the commits tied to its tickets, and the Jira issues that belong to its features. Fitting the view keeps nodes clear of the side panels. A commit is tied to a ticket by the ticket key in its commit message, so a repository with no git history shows no commits (the sample `orbit-notify` folder has none). Pull requests need a GitHub repository and `GITHUB_TOKEN` (set in the central config), so they are not part of the local demo.
+
 **Serve your own graph instead.** `GRAPH=<path to a graph file> ./demo.sh` serves a read-only copy of that graph. It replaces any graph already in the demo data folder; use a fresh `KB_DATA_DIR`. Page text is then fetched from Confluence, so you need a Confluence sign-in (part B, "Confluence sign-in").
 
 ---

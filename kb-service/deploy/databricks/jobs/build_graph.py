@@ -10,7 +10,7 @@ environment. --guard builds into a copy and refuses
 to publish if any source shrank badly, so a broken sync never replaces a good graph.
 --sources-scope reads what an admin saved on the KB service's Settings page (config + tokens, from that
 secret scope) and writes the config itself, so no --config is needed.
-Keep page bodies out of the graph where CR-08 requires it: `index_body = false` in the config.
+Keep page bodies out of the graph where data residency requires it: `index_body = false` in the config.
 """
 import argparse
 import os

@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import owners, query
+from . import cards, owners, query
 from .code import is_test
 from .store import Store
 
@@ -186,6 +186,15 @@ class View:
                         ids.add(y["id"])
                     elif y.get("repo") and y["repo"] != repo and f"repo:{y['repo']}" in self.nodes:
                         ids.add(f"repo:{y['repo']}")  # the other repo's node only, never its files
+            # Jira issues of those features: the feature's epic, then the issues under it (issue-to-issue links only).
+            seen = {i for i in ids if self.nodes[i]["kind"] == "feature"}
+            while True:
+                more = {y for l in self.links for x, y in ((l["source"], l["target"]), (l["target"], l["source"]))
+                        if x in seen and y.startswith("jira:") and y not in seen}
+                if not more:
+                    break
+                seen |= more
+                ids |= more
             self._scopes[repo] = ids
         return self._scopes[repo]
 
@@ -273,15 +282,16 @@ class View:
         info = {"node": n, "attrs": {k: v for k, v in raw["attrs"].items() if k not in ("stub",)},
                 "neighbours": {k: v for k, v in sorted(groups.items())}}
         if nid.startswith("feature:"):
-            info["card"] = self.store.card(nid) or ""
+            info["card"] = cards.card_for(self.store, nid)
             review = []
             for e in self.store.edges(src=nid):
-                if e["prov"] == "INFERRED" or e["evidence"].startswith("confirmed by"):
+                if (e["prov"] == "INFERRED" or e["evidence"].startswith("confirmed by")) and query.allowed(self.raw.get(e["dst"])):
                     dst = self.raw.get(e["dst"])
                     review.append({"src": nid, "dst": e["dst"], "rel": e["rel"], "conf": e["conf"],
                                    "prov": e["prov"], "evidence": e["evidence"],
                                    "label": dst["label"] if dst else e["dst"]})
-            rejected = [dict(f) for f in self.store.feedback() if f["src"] == nid and f["verdict"] == "reject"]
+            rejected = [dict(f) for f in self.store.feedback() if f["src"] == nid and f["verdict"] == "reject"
+                        and query.allowed(self.raw.get(f["dst"]))]
             info["review"] = review
             info["rejected"] = rejected
         if nid.startswith("file:"):

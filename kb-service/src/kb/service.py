@@ -104,6 +104,8 @@ def _fetch(graph: Path):
         return await fetch_pages(q, max_pages=n, token_file=tok)
     nearest = {}
     if os.environ.get("KB_DEMO_PAGES"):  # off unless set; the console shows a banner while it is on
+        if os.environ.get("DATABRICKS_APP_NAME"):  # fixture pages would answer the signed agent API too
+            raise RuntimeError("KB_DEMO_PAGES is for the local demo only: unset it in a deployed app")
         fetch_by_ids, search = _demo_pages(os.environ["KB_DEMO_PAGES"])
         nearest = {"nearest": lambda q: []}  # no stored vectors in the demo: the graph and the word overlap pick
     handle = GraphHandle(graph)
@@ -164,6 +166,18 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
     holding: dict[Path, int] = {}  # token file -> requests in flight that remove it when the last one ends
     app = FastAPI(title="KB service", version="1.0")
 
+    @app.middleware("http")
+    async def safe_headers(request: Request, call_next):
+        # The console and Settings send their own X-KB-Console header: a page framed by another site could
+        # make an admin click Build or Disconnect. No page of this service may be framed.
+        r = await call_next(request)
+        r.headers.setdefault("X-Content-Type-Options", "nosniff")
+        r.headers.setdefault("X-Frame-Options", "DENY")
+        r.headers.setdefault("Referrer-Policy", "no-referrer")
+        if "content-security-policy" not in r.headers:  # /map sets its own full policy
+            r.headers["Content-Security-Policy"] = "frame-ancestors 'none'"
+        return r
+
     def agent_of(request: Request, body: bytes) -> str:
         who = request.headers.get("x-forwarded-email") or request.headers.get("x-forwarded-user") or ""
         name = cfg.principals.get(who)
@@ -171,7 +185,7 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
         nonce = request.headers.get("x-kb-nonce", "")  # optional; part of the signature, so each attempt is distinct
         fresh = ts.isdigit() and abs(time.time() - int(ts)) <= MAX_SKEW and (not nonce or NONCE.fullmatch(nonce))
         reason = ("unknown caller" if not name else
-                  "bad or stale signature" if not fresh or not hmac.compare_digest(sign(cfg.key, ts, body, nonce), sig) else
+                  "bad or stale signature" if not fresh or not hmac.compare_digest(sign(cfg.key, ts, body, nonce).encode(), sig.encode()) else
                   "replayed request" if (ts, sig) in seen else None)
         if reason:
             audit.append({"event": "kb_service_call", "decision": "deny", "path": request.url.path,
@@ -231,9 +245,14 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
     async def read(request: Request):
         body = await request.body()
         name = agent_of(request, body)
-        req = json.loads(body)
         import base64
-        files = [(f["name"], base64.b64decode(f["data_b64"])) for f in req.get("files", [])]
+        try:  # a signed but malformed body is the caller's mistake: 400, not a 500
+            req = json.loads(body)
+            if not isinstance(req["user"], str) or not isinstance(req["question"], str) or not req["user"]:
+                raise ValueError
+            files = [(f["name"], base64.b64decode(f["data_b64"])) for f in req.get("files", [])]
+        except (ValueError, KeyError, TypeError, AttributeError):
+            raise HTTPException(400, "send {user, question} as JSON (files: [{name, data_b64}])")
         token = hold_token(req["user"], req.get("atlassian_token"))
         extra: dict = {}  # only when the request asked for agentic search: the default response is unchanged
         try:
@@ -271,13 +290,19 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
     async def guard(request: Request):
         body = await request.body()
         name = agent_of(request, body)
-        req = json.loads(body)
+        try:
+            req = json.loads(body)
+            context, answer = req["context"], req["answer"]
+            if not isinstance(context, dict) or not isinstance(answer, str):
+                raise ValueError
+        except (ValueError, KeyError, TypeError):
+            raise HTTPException(400, "send {context, context_sig, answer} as JSON")
         # The context must be the one /api/read returned: an edited source list could make anything look supported.
-        if not hmac.compare_digest(context_sig(req["context"]), req.get("context_sig", "")):
+        if not hmac.compare_digest(context_sig(context).encode(), str(req.get("context_sig", "")).encode()):
             raise HTTPException(400, "context was altered or not issued by this service")
-        c = dict(req["context"])
+        c = dict(context)
         c["sources"] = [Source(**s) for s in c["sources"]]
-        result = layer.guard(cert(name), req["answer"], KBContext(**c))
+        result = layer.guard(cert(name), answer, KBContext(**c))
         return {"status": result.status, "answer": result.answer, "refusal_reason": result.refusal_reason,
                 "removed": [cl.text for cl in result.claims if not cl.supported]}
 

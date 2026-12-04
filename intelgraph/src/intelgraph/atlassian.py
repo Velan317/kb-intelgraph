@@ -10,6 +10,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from .net import OPENER
+
 
 def get_json(url: str, params: dict | None = None, retries: int = 3) -> dict:
     if params:
@@ -21,7 +23,7 @@ def get_json(url: str, params: dict | None = None, retries: int = 3) -> dict:
     req = urllib.request.Request(url, headers={"Authorization": f"Basic {auth}", "Accept": "application/json"})
     for attempt in range(retries):
         try:
-            with urllib.request.urlopen(req, timeout=60) as resp:
+            with OPENER.open(req, timeout=60) as resp:
                 return json.load(resp)
         except urllib.error.HTTPError as e:
             if e.code != 429 and e.code < 500 or attempt == retries - 1:

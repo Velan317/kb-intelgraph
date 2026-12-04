@@ -18,12 +18,22 @@ IMPACT_RELS = CODE_RELS | {"contains", "defined_in"}  # symbol -> its file -> it
 ALLOW: ContextVar[tuple[str, ...] | None] = ContextVar("intelgraph_allow", default=None)
 
 
-def allowed(node: dict | None) -> bool:
-    if node is None:
-        return False
+def _allow() -> list[str]:
     allow = ALLOW.get()
     if allow is None:
         allow = [a.strip() for a in os.environ.get("INTELGRAPH_ALLOW", "").split(",") if a.strip()]
+    return list(allow)
+
+
+def restricted() -> bool:
+    """True when the current caller has an access list (stored, unfiltered text must not be served)."""
+    return bool(_allow())
+
+
+def allowed(node: dict | None) -> bool:
+    if node is None:
+        return False
+    allow = _allow()
     return not allow or not node["acl"] or any(node["acl"].startswith(a) for a in allow)
 
 

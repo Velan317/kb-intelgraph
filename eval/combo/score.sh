@@ -1,8 +1,8 @@
 #!/bin/zsh
 # usage: score.sh LABEL [mode=full]  — both sets through the live code, one line each
-cd ~/Projects/kb-intelgraph-eval; m=${2:-full}
+cd ~/Projects/kb-intelgraph/eval; m=${2:-full}
 for w in heldout lab; do
-  GUARD_NOT_BACKGROUND=1 KB_VECTOR_DB=${VDB:-combo/vectors.db} KB_MODEL_THREADS=3 ./guard.sh 3072 combo/score-$w-$m.txt ~/Projects/sow2-engagement-repo/.venv/bin/python combo/replay2.py $w $m >/dev/null
+  GUARD_NOT_BACKGROUND=1 KB_VECTOR_DB=${VDB:-combo/vectors.db} KB_MODEL_THREADS=3 ./guard.sh 3072 combo/score-$w-$m.txt ~/Projects/kb-intelgraph/.venv/kb/bin/python combo/replay2.py $w $m >/dev/null
   cp combo/v2-result-$w-$m.json combo/score-$1-$w-$m.json
   python3 -c "
 import json; r=json.load(open('combo/score-$1-$w-$m.json')); k=lambda x:x.get('kind','deny')

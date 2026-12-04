@@ -6,7 +6,7 @@ on the extracted text (DLP, prompt injection — instructions hidden inside a
 document are the main way an upload attacks the LLM) -> chunk per page ->
 embed -> held in memory under the caller's session id.
 
-Session-only by design (CR-08-safe default): nothing is written to Bronze,
+Session-only by design (data-residency safe default): nothing is written to Bronze,
 the review queue or disk; the audit chain records only the file's hash, type,
 verdicts and counts — never its content. A session expires after
 SESSION_TTL_S idle, and the user can remove any file at any time.

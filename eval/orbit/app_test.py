@@ -1,13 +1,13 @@
 """Real read + guard against the DEPLOYED KB service, using YOUR Atlassian sign-in (run it yourself).
 
-    cd ~/Projects/sow2-engagement-repo && .venv/bin/python ~/Projects/kb-intelgraph-eval/orbit/app_test.py
+    cd ~/Projects/kb-intelgraph && .venv/kb/bin/python ~/Projects/kb-intelgraph/eval/orbit/app_test.py
 
 Sends your cached Atlassian token (~/.kb-rag-demo/oauth.json) to your own Databricks app, which deletes
 it when the request ends. Prints answers only; never prints a token or the signing key.
 """
 import base64, hashlib, hmac, json, os, secrets, sys, time
 from pathlib import Path
-sys.path.insert(0, str(Path.home() / "Projects/sow2-engagement-repo/src"))
+sys.path.insert(0, str(Path.home() / "Projects/kb-intelgraph/kb-service/src"))
 os.environ.setdefault("DATABRICKS_CONFIG_PROFILE", "company")
 os.environ.setdefault("KB_LLM", "databricks:databricks-qwen3-next-80b-a3b-instruct")
 import httpx
@@ -27,7 +27,7 @@ def call(path, payload):
     return r.status_code, (r.json() if r.headers.get("content-type", "").startswith("application/json") else r.text[:200])
 
 
-items = json.loads((Path.home() / "Projects/kb-intelgraph-eval/orbit/questions.json").read_text())["items"]
+items = json.loads((Path.home() / "Projects/kb-intelgraph/eval/orbit/questions.json").read_text())["items"]
 right = refused = 0
 for q in items:
     t = time.time()

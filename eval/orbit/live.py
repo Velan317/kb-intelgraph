@@ -2,8 +2,8 @@
 the hosted model answers, the guard checks. Usage: live.py <questions.json> <out.json> [--agentic]"""
 import asyncio, json, os, sys, time
 from pathlib import Path
-HOME = Path.home(); O = HOME / "Projects/kb-intelgraph-eval/orbit"; R = HOME / "Projects/sow2-engagement-repo"
-sys.path[:0] = [str(R / "src"), str(HOME / "Projects/intelgraph/src")]
+HOME = Path.home(); O = HOME / "Projects/kb-intelgraph/eval/orbit"; R = HOME / "Projects/kb-intelgraph/kb-service"
+sys.path[:0] = [str(R / "src"), str(HOME / "Projects/kb-intelgraph/intelgraph/src")]
 os.environ.setdefault("KB_EMBEDDING_BACKEND", "local"); os.environ.setdefault("KB_MODEL_THREADS", "2")
 os.environ.setdefault("KB_POLICY_PATH", str(R / "data/zerotrust_policy.json")); os.environ.setdefault("KB_NONINTERACTIVE", "1")
 from kb import generation

@@ -13,7 +13,7 @@ import json, os, re, statistics, subprocess, sys, time
 from pathlib import Path
 
 E = Path(__file__).resolve().parent
-KB = Path.home() / "Projects/sow2-engagement-repo"
+KB = Path.home() / "Projects/kb-intelgraph/kb-service"
 IG = Path.home() / "Projects/intelgraph"
 PY_KB, PY_IG = str(KB / ".venv/bin/python"), str(IG / ".venv/bin/python")
 ENV = {**os.environ, "GUARD_NOT_BACKGROUND": "1", "KB_VECTOR_DB": str(E / "combo/vectors.db"), "KB_MODEL_THREADS": "3"}
