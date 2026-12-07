@@ -160,7 +160,7 @@ guard_body = json.dumps({"context": read["context"], "context_sig": read["contex
 
 Pass `context` and `context_sig` back exactly as received. If the context was changed or was not issued by this service, `/api/guard` answers 400.
 
-**Errors.** 403: caller not recognised, signature bad or stale, request replayed, or the policy denies the read. 401 `{"error": "sign_in_required"}`: the user's Atlassian token is missing or expired; send the user through sign-in and retry. 400 from `/api/guard`: altered context.
+**Errors.** 403: caller not recognised, signature bad or stale, request replayed, or the policy denies the read. 401 `{"error": "sign_in_required"}`: the user's Atlassian token is missing or expired; send the user through sign-in and retry. 400 from `/api/guard`: altered context. 503 from `/api/guard`: the model that checks answers did not respond, so the answer was not checked; retry later. `/api/guard` needs a model (`KB_LLM`, or a local Ollama) for every sentence whose names and numbers are in the cited source; `/api/read` needs none.
 
 **Run your own instance to try it.**
 

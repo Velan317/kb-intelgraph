@@ -302,7 +302,11 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
             raise HTTPException(400, "context was altered or not issued by this service")
         c = dict(context)
         c["sources"] = [Source(**s) for s in c["sources"]]
-        result = layer.guard(cert(name), answer, KBContext(**c))
+        try:
+            result = layer.guard(cert(name), answer, KBContext(**c))
+        except Exception as exc:  # the guard's judge is a model call: an outage is a clear 503, never a bare 500
+            log.warning("guard by %s failed: %s", name, type(exc).__name__)  # type only: never the message
+            raise HTTPException(503, "the model that checks answers did not respond; the answer was not checked, retry later")
         return {"status": result.status, "answer": result.answer, "refusal_reason": result.refusal_reason,
                 "removed": [cl.text for cl in result.claims if not cl.supported]}
 
