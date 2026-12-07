@@ -18,7 +18,9 @@ import sys
 import tempfile
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # bundle root: kb/ and intelgraph/ sit beside jobs/
+# Databricks runs this file with exec() and sets no __file__; its runner leaves the path in `filename`.
+_here = globals().get("__file__") or globals().get("filename") or sys.argv[0]
+sys.path.insert(0, str(Path(_here).resolve().parents[1]))  # bundle root: kb/ and intelgraph/ sit beside jobs/
 from kb import assets  # noqa: E402
 
 BATCH = 20
@@ -84,4 +86,5 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    if rc := main():  # Databricks marks any SystemExit as a failed task, even exit 0
+        sys.exit(rc)

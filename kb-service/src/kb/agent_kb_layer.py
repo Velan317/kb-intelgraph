@@ -315,6 +315,8 @@ class AgentKBLayer:
                 # a page or file the scans withheld may be what was asked for: a security verdict, not thin evidence
                 ctx.status, ctx.sources, ctx.thin_evidence = "refused", [], not withheld
                 ctx.refusal_reason = f"evidence gate: best passage relevance {best:.2f} < {EVIDENCE_GATE}"
+                if withheld and not cleared:  # nothing was ranked at all: say why, not "relevance 0.00"
+                    ctx.refusal_reason = f"the security scans withheld all {len(withheld)} pages found; none could be read"
             elif absent:
                 ctx.status, ctx.sources = "refused", []
                 ctx.refusal_reason = f"the request asks about {', '.join(absent)}, which no cleared passage contains"

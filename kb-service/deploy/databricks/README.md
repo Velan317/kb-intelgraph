@@ -139,11 +139,11 @@ Settings admin), `<profile>` (a profile from `~/.databrickscfg`; leave `-p <prof
 6. **Start the app.** Run on a dev workspace 2026-12-02: `databricks bundle run kb_service -t dev -p <profile> --var ...`.
    The app starts with the console (`/`), the map (`/map`) and Settings (`/settings`), and uses the hosted model.
 7. **Ask a question in the console.** Not yet run on Databricks. Needs a person to sign in to Confluence in a browser the first time.
-8. **Save sources on Settings and press Test connection.** Not yet run against a real Atlassian site from the deployed app.
+8. **Save sources on Settings and press Test connection.** Run on a dev workspace 2026-12-07 for the Atlassian account, Confluence and Jira (not for GitHub).
    Save the Atlassian account (site URL, email, read-only API token), the spaces or projects and the repositories.
 9. **Press Build on the Settings page, or run the job:** `databricks bundle run kb_refresh -t dev -p <profile> --var ...`.
-   Both start the same job `kb-refresh` (`build_graph`, then `pre_embed`). Not yet run. The job has been created and has
-   never run.
+   Both start the same job `kb-refresh` (`build_graph`, then `pre_embed`). Run from Settings on a dev workspace 2026-12-07:
+   `build_graph` succeeded and the app served the new graph; `pre_embed` failed because the secret `KB_PREEMBED_TOKEN` is not set.
 10. **Success looks like this.** Not yet seen: the job run ends `SUCCESS`; the Settings page says the refresh finished;
     `GET /api/health` on the app shows `graph: true` and `vectors: true`.
 11. **Give each worker agent's service principal `CAN USE` on the app;** agents sign each request (see the contract above). Not yet run.
