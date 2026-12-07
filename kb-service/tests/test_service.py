@@ -48,6 +48,17 @@ def test_signed_known_agent_reads_then_guards(tmp_path, monkeypatch):
     assert g.status_code == 200 and g.json()["status"] == "partial" and "05:00" not in g.json()["answer"]
 
 
+def test_guard_answers_503_json_when_the_model_is_down(tmp_path, monkeypatch):
+    c = client(tmp_path)
+    r = call(c, "/api/read", {"user": "u1", "question": "ledger reconciliation"})
+
+    def down(system, user, max_tokens=400):
+        raise ConnectionError("no model")
+    monkeypatch.setattr(generation, "chat", down)
+    g = call(c, "/api/guard", {**r.json(), "answer": "The job runs nightly at 02:00 UTC [S1]."})
+    assert g.status_code == 503 and "not checked" in g.json()["detail"]
+
+
 def test_unknown_caller_bad_signature_and_replay_are_refused(tmp_path):
     c = client(tmp_path)
     q = {"user": "u1", "question": "ledger"}
