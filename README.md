@@ -21,7 +21,10 @@ kb-intelgraph answers questions from a team's Confluence pages for people and fo
 
 Then open http://127.0.0.1:8780/ (console), `/map` (graph map) or `/settings`. The demo builds a graph from the fictional sample project in `orbit-notify/` and its page and ticket export in `eval/orbit/`, then serves the service on your machine, signed in as `demo@local`. It reads the sample pages from a file instead of Confluence. To get written answers, set a model first, for example `KB_LLM=databricks:<serving endpoint> ./demo.sh` or `KB_LLM=ollama ./demo.sh` for a local Ollama model (see `docs/HOW_TO_USE.md`). Without a model the console shows the evidence and says no answer was written. The first run needs Python 3.12 (`python3.12`, or set `PYTHON`) and installs two virtual environments under `.venv/`.
 
-A short screen recording of this demo (console, graph map, Settings; no sound) is in [docs/demo.mp4](docs/demo.mp4).
+Two recordings, both without sound:
+
+- [docs/explainer.mp4](docs/explainer.mp4) (6 minutes, captions): what it is, the screens, how the graph is built, how a question is answered, how agents connect, a small local load test, and what is proven and not yet.
+- [docs/demo.mp4](docs/demo.mp4) (2 minutes): the console with a model-written answer, the graph map and Settings.
 
 ## What is in each folder
 
