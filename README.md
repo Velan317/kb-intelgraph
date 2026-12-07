@@ -67,16 +67,17 @@ Proven (seen working):
 - The service and the graph builder pass their tests locally.
 - The local demo runs end to end on the fictional sample data.
 - On a Databricks development workspace (2026-12-02) the bundle deployed: the app runs with the console, the map and Settings, using a hosted model serving endpoint. The job `kb-refresh` and the Settings secret scope were created and the app was granted write access to that scope.
+- On the same workspace (2026-12-07), from the Settings page of the deployed app with a real Atlassian API token: the sources were saved, "Test connection" passed for Confluence and Jira, and "Build" ran the job `kb-refresh`. Its graph step read one Confluence space and one Jira query live and the app then served the new graph. Its second step (`pre_embed`) failed; see below.
+- The agent flow end to end on a local instance with a hosted model (2026-12-07, sample pages from a file): a signed `/api/read`, the caller's model writing an answer from the returned sources, then a signed `/api/guard`. Three answerable questions kept their answers, a sentence invented and added to each was removed, and an unanswerable question was refused.
 - Measured on a lab knowledge base of 914 pages, on a blind set scored once: the right evidence reached the answer step for 39 of 40 answerable questions, 33 of 40 final answers were correct, and all 10 unanswerable questions were refused. See `docs/solution.html` for the conditions and limits.
 
 Not yet proven:
 
-- A console question answered end to end on Databricks (it needs a person to sign in to Confluence in a browser).
-- A graph build started from the Settings page with real tokens, and "Test connection" against a real Atlassian site.
-- A run of the `kb-refresh` job. In a development target its schedule is paused, and it has never run.
+- A console question answered end to end on Databricks. The one attempt (2026-12-07) stopped at Atlassian: the organisation's admin restricts which domains may receive a Confluence sign-in, and the app's domain was not on the list. An admin of the Atlassian organisation must allow it.
+- The `pre_embed` step of the `kb-refresh` job. It needs the secret `KB_PREEMBED_TOKEN` (a Confluence sign-in), which has not been set, so pages added by a build have no search vectors yet. In a development target the job's schedule is paused.
+- A signed agent call on Databricks from a real agent's service principal, and a graph build that includes a GitHub repository started from the Settings page.
 - Accuracy on real company content. Nothing has been measured on any.
 - Telling apart two pages that both look clean but disagree.
-- Reading tickets live from Jira (the sample uses a file). More broadly, a graph build that reads Jira and Confluence live from a site: the sample builds from files.
 - Mapping of pull requests: no GitHub repository with pull requests has been built into a graph.
 
 Client documents, credentials, logs, databases and model files are not part of this repository.
