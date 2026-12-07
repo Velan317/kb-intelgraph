@@ -10,6 +10,7 @@ def test_commit_touching_unindexed_existing_file_keeps_touches(tmp_path):
     git(repo, "init", "-q")
     (repo / "ops" / "alerts.yaml").write_text("a: 1\n")
     (repo / "gone.yaml").write_text("b: 1\n")
+    (repo / "logo.bin").write_bytes(b"\x00\x01binary")
     git(repo, "add", ".")
     git(repo, "commit", "-qm", "KAN-1 alert")
     git(repo, "rm", "-q", "gone.yaml")
@@ -19,7 +20,7 @@ def test_commit_touching_unindexed_existing_file_keeps_touches(tmp_path):
     n = s.node("file:r:ops/alerts.yaml")
     assert n["kind"] == "file" and n["attrs"]["repo"] == "r" and n["attrs"]["source_file"] == "ops/alerts.yaml"
     assert [e["dst"] for e in s.edges(rel="touches") if e["dst"] == "file:r:ops/alerts.yaml"]
-    assert s.node("file:r:gone.yaml") is None
+    assert s.node("file:r:gone.yaml") is None and s.node("file:r:logo.bin") is None
 
 
 def test_overview_page_does_not_pass_code_to_features(tmp_path):

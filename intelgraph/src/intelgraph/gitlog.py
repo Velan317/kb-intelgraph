@@ -22,7 +22,7 @@ def read(repo: Path, max_commits: int = 5000) -> list[dict]:
         raise RuntimeError(f"git log failed in {repo}: {proc.stderr.strip()}")
     commits = parse(proc.stdout)
     for c in commits:  # files still in the checkout: load() gives the ones with no node (YAML, config) a node
-        c["exists"] = [f for f in c["files"] if (repo / f).is_file()]
+        c["exists"] = [f for f in c["files"] if (repo / f).is_file() and b"\0" not in (repo / f).open("rb").read(1024)]  # text files only: no nodes for binaries
     return commits
 
 
