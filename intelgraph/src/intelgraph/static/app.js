@@ -391,7 +391,10 @@ function renderLegend() {
   const ringSw = document.createElement('canvas'); ringSw.width = ringSw.height = 28; ringSw.style.width = ringSw.style.height = '14px';
   const rc = ringSw.getContext('2d'); rc.beginPath(); rc.arc(14, 14, 10, 0, 2 * Math.PI); rc.lineWidth = 3; rc.strokeStyle = S.C.impact; rc.stroke();
   row(ringSw, 'Impacted by a change');
+  fitPanels();
 }
+// The filter panel ends above the legend, whatever the legend's height or the window's.
+function fitPanels() { const f = $('#filters'), l = $('#legend'); if (l.getClientRects().length) f.style.maxHeight = Math.max(80, l.getBoundingClientRect().top - f.getBoundingClientRect().top - 12) + 'px'; }
 
 let searchTimer, results = [], cursor = -1, other = 0;
 $('#q').addEventListener('input', (e) => { clearTimeout(searchTimer); searchTimer = setTimeout(() => doSearch(e.target.value), 140); });
@@ -488,7 +491,7 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'Escape') { $('#graphs-menu').hidden = true; clearAll(); fitTo(null); }
   else if (e.key === 'f' || e.key === 'F') fit(null, 600);
 });
-window.addEventListener('resize', () => G.width(window.innerWidth).height(window.innerHeight));
+window.addEventListener('resize', () => { G.width(window.innerWidth).height(window.innerHeight); fitPanels(); });
 
 IG.post = async (path, body) => {
   const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Intelgraph': '1' }, body: JSON.stringify(body) });
@@ -521,6 +524,7 @@ IG.api = async (path, params = {}) => {
   S.notes = g.notes || []; S.builtAt = g.built_at || '';
   if (S.notes.length) { const b = $('#btn-notes'); b.hidden = false; b.textContent = `Notes (${S.notes.length})`; b.addEventListener('click', () => IG.showNotes(S.notes)); }
   if (g.detail) banner(g.detail);
+  if (!('commit' in store.get('kindOn', {}))) S.kindOn.commit = (g.counts.commit || 0) <= 200; // few commits: draw them; a long history stays hidden until ticked
   S.counts = g.counts; S.folded = g.edges_underlying; S.within = g.edges_within_file; S.unplaced = g.edges_unplaced;
   S.all = { nodes: g.nodes, links: g.links };
   g.nodes.forEach((n) => S.byId.set(n.id, n));
