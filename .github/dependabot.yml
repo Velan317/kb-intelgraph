@@ -1,11 +1,25 @@
 version: 2
 updates:
+  # increase-if-necessary: no pull request while the allowed range already admits the new release
+  # (a ">=" floor is not raised for its own sake); one grouped pull request per folder at most.
   - package-ecosystem: pip
     directory: /kb-service
     schedule: {interval: weekly}
+    versioning-strategy: increase-if-necessary
+    groups: {python: {patterns: ["*"]}}
   - package-ecosystem: pip
     directory: /intelgraph
     schedule: {interval: weekly}
+    versioning-strategy: increase-if-necessary
+    groups: {python: {patterns: ["*"]}}
+    ignore:
+      # Pinned on purpose: the graph's accuracy figures were measured with this parser version. Re-measure, then bump by hand.
+      - dependency-name: graphifyy
+        update-types: ["version-update:semver-patch", "version-update:semver-minor", "version-update:semver-major"]
+      # The service and the graph builder pin different major versions of mcp on purpose (see README, "Run the tests").
+      - dependency-name: mcp
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule: {interval: weekly}
+    groups: {actions: {patterns: ["*"]}}

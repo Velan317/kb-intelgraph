@@ -80,13 +80,18 @@ def register_map(app: FastAPI, handle, settings=None) -> None:
             opened[0] = time.monotonic()
         return opened[1]
 
+    def allow_for(store) -> tuple[str, ...] | None:
+        """None locally; on a deployed app the access list under the current Settings (hidden if unreadable)."""
+        return access_list(store, config()) if os.environ.get("DATABRICKS_APP_NAME") else None
+    app.state.graph_allow = allow_for  # the question console applies the same rule to the pages it names
+
     def view() -> View:
         """The view for this request's access list, which is also installed for every query call the route makes."""
         try:
             store = handle.get()
         except FileNotFoundError:
             raise HTTPException(404, "no graph published yet")
-        allow = access_list(store, config()) if os.environ.get("DATABRICKS_APP_NAME") else None
+        allow = allow_for(store)
         query.ALLOW.set(allow)
         if (key := (store, allow)) not in cached:
             cached.clear()

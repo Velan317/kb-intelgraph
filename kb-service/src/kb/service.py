@@ -24,12 +24,14 @@ here directly, so there is no app-to-app call. No graph file (yet) = keyword sea
 """
 from __future__ import annotations
 
+import atexit
 import hashlib
 import hmac
 import json
 import logging
 import os
 import re
+import secrets
 import threading
 import time
 from dataclasses import asdict
@@ -172,7 +174,8 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
 
     domain = "kb.internal"
     ca, ca_key = generate_trust_bundle(domain)  # internal only: maps a verified caller to the policy's identity
-    audit_path = cfg.data / f"audit-{time.strftime('%Y%m%d')}.jsonl"
+    # One file (= one hash chain) per app start: the volume copy of an earlier start is never overwritten.
+    audit_path = cfg.data / f"audit-{time.strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(3)}.jsonl"
     if os.environ.get("LAKEBASE_HOST"):  # durable: the hash chain lives in Lakebase, safe with several replicas
         from kb.databricks.lakebase_audit_log import LakebaseAuditLog
         from kb.databricks.lakebase_connection import build_connection_pool
@@ -385,6 +388,7 @@ def _start_refresher(cfg: Config, audit_path: Path | None) -> None:
             except Exception:  # a failed refresh keeps the current files; logged, retried next round
                 log.exception("asset refresh failed")
     threading.Thread(target=loop, daemon=True, name="kb-assets").start()
+    atexit.register(_push_audit, cfg, audit_path)  # a clean stop uploads the last events too; a kill still loses up to REFRESH seconds
 
 
 def _refresh_once(cfg: Config, audit_path: Path | None, seen: dict) -> None:
@@ -396,6 +400,11 @@ def _refresh_once(cfg: Config, audit_path: Path | None, seen: dict) -> None:
             if n == "vectors.db":
                 from kb import local_models
                 local_models._vector_db.cache_clear()  # next lookup opens the new file
+    _push_audit(cfg, audit_path)
+
+
+def _push_audit(cfg: Config, audit_path: Path | None) -> None:
+    from kb import assets
     if audit_path is not None and audit_path.exists():
         # Its own volume when configured, so the app needs no write access to the models, graph and vectors.
         assets.push(audit_path, cfg.audit_volume or cfg.volume, f"audit/{cfg.app}-{audit_path.name}")

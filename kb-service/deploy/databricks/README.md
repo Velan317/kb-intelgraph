@@ -186,8 +186,11 @@ Roll back. Not yet run.
 
 Graph history and rollback. Before `build_graph` overwrites `graph.db` (and `pre_embed` `vectors.db`) the previous published file is
 copied to `<volume>/history/graph-<UTC stamp>.db` (`vectors-<stamp>.db`); the newest 10 are kept (`--keep`, or env `KB_HISTORY_KEEP`).
-If that copy fails the task fails and nothing is overwritten. The sidecar `graph.state.db` (verdicts, change history) is **not published
-today**: the job neither pulls nor pushes it, so it is not versioned. To roll back run the job `kb-rollback`
+If that copy fails the task fails and nothing is overwritten. The sidecar `graph.state.db` (verdicts, drafts, the change-history snapshot) is
+pulled before each build and published after it (WAL folded in first, so it is one complete file), and versioned the same way as
+`history/graph.state-<same stamp>.db`. Rolling back a graph restores the state file of the same build when one was kept, else the graph
+only (the output says so). The first run has nothing to pull and is the history baseline. Nothing on the deployed app writes verdicts
+(read-only map, review routes 404), so the file carries history and any verdicts imported from elsewhere. To roll back run the job `kb-rollback`
 (`databricks bundle run kb_rollback -t <target> -p <profile> --params restore=`), read the version names in the task output, then
 run it again with `--params restore=graph-<stamp>.db`. The file it replaces is itself kept first. The same command works anywhere
 `/Volumes` is mounted: `python -m kb.ops_checks --volume /Volumes/<c>/<s>/kb_assets --restore <name>`.
@@ -204,10 +207,11 @@ Job `kb-ops` (hourly at :30; tasks are independent; any failure fails the run an
 The run-as identity needs READ on the sources scope and READ_VOLUME on the asset volume (graph_fresh), and READ_VOLUME + WRITE_VOLUME on
 the audit volume (the retention task moves files).
 
-Audit layout. The app writes `audit-YYYYMMDD.jsonl` on its local disk and the refresher uploads it every 300 s to
-`<audit volume>/audit/<app name>-audit-YYYYMMDD.jsonl`. `kb.audit_alerts` expects `audit-YYYYMMDD.jsonl` in one folder, so
-`--audit-alerts` links the uploaded files under that name in a temp folder first. Known gap: a restart starts a new local chain for the
-same date and the upload replaces the volume copy, so a day with a restart keeps only the events after it on the volume. Lakebase-backed audit is not read.
+Audit layout. Each app start writes `audit-YYYYMMDD-HHMMSS-<id>.jsonl` on its local disk and the refresher uploads it every 300 s (and once
+at a clean exit) to `<audit volume>/audit/<app name>-audit-YYYYMMDD-HHMMSS-<id>.jsonl`: a restart adds a file, never replaces one, and each
+file verifies on its own. Old-style `<app>-audit-YYYYMMDD.jsonl` files are still read. `kb.audit_alerts` expects `audit-*.jsonl` in one
+folder, so `--audit-alerts` links the uploaded files under such names in a temp folder first. Still lost: events since the last upload when
+the app is killed (up to 300 s); the Lakebase-backed log is the durable option and is not deployed or read here. Not yet run on a real workspace.
 Retention: `python -m kb.ops_checks --archive-audit <audit folder> --retention-days 365` (default 365, refuses under 30) verifies each file
 older than that (by the date in its name) with the hash-chain check and moves it to `audit/archive/`; a file that fails verification is left
 in place and the task fails. Nothing is deleted.

@@ -23,7 +23,11 @@ Vectors are kept the same way. Not yet run on a real workspace.
 3. The app picks the file up within about 5 minutes. Check Settings: "Last built" and the node count.
 
 A refresh that fails or trips the guard never replaces the published graph, so most bad builds need no rollback.
-The reviewer verdicts file (`graph.state.db`) is not published by the job today, so it is not in the history.
+The side file `graph.state.db` (reviewer verdicts, drafts, the snapshot the change history is computed against) is pulled before each build
+and published after it, with the same history (`history/graph.state-<same stamp>.db`, same keep). A rollback to `graph-<stamp>.db` restores the
+state file of that build too; if none was kept for that stamp (builds before this change) it restores the graph only and the output says
+"graph only". The first build after this change has no state to pull and is the history baseline. Not yet run on a real workspace.
+Verdicts cannot be entered on the deployed app (its map is read-only and the review routes answer 404): the file carries history and any verdicts brought in from another deployment.
 
 ## Alerts
 All three jobs email the addresses in the bundle variable `alert_emails` when a task fails. Empty = nobody is emailed; check the Jobs page.
@@ -51,8 +55,8 @@ Not yet run on a real workspace for any of these. Secrets are read when the app 
 - **Atlassian API token**: create a new read-only token in Atlassian, paste it on Settings step 1, enter its expiry date in the field next to it, Save, then Test connection on Confluence and Jira. The old token is overwritten. Press Build to confirm.
 
 ## Audit log: where it is and how long it is kept
-- The app writes `audit-YYYYMMDD.jsonl` on its own disk (lost on restart) and uploads it every 5 minutes to `<audit volume>/audit/<app>-audit-YYYYMMDD.jsonl`. Each line commits to the one before (a hash chain); `kb.audit_alerts` and the retention task verify it.
-- Gap: after an app restart the same day's file starts again and the next upload replaces the volume copy, so that day's earlier events are lost from the volume. Lakebase-backed audit is not read by these checks.
+- Each app start writes its own file `audit-YYYYMMDD-HHMMSS-<id>.jsonl` on the app's disk (lost on restart) and uploads it every 5 minutes, and once more on a clean stop, to `<audit volume>/audit/<app>-audit-YYYYMMDD-HHMMSS-<id>.jsonl`. A restart adds a file; it never replaces one, and each file is a complete hash chain that verifies on its own. Files from before this change (`<app>-audit-YYYYMMDD.jsonl`) are still read by the alert check and retention. Not yet run on a real workspace.
+- Can still be lost: events written since the last upload when the app is killed or crashes (up to 5 minutes). The durable option is the Lakebase-backed log (set `LAKEBASE_*`), which is not deployed and not read by these checks. Days with a restart before this change keep only the events after the last restart.
 - Retention: `kb-ops` / `audit_retention` moves files older than 365 days (by the date in the file name) to `<audit volume>/audit/archive/` after verifying each one. Never fewer than 30 days; nothing is deleted. Change the number in `databricks.yml` (the task's `--retention-days`). By hand: `python -m kb.ops_checks --archive-audit <audit folder> --retention-days 365`.
 
 ## Restore from the volume history
