@@ -41,3 +41,13 @@ def test_overview_page_does_not_pass_code_to_features(tmp_path):
     link._epic_features(s)
     got = lambda k: {e["dst"] for e in s.edges(src=f"feature:{k}", rel="implemented_by")}
     assert got("E1") == {"file:r:E1.py"} and got("E2") == set()
+
+
+def test_access_entry_does_not_admit_a_longer_sibling():
+    from intelgraph import query
+    tok = query.ALLOW.set(("jira:PAY", "code:"))
+    try:
+        assert query.allowed({"acl": "jira:PAY"}) and query.allowed({"acl": "code:r1"})
+        assert not query.allowed({"acl": "jira:PAYX"})
+    finally:
+        query.ALLOW.reset(tok)

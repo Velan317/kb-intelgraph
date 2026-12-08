@@ -95,7 +95,7 @@ def narrow_scope(url: str) -> str:
 
 async def _open_browser(url: str) -> None:
     url = narrow_scope(url)
-    print(f"\nOpen this URL to authorize the KB RAG demo:\n{url}\n", flush=True)
+    print(f"\nOpen this URL to authorize the KB service:\n{url}\n", flush=True)
     webbrowser.open(url)
 
 
@@ -109,7 +109,7 @@ def _wait_for_callback() -> AuthorizationCodeResult:
                 got.update(code=q["code"][0], state=q.get("state", [None])[0], iss=q.get("iss", [None])[0])
             self.send_response(200)
             self.end_headers()
-            self.wfile.write(b"KB RAG demo authorized. You can close this tab.")
+            self.wfile.write(b"KB service authorized. You can close this tab.")
 
         def log_message(self, *_):
             pass
@@ -138,7 +138,7 @@ def _auth(token_file: Path = STATE_FILE, redirect_handler=None, callback_handler
     return OAuthClientProvider(
         server_url=MCP_URL,
         client_metadata=OAuthClientMetadata(
-            client_name="KB RAG live demo",
+            client_name="KB service",
             redirect_uris=[redirect_uri or f"http://localhost:{CALLBACK_PORT}/callback"],
             grant_types=["authorization_code", "refresh_token"],
             response_types=["code"],

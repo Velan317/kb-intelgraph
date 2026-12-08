@@ -91,10 +91,16 @@ def push(local: Path, volume: str, name: str) -> None:
         _client().files.upload(f"{volume.rstrip('/')}/{name}", f, overwrite=True)
 
 
-def load_secrets(scope: str, *names: str) -> None:
+def load_secrets(scope: str, *names: str, optional: bool = False) -> None:
     """Job tasks: put each named secret of the scope into the environment, unless it is already set.
     Serverless job tasks get no secret environment variables from the job definition, so the script
-    reads them itself as the job's run-as identity (needs READ on the scope). Values are never printed."""
+    reads them itself as the job's run-as identity (needs READ on the scope). Values are never printed.
+    optional: a secret that does not exist is left unset (any other failure still raises)."""
+    from databricks.sdk.errors import NotFound
     for name in names:
         if not os.environ.get(name):
-            os.environ[name] = _client().dbutils.secrets.get(scope, name)  # in a job: the runtime's dbutils
+            try:
+                os.environ[name] = _client().dbutils.secrets.get(scope, name)  # in a job: the runtime's dbutils
+            except NotFound:
+                if not optional:
+                    raise

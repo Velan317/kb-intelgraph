@@ -16,13 +16,13 @@ The lab knowledge base behind the first five sets (914 pages, served by a local 
 ## What runs from a clone
 
 - The question sets: `heldout*.json`, `heldout2_pages.json`, `heldout3_pages.json`, `orbit/`.
-- The recorded results: `verify-report.json`, `recovered/`, `trace/`, `data/` and `orbit/OBSERVATIONS.md`.
+- The recorded results: `verify-report.json`, `trace/`, `data/` and `orbit/OBSERVATIONS.md`.
   Read `orbit/OBSERVATIONS.md` before quoting any figure.
 - The sample-project files in `orbit/` (`pages.json`) work with the commands in `docs/HOW_TO_USE.md`.
 
 ## What does not run from a clone
 
-- The `heldout*_check.py` checkers and the shell runners (`a.sh`, `rest.sh`, `replay_heldout.sh`,
+- The `heldout*_check.py` checkers and the shell runners (`replay_heldout.sh`,
   `combo/`, `verify.py`). They need the lab knowledge base of 914 pages, local model
   files and local databases. None of those are published, so these scripts stop at the first
   missing file. Some also point at folders under `~/Projects/` on the author's machine.

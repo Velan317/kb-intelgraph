@@ -72,7 +72,7 @@ class View:
                 d["extracted"] += 1
             else:
                 d["conf"] = max(d["conf"], e["conf"])  # strongest inferred support
-            if e.get("evidence") and not cur["evidence"]:
+            if e.get("evidence") and not cur["evidence"] and not query.restricted():  # evidence quotes titles and ids of hidden nodes
                 cur["evidence"] = e["evidence"]
 
         for e in (dict(r) for r in store.db.execute("SELECT * FROM edges")):
@@ -356,6 +356,8 @@ class View:
         if nid.startswith("file:"):
             starts = [c["dst"] for c in self.store.edges(src=nid, rel="contains")]
         elif nid.startswith("feature:"):
+            if nid not in self.nodes:  # hidden (or unknown): its code footprint would confirm it exists
+                raise KeyError(nid)
             starts = sorted(query.footprint(self.store, nid))
         else:
             starts = [nid]
@@ -366,8 +368,8 @@ class View:
 
     def path(self, a: str, b: str, repo: str | None = None) -> list[str]:
         ids = self._scope(repo)
-        if ids is not None and (a not in ids or b not in ids):
-            return []
+        if a not in self.nodes or b not in self.nodes or (ids is not None and (a not in ids or b not in ids)):
+            return []  # also: never echo an id that is not on this map
         prev, q = {a: None}, deque([a])
         while q:
             cur = q.popleft()

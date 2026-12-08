@@ -34,7 +34,9 @@ def allowed(node: dict | None) -> bool:
     if node is None:
         return False
     allow = _allow()
-    return not allow or not node["acl"] or any(node["acl"].startswith(a) for a in allow)
+    # An entry matches an acl exactly, or as a ":"-bounded prefix: "jira:PAY" must not admit "jira:PAYX".
+    return not allow or not node["acl"] or any(node["acl"] == a or node["acl"].startswith(a if a.endswith(":") else a + ":")
+                                               for a in allow)
 
 
 def visible(store: Store, ids) -> list[dict]:

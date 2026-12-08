@@ -10,6 +10,9 @@ environment. --guard builds into a copy and refuses
 to publish if any source shrank badly, so a broken sync never replaces a good graph.
 --sources-scope reads what an admin saved on the KB service's Settings page (config + tokens, from that
 secret scope) and writes the config itself, so no --config is needed.
+Before graph.db is overwritten the previous published one is copied to <volume>/history/graph-<UTC stamp>.db and only the
+newest --keep (default 10, env KB_HISTORY_KEEP) are kept; if that copy fails the task fails and nothing is overwritten.
+Roll back with: python -m kb.ops_checks --volume <volume> --restore <file name>.
 Keep page bodies out of the graph where data residency requires it: `index_body = false` in the config.
 """
 import argparse
@@ -23,7 +26,7 @@ from pathlib import Path
 # Databricks runs this file with exec() and sets no __file__; its runner leaves the path in `filename`.
 _here = globals().get("__file__") or globals().get("filename") or sys.argv[0]
 sys.path.insert(0, str(Path(_here).resolve().parents[1]))  # bundle root: kb/ and intelgraph/ sit beside jobs/
-from kb import assets  # noqa: E402
+from kb import assets, ops_checks  # noqa: E402
 
 
 def config_from_scope(scope: str, work: Path, workspace=None) -> Path:
@@ -50,6 +53,7 @@ def main() -> int:
     ap.add_argument("--sources-scope", default="")
     ap.add_argument("--volume", required=True)
     ap.add_argument("--secret-scope", default="")
+    ap.add_argument("--keep", type=int, default=ops_checks.keep_default())
     a = ap.parse_args()
     if bool(a.config) == bool(a.sources_scope):
         ap.error("give exactly one of --config or --sources-scope")
@@ -70,6 +74,11 @@ def main() -> int:
     con = sqlite3.connect(db)
     con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
     con.close()
+    try:
+        ops_checks.snapshot(Path(a.volume), "graph.db", a.keep)  # the volume as a path: /Volumes/... on job compute
+    except OSError as exc:
+        print(f"could not keep the previous graph ({type(exc).__name__}): the published graph is unchanged", file=sys.stderr)
+        return 1
     assets.push(db, a.volume, "graph.db")
     print("published", db.stat().st_size, "bytes")
     return 0

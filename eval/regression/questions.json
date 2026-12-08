@@ -1,0 +1,20 @@
+{"note": "Fictional ORBIT sample pages (eval/orbit/pages.json). Answerable questions reuse each page's own words: the stand-in re-ranker in test_answers.py is lexical and cannot judge a paraphrase. Answerable: the named page must be among the returned sources. Unanswerable: the read must be refused. Checks routing and refusal, not answer wording.",
+ "answerable": [
+  {"question": "How many times will Orbit Notify try to send a message before giving up?", "title": "Delivery Retry Policy"},
+  {"question": "How many SMS messages per minute may a tenant send?", "title": "Tenant Rate Limiting"},
+  {"question": "What happens when a template variable is missing?", "title": "Message Template Rendering"},
+  {"question": "During which hours at night are push notifications held back?", "title": "Quiet Hours"},
+  {"question": "How old can a provider callback be before we refuse it?", "title": "Provider Webhook Signature Verification"},
+  {"question": "What command replays failed messages after a provider outage?", "title": "Runbook: Dead-Letter Queue Alerts"},
+  {"question": "For how many minutes does the dispatcher suppress a duplicate with the same Idempotency-Key?", "title": "Release Notes 1.4"},
+  {"question": "How long is the rendered message body kept?", "title": "Data Retention for Delivery Records"},
+  {"question": "Why did the team reject counting messages per calendar minute?", "title": "ADR-003: Token Bucket for Rate Limiting"},
+  {"question": "Which SMS provider does Orbit Notify use?", "title": "Orbit Notify Service Overview"}
+ ],
+ "unanswerable": [
+  {"question": "What is the maximum attachment size for Orbit Notify emails?"},
+  {"question": "Which WhatsApp provider does Orbit Notify use?"},
+  {"question": "What is the monthly cost per tenant of Orbit Notify?"},
+  {"question": "What is the value of the orbit_webhook_pool_size setting?"},
+  {"question": "Who is the chief executive of the company that owns Orbit Notify?"}
+ ]}

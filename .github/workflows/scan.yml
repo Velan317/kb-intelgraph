@@ -1,0 +1,43 @@
+name: scan
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "17 5 * * 1"  # weekly: a new advisory can land on a dependency nobody changed
+# Its own workflow, so a scanner outage or a new advisory never hides the test result.
+# Fails the build on: a dependency with a known vulnerability that has a fixed version, or a bandit HIGH finding.
+# Reports without failing: vulnerabilities with no fix yet, and bandit MEDIUM findings (see the step logs).
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install pip-audit bandit
+      # Two requirement sets, as in tests.yml: the two halves pin different versions of the mcp package.
+      - name: Audit kb-service requirements
+        run: pip-audit -r requirements-dev.txt -f json -o ../audit-kb.json || true
+        working-directory: kb-service
+      # Installed to a plain folder so the audit sees only intelgraph's dependencies, not this runner's pip.
+      - name: Audit intelgraph requirements
+        run: |
+          pip install --target "$RUNNER_TEMP/ig" "./intelgraph[all]"
+          pip-audit --path "$RUNNER_TEMP/ig" -f json -o audit-ig.json || true
+      - name: Fail on vulnerabilities that have a fix
+        run: |
+          python - <<'PY'
+          import json
+          bad = 0
+          for f in ("audit-kb.json", "audit-ig.json"):  # a missing file (scanner could not run) fails here
+              for d in json.load(open(f))["dependencies"]:
+                  for v in d.get("vulns", []):
+                      fixed = v.get("fix_versions") or []
+                      print(f"{f}: {d['name']} {d['version']} {v['id']} fix: {', '.join(fixed) or 'none yet'}")
+                      bad += bool(fixed)
+          raise SystemExit(f"{bad} vulnerabilities have a fixed version" if bad else 0)
+          PY
+      - name: Bandit, medium and above (report)
+        run: bandit -r kb-service/src intelgraph/src -ll --exit-zero
+      - name: Bandit, high (fails)
+        run: bandit -r kb-service/src intelgraph/src -lll

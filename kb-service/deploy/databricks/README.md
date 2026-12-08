@@ -27,6 +27,24 @@ second has the same signature and the second is refused (403). **A caller that r
 (for example `secrets.token_urlsafe(16)`) and signs it; a new nonce per attempt, never reused.** Callers that
 send no nonce work as before. Any refusal for identity, signature, age or replay is a 403 with one message.
 
+### Limits on a compromised agent (optional environment settings)
+
+The three plain values are in `databricks.yml` at their defaults. `KB_AGENT_KEYS` and `KB_CONTEXT_KEY` are secrets and are
+**not** in the bundle (a reference to a missing secret breaks the deploy); with them unset the service starts as before.
+To use them in prod see "Production" below.
+
+| Setting | Default | What it does |
+|---|---|---|
+| `KB_RATE_AGENT_PER_MIN` / `KB_RATE_USER_PER_MIN` | 120 / 30 | Sliding one-minute request limits (agent; agent and user on `/api/read`); 0 = off. Over: 429 with `Retry-After`. Counted per process, so per replica. |
+| `KB_AGENT_KEYS` | unset | JSON `{agent name: key}`; a listed agent signs with its own key and the shared one is refused for it. A secret: keep it in the scope. |
+| `KB_CONTEXT_KEY` | `KB_SIGNING_KEY` | Service-only key sealing `context_sig`; set it when `KB_AGENT_KEYS` is used, different from every agent key. |
+| `KB_CONTEXT_MAX_AGE_SEC` | 900 | Oldest context `/api/guard` accepts. |
+
+The Settings page "Agents" section switches an agent off by storing the key `disabled-agents` (a JSON list) next to the other
+settings: in the secret scope `KB_SOURCES_SCOPE` when set (the app's principal already needs WRITE there), else in the local
+settings folder. Each instance re-reads it every 10 seconds. This part has only been run against a fake secret client, not a workspace.
+`python -m kb.audit_alerts --data <dir>` is the volume alert check (exit 1 = something over a threshold).
+
 **`POST /api/read`**
 
 | Request field | |
@@ -143,7 +161,8 @@ Settings admin), `<profile>` (a profile from `~/.databrickscfg`; leave `-p <prof
    Save the Atlassian account (site URL, email, read-only API token), the spaces or projects and the repositories.
 9. **Press Build on the Settings page, or run the job:** `databricks bundle run kb_refresh -t dev -p <profile> --var ...`.
    Both start the same job `kb-refresh` (`build_graph`, then `pre_embed`). Run from Settings on a dev workspace 2026-12-07:
-   `build_graph` succeeded and the app served the new graph; `pre_embed` failed because the secret `KB_PREEMBED_TOKEN` is not set.
+   `build_graph` succeeded and the app served the new graph; `pre_embed` failed because the secret `KB_PREEMBED_TOKEN` is not set
+   (since 2026-12-08 the code skips instead of failing; not yet run on a workspace).
 10. **Success looks like this.** Not yet seen: the job run ends `SUCCESS`; the Settings page says the refresh finished;
     `GET /api/health` on the app shows `graph: true` and `vectors: true`.
 11. **Give each worker agent's service principal `CAN USE` on the app;** agents sign each request (see the contract above). Not yet run.
@@ -157,17 +176,65 @@ Two lessons from the 2026-12-02 deploy (both already fixed in `databricks.yml`):
 
 Roll back. Not yet run.
 - Stop the schedule: `databricks bundle destroy` removes everything the bundle made (it asks first), or pause the job in the UI.
-- Bad graph: a failed build or a tripped guard leaves the published graph unchanged. To undo a published graph, put the earlier
-  `graph.db` back on the `kb_assets` volume (the app picks it up on the next request).
+- Bad graph: a failed build or a tripped guard leaves the published graph unchanged. To undo a published one see
+  "Graph history and rollback" below (job `kb-rollback`; the app picks the file up on its next 300-second poll).
+- Bad deploy: check out the previous commit and redeploy: `git checkout <previous commit> && ./build.sh && databricks bundle deploy -t <target> -p <profile> --var ...`.
 - Remove the app's write on sources: `databricks secrets delete-acl kb-sources <service_principal_client_id>`.
 - Remove a saved Atlassian account: Disconnect on the Settings page (deletes its token from the scope).
+
+### Operations (added 2026-12-08; none of it has run on a real workspace)
+
+Graph history and rollback. Before `build_graph` overwrites `graph.db` (and `pre_embed` `vectors.db`) the previous published file is
+copied to `<volume>/history/graph-<UTC stamp>.db` (`vectors-<stamp>.db`); the newest 10 are kept (`--keep`, or env `KB_HISTORY_KEEP`).
+If that copy fails the task fails and nothing is overwritten. The sidecar `graph.state.db` (verdicts, change history) is **not published
+today**: the job neither pulls nor pushes it, so it is not versioned. To roll back run the job `kb-rollback`
+(`databricks bundle run kb_rollback -t <target> -p <profile> --params restore=`), read the version names in the task output, then
+run it again with `--params restore=graph-<stamp>.db`. The file it replaces is itself kept first. The same command works anywhere
+`/Volumes` is mounted: `python -m kb.ops_checks --volume /Volumes/<c>/<s>/kb_assets --restore <name>`.
+The history code treats the volume as a normal folder (`/Volumes/...` on job compute); the rest of the job reaches it with the SDK.
+That the job's compute has `/Volumes` mounted is documented but not yet seen here.
+
+The vector step is optional: with no secret `KB_PREEMBED_TOKEN`, `pre_embed` prints `skipped: no KB_PREEMBED_TOKEN` and succeeds, so the
+refresh run is `SUCCESS` when the graph was published. The Settings page only sees the run's overall state, so it cannot say "vectors skipped".
+
+Job `kb-ops` (hourly at :30; tasks are independent; any failure fails the run and emails `alert_emails`):
+`graph_fresh` (graph.db missing or over 3 hours old, or the Atlassian token expiry entered on Settings within 14 days), `audit_alerts`
+(`kb.audit_alerts` over `<audit volume>/audit/`), `audit_retention` (below). Failure emails for all three jobs go to the variable
+`alert_emails` (a list; empty = nobody). Set it in the target's `variables:` block, for example `alert_emails: [<address>]`.
+The run-as identity needs READ on the sources scope and READ_VOLUME on the asset volume (graph_fresh), and READ_VOLUME + WRITE_VOLUME on
+the audit volume (the retention task moves files).
+
+Audit layout. The app writes `audit-YYYYMMDD.jsonl` on its local disk and the refresher uploads it every 300 s to
+`<audit volume>/audit/<app name>-audit-YYYYMMDD.jsonl`. `kb.audit_alerts` expects `audit-YYYYMMDD.jsonl` in one folder, so
+`--audit-alerts` links the uploaded files under that name in a temp folder first. Known gap: a restart starts a new local chain for the
+same date and the upload replaces the volume copy, so a day with a restart keeps only the events after it on the volume. Lakebase-backed audit is not read.
+Retention: `python -m kb.ops_checks --archive-audit <audit folder> --retention-days 365` (default 365, refuses under 30) verifies each file
+older than that (by the date in its name) with the hash-chain check and moves it to `audit/archive/`; a file that fails verification is left
+in place and the task fails. Nothing is deleted.
+
+### Production (target `prod`; not validated, not deployed)
+
+`prod` has `mode: production`, the jobs' schedules unpaused and `run_as` the service principal in `run_as_sp` (no default: validation fails
+until it is given; `admins` also has no default). Give that principal: READ on scopes `kb-service` and `kb-sources`, READ_VOLUME + WRITE_VOLUME
+on the asset volume, WRITE_VOLUME on the audit volume. Validate before deploying:
+`databricks bundle validate -t prod -p <profile> --var catalog=<catalog> --var schema=<schema> --var admins=<sign-in> --var run_as_sp=<application id>`.
+`alert_emails` is a `type: complex` variable and `production` mode needs a `workspace.root_path`: both written from the documented bundle syntax, not yet validated.
+
+Per-agent keys (manual steps; no target-level secret override is written because it is not certain how a bundle merges the app's `env` and
+`resources` lists). After `bundle validate` works, add to the app in the `prod` target, by hand:
+1. `databricks secrets put-secret kb-service agent-keys` (a JSON object `{"<agent name>": "<its key>"}`) and `... put-secret kb-service context-key`
+   (a key different from every agent's). Give each agent its own key.
+2. In `databricks.yml` under `targets.prod.resources.apps.kb_service` add the two secret resources (`name: kb-agent-keys` / `kb-context-key`,
+   `secret: {scope: ${var.secret_scope}, key: agent-keys|context-key, permission: READ}`) and the env entries `KB_AGENT_KEYS` / `KB_CONTEXT_KEY`
+   with `value_from` those names, then check with `bundle validate -t prod` that the app's env list still holds every other entry (the
+   list may replace instead of merge). Or put the entries straight into the base lists and create the secrets in every target you deploy.
 
 ### Needs the owner
 
 - A read-only Atlassian API token (Settings page asks for it). Only the owner can create it.
 - `KB_PREEMBED_TOKEN` in scope `kb-service`: an Atlassian **OAuth** token JSON for a read-only account, not the API token above.
   The pre-embed task fetches pages through the Confluence MCP client, which uses OAuth. Open decision (pre-embed identity). Until it exists, `pre_embed`
-  fails after `build_graph` has published the graph (keyword search plus graph, no vectors).
+  skips (see Operations) after `build_graph` has published the graph (keyword search plus graph, no vectors).
 - Approval to deploy, and the choice of who goes in `admins`.
 
 ### Platform facts behind the bundle

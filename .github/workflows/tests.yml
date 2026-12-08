@@ -12,6 +12,9 @@ jobs:
       # test_reranking downloads real models from the internet, so CI skips it; run it locally.
       - run: python -m pytest -q --ignore=tests/test_reranking.py
         working-directory: kb-service
+      # Fixed questions through the signed read path on the sample pages: no model, no network (see the file's docstring).
+      - run: python -m pytest -q -c pytest.ini ../eval/regression/test_answers.py
+        working-directory: kb-service
   intelgraph:
     runs-on: ubuntu-latest
     steps:

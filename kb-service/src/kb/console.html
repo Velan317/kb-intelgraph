@@ -73,6 +73,13 @@
       <span class="pill" id="pill"></span>
       <p id="final"></p>
       <div class="muted" id="reason"></div>
+      <div class="row" id="fb" hidden>
+        <span class="hint">Was this right?</span>
+        <button class="chip" data-v="correct">Correct</button>
+        <button class="chip" data-v="wrong">Wrong</button>
+        <input id="fbc" maxlength="500" placeholder="Optional comment (max 500 characters)" style="flex:1;min-width:12em;font:inherit;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)">
+        <span class="hint" id="fbs"></span>
+      </div>
     </div>
     <div class="grid">
       <div>
@@ -107,8 +114,11 @@ async function ask() {
   finally { $("go").disabled = false; }
 }
 
+let answerId = null;
 function show(d) {
   $("out").hidden = false;
+  answerId = d.answer_id; $("fb").hidden = !answerId; $("fbs").textContent = ""; $("fbc").value = "";
+  document.querySelectorAll("#fb .chip").forEach(b => b.disabled = false);
   $("note").hidden = !d.note; $("note").textContent = d.note || "";
   const f = d.final, pill = $("pill");
   pill.hidden = !f;
@@ -134,6 +144,12 @@ function show(d) {
     const el = $("src-" + a.dataset.s); if (el) { el.classList.add("hl"); el.scrollIntoView({behavior: "smooth", block: "center"}); }
   });
 }
+document.querySelectorAll("#fb .chip").forEach(b => b.onclick = async () => {
+  const r = await fetch("/console/api/feedback", {method: "POST", headers: H, body: JSON.stringify({answer_id: answerId, verdict: b.dataset.v, comment: $("fbc").value.trim()})});
+  const d = await r.json().catch(() => ({}));
+  $("fbs").textContent = r.ok ? "Thank you, recorded." : (d.detail || "Could not record feedback");
+  if (r.ok || r.status === 409) document.querySelectorAll("#fb .chip").forEach(x => x.disabled = true);
+});
 $("go").onclick = ask;
 window.addEventListener("focus", () => { if (retry && !$("go").disabled) ask(); });
 $("q").addEventListener("keydown", e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) ask(); });

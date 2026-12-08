@@ -14,18 +14,31 @@ import asyncio
 import hashlib
 import os
 import time
+from datetime import date
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 
-from kb import settings_probe
+from kb import ops_checks, settings_probe
+from kb.agent_controls import Disabled
 from kb.settings_build import Builder, counts, run_subprocess
 from kb.settings_store import SOURCES, SettingsStore, clean_source, clean_token
 from kb.web_map import identity
 
 PAGE = Path(__file__).with_name("settings.html")
 NO_STORE = {"Cache-Control": "no-store"}
+AUTH_REJECTED = settings_probe._status(401, "atlassian")  # what a rejected token looks like in a test result
+
+
+def _expiry(value) -> str | None:
+    """The optional token expiry the admin typed: a YYYY-MM-DD date, or blank for none."""
+    if value in (None, ""):
+        return None
+    try:
+        return date.fromisoformat(value).isoformat()
+    except (TypeError, ValueError):
+        raise ValueError("token expiry must be a date like 2027-01-31, or blank")
 
 
 def _iso(t: float | None) -> str | None:
@@ -33,8 +46,10 @@ def _iso(t: float | None) -> str | None:
 
 
 def register_settings(app: FastAPI, cfg, audit, *, store: SettingsStore | None = None,
-                      client_factory=settings_probe.default_client, runner=run_subprocess, workspace=None) -> None:
+                      client_factory=settings_probe.default_client, runner=run_subprocess, workspace=None, agents=None) -> None:
     store = store or SettingsStore.from_env(cfg.data / "settings", workspace)
+    agents = agents or Disabled(store)
+    agent_names = sorted(set(getattr(cfg, "principals", {}).values()))
     builder = Builder(cfg.data, store, audit, runner, workspace)
     last_test: dict[str, dict] = {}  # source -> last result; ponytail: in this process only, lost on restart
     graph_counts: list = [None, {}]  # [mtime, counts]
@@ -78,11 +93,17 @@ def register_settings(app: FastAPI, cfg, audit, *, store: SettingsStore | None =
         sources = {
             "atlassian": {"url": at["url"] if at else "", "token_set": at_token, "connected": linked,
                           **({"email": at["email"] if at else ""} if admin else {})},
-            "confluence": {"spaces": doc.get("confluence", {}).get("spaces", []), "connected": "confluence" in doc and linked},
+            "confluence": {"spaces": doc.get("confluence", {}).get("spaces", []), "connected": "confluence" in doc and linked,
+                           "titles_open": doc.get("confluence", {}).get("titles_open", False),
+                           "titles_only": doc.get("confluence", {}).get("titles_only", False)},
             "jira": {"jql": doc.get("jira", {}).get("jql", ""), "project_keys": doc.get("jira", {}).get("project_keys", []),
+                     "titles_open": doc.get("jira", {}).get("titles_open", False),
                      "connected": "jira" in doc and linked},
             "github": {"repos": doc.get("github", {}).get("repos", []), "token_set": gh_token, "connected": "github" in doc},
         }
+        if at_token:  # ponytail: one extra secret read per state call on Databricks; cache if polling gets heavy
+            rejected = any((last_test.get(n) or {}).get("detail", "").startswith(AUTH_REJECTED) for n in ("confluence", "jira"))
+            sources["atlassian"]["token"] = ops_checks.token_status(ops_checks.read_meta(store), auth_failed=rejected)
         for n in ("confluence", "jira", "github"):
             sources[n]["test"] = last_test.get(n)
         path = cfg.data / "graph.db"
@@ -96,7 +117,8 @@ def register_settings(app: FastAPI, cfg, audit, *, store: SettingsStore | None =
         b = builder.snapshot()
         build = {"state": b["state"], "started": _iso(b["started"]), "finished": _iso(b["finished"]), "message": b["message"]}
         return JSONResponse({"me": who, "admin": admin, "sources": sources, "graph": graph, "build": build,
-                          "build_available": ok, "build_unavailable_reason": why}, headers=NO_STORE)
+                          "build_available": ok, "build_unavailable_reason": why,
+                             "agents": [{"name": n, "disabled": n in agents.names()} for n in agent_names]}, headers=NO_STORE)
 
     @app.put("/settings/api/sources/{name}")
     async def save(name: str, request: Request):
@@ -111,12 +133,18 @@ def register_settings(app: FastAPI, cfg, audit, *, store: SettingsStore | None =
             section = clean_source(name, body)
             raw = body.get("token") if name in ("atlassian", "github") else None
             token = clean_token(raw) if raw not in (None, "") else None  # blank = keep the stored one
+            expires = _expiry(body.get("token_expires")) if name == "atlassian" else None
             if name in ("confluence", "jira") and "atlassian" not in store.config():
                 raise ValueError("save the Atlassian account first: Confluence and Jira both use it")
         except ValueError as exc:
             log("kb_settings_write", caller, name, "invalid")
             raise HTTPException(400, str(exc))
         await asyncio.to_thread(store.save, name, section, token)
+        if name == "atlassian" and (token is not None or "token_expires" in body):
+            meta = {"saved_at": _iso(time.time())} if token is not None else ops_checks.read_meta(store)  # a new token has its own expiry
+            if "token_expires" in body:
+                meta["expires"] = expires
+            await asyncio.to_thread(ops_checks.write_meta, store, {k: v for k, v in meta.items() if v})
         for n in (("atlassian", "confluence", "jira") if name == "atlassian" else (name,)):
             last_test.pop(n, None)  # a result for the old settings would mislead
         log("kb_settings_write", caller, name, token_changed=token is not None)
@@ -127,6 +155,8 @@ def register_settings(app: FastAPI, cfg, audit, *, store: SettingsStore | None =
         known(name)
         caller = gate(request, "kb_settings_disconnect", name)
         await asyncio.to_thread(store.disconnect, name)
+        if name == "atlassian":
+            await asyncio.to_thread(ops_checks.write_meta, store, None)
         for n in (("atlassian", "confluence", "jira") if name == "atlassian" else (name,)):
             last_test.pop(n, None)
         log("kb_settings_disconnect", caller, name)
@@ -171,3 +201,23 @@ def register_settings(app: FastAPI, cfg, audit, *, store: SettingsStore | None =
         log("kb_settings_build", caller, "")
         return {"ok": True}
 
+
+    @app.put("/settings/api/agents/{name}")
+    async def agent_state(name: str, request: Request):
+        caller = gate(request, "kb_agent_state", name)
+        if name not in agent_names:
+            raise HTTPException(404, "unknown agent")
+        try:
+            body = await request.json()
+        except ValueError:
+            body = None
+        if not isinstance(body, dict) or not isinstance(body.get("disabled"), bool):
+            log("kb_agent_state", caller, name, "invalid")
+            raise HTTPException(400, 'send {"disabled": true} or {"disabled": false}')
+        try:
+            await asyncio.to_thread(agents.set, name, body["disabled"])
+        except Exception as exc:  # store backend failure: type only to the log, generic to the caller
+            log("kb_agent_state", caller, name, "error", error=type(exc).__name__)
+            raise HTTPException(502, "the setting could not be saved")
+        log("kb_agent_state", caller, name, disabled=body["disabled"])
+        return {"ok": True, "disabled": body["disabled"]}

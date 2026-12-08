@@ -18,6 +18,7 @@ py311=$(uv python find 3.11 2>/dev/null || true)
 [[ -n $py311 ]] || { echo "Python 3.11 (the Apps runtime) not found: uv python install 3.11"; exit 1; }
 $py311 -m compileall -q $out >/dev/null
 (cd $out && $py311 -c "import intelgraph.ui")  # the map's modules are copied by name above: a missing one fails here, not on the app
+(cd $out && $py311 -c "import kb.ops_checks")  # the job scripts import it by name; stdlib only
 echo "compiles and the map imports on $($py311 --version)"
 # The job's graph build needs the full intelgraph package (with Graphify): a wheel it installs.
 rm -rf $here/dist/intelgraph-wheel && (cd ${ig:h:h} && uv build -q --wheel -o $here/dist/intelgraph-wheel) && ls $here/dist/intelgraph-wheel

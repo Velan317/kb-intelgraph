@@ -62,6 +62,8 @@
     <label for="at-url">Site URL</label><input type="text" id="at-url" placeholder="https://yourcompany.atlassian.net" autocomplete="off">
     <label for="at-email">Email</label><input type="email" id="at-email" autocomplete="off">
     <label for="at-token">API token</label><input type="password" id="at-token" autocomplete="new-password">
+    <label for="at-exp">Token expires on (optional: you get a warning 14 days before)</label><input type="date" id="at-exp">
+    <p class="res" id="at-warn" role="alert"></p>
     <div class="row">
       <button class="btn" id="at-save">Save</button>
       <button class="btn danger" id="at-del" hidden>Disconnect</button>
@@ -74,6 +76,8 @@
   <section class="card" id="c-confluence">
     <h2>2. Confluence</h2>
     <label for="cf-spaces">Space keys (comma-separated)</label><input type="text" id="cf-spaces" placeholder="ORBIT, ENG" autocomplete="off">
+    <label><input type="checkbox" id="cf-open"> Show titles from this source on the map to every app user</label>
+    <label><input type="checkbox" id="cf-only"> Keep page text out of the graph (titles only)</label>
     <div class="row"><button class="btn" id="cf-save">Save</button><button class="btn alt" id="cf-test">Test connection</button><span class="res" id="cf-res" aria-live="polite"></span></div>
   </section>
 
@@ -81,6 +85,7 @@
     <h2>3. Jira</h2>
     <label for="jr-jql">JQL: which issues to read</label><textarea id="jr-jql" placeholder="project = ORB"></textarea>
     <label for="jr-keys">Project keys (comma-separated, to recognise ticket references)</label><input type="text" id="jr-keys" placeholder="ORB" autocomplete="off">
+    <label><input type="checkbox" id="jr-open"> Show titles from this source on the map to every app user</label>
     <div class="row"><button class="btn" id="jr-save">Save</button><button class="btn alt" id="jr-test">Test connection</button><span class="res" id="jr-res" aria-live="polite"></span></div>
   </section>
 
@@ -100,6 +105,12 @@
     <div class="row"><button class="btn" id="build">Build graph now</button><a class="link" href="/map">Open the graph map</a></div>
     <p class="hint" id="b-why"></p>
     <p class="res" id="b-res" aria-live="polite"></p>
+  </section>
+  <section class="card" id="c-agents">
+    <h2>6. Agents</h2>
+    <p class="hint">Switch an agent off if it misbehaves or is compromised. Its requests are refused at once on this instance and within about 15 seconds everywhere. Nothing is deleted; switch it back on to restore it.</p>
+    <ul class="plain" id="agents"></ul>
+    <p class="res" id="ag-res" aria-live="polite"></p>
   </section>
 </main>
 <script>
@@ -155,7 +166,9 @@ function fill() {
   const s = S.sources;
   $("at-url").value = s.atlassian.url; $("at-email").value = s.atlassian.email || "";
   $("at-token").value = ""; $("at-token").placeholder = s.atlassian.token_set ? "saved (leave blank to keep it)" : "";
+  $("at-exp").value = (s.atlassian.token || {}).expires || "";
   $("cf-spaces").value = s.confluence.spaces.join(", ");
+  $("cf-open").checked = !!s.confluence.titles_open; $("cf-only").checked = !!s.confluence.titles_only; $("jr-open").checked = !!s.jira.titles_open;
   $("jr-jql").value = s.jira.jql; $("jr-keys").value = s.jira.project_keys.join(", ");
   $("gh-token").value = ""; $("gh-token").placeholder = s.github.token_set ? "saved (leave blank to keep it)" : "needed to build";
   $("repos").innerHTML = ""; (s.github.repos.length ? s.github.repos : [undefined]).forEach(r => repoRow(r));
@@ -165,6 +178,8 @@ function paint() {
   const s = S.sources;
   $("strip").innerHTML = pill("Confluence", s.confluence) + pill("Jira", s.jira) + pill("GitHub", s.github);
   $("ro").hidden = S.admin;
+  const tk = s.atlassian.token || {};
+  say("at-warn", tk.warning || (tk.days_left != null ? "Token valid until " + tk.expires + " (" + tk.days_left + " days left)." : ""), tk.warning ? "bad" : "ok");
   $("at-del").hidden = !s.atlassian.connected; $("gh-del").hidden = !s.github.connected;
   document.querySelectorAll("main input, main textarea, main button.btn:not(#build)").forEach(e => { e.disabled = !S.admin; });
   for (const [id, key] of [["cf", "confluence"], ["jr", "jira"]]) {
@@ -188,6 +203,9 @@ function paint() {
   $("b-why").textContent = S.build_available ? "" : "Cannot build: " + S.build_unavailable_reason + ".";
   const msg = running ? "Build running since " + when(b.started) + (b.message ? ": " + b.message : "") : b.state === "idle" ? "" : (b.state === "ok" ? "Last build succeeded: " : "Last build failed: ") + b.message;
   if (running || b.state !== "idle") once("b-res", b.state + b.started + b.finished + b.message, msg, running ? "" : b.state === "ok" ? "ok" : "bad");
+  $("agents").innerHTML = (S.agents || []).map(a => `<li class="strip"><span class="name">${esc(a.name)}</span><span class="pill ${a.disabled ? "refused" : "ok"}">${a.disabled ? "Disabled" : "Enabled"}</span>
+    <button class="btn small ${a.disabled ? "" : "danger"}" data-agent="${esc(a.name)}" data-off="${a.disabled ? "" : "1"}" ${S.admin ? "" : "disabled"}>${a.disabled ? "Enable" : "Disable"}</button></li>`).join("")
+    || '<li class="muted">No agents are registered.</li>';
   clearTimeout(pollTimer);
   if (running) pollTimer = setTimeout(() => refresh(false), 2000);  // stops by itself once the build is done
 }
@@ -203,9 +221,9 @@ async function refresh(refill) {
 const save = (name, resId, btn, body) => run(btn, resId, async () => { await call("PUT", "sources/" + name, body); await refresh(true); say(resId, "Saved.", "ok"); });
 const test = (name, resId, btn) => run(btn, resId, async () => { await call("POST", "test/" + name); });
 
-$("at-save").onclick = e => save("atlassian", "at-res", e.target, {url: $("at-url").value, email: $("at-email").value, token: $("at-token").value});
-$("cf-save").onclick = e => save("confluence", "cf-res", e.target, {spaces: split($("cf-spaces").value)});
-$("jr-save").onclick = e => save("jira", "jr-res", e.target, {jql: $("jr-jql").value, project_keys: split($("jr-keys").value)});
+$("at-save").onclick = e => save("atlassian", "at-res", e.target, {url: $("at-url").value, email: $("at-email").value, token: $("at-token").value, token_expires: $("at-exp").value});
+$("cf-save").onclick = e => save("confluence", "cf-res", e.target, {spaces: split($("cf-spaces").value), titles_open: $("cf-open").checked, titles_only: $("cf-only").checked});
+$("jr-save").onclick = e => save("jira", "jr-res", e.target, {jql: $("jr-jql").value, project_keys: split($("jr-keys").value), titles_open: $("jr-open").checked});
 $("gh-save").onclick = e => save("github", "gh-res", e.target, {repos: repoValues(), token: $("gh-token").value});
 $("cf-test").onclick = e => test("confluence", "cf-res", e.target);
 $("jr-test").onclick = e => test("jira", "jr-res", e.target);
@@ -215,6 +233,10 @@ $("gh-del").onclick = e => run(e.target, "gh-res", async () => { await call("DEL
 $("at-del").onclick = () => { $("at-confirm").hidden = false; $("at-yes").focus(); };
 $("at-no").onclick = () => { $("at-confirm").hidden = true; $("at-del").focus(); };
 $("at-yes").onclick = e => { $("at-confirm").hidden = true; return run($("at-del"), "at-res", async () => { await call("DELETE", "sources/atlassian"); await refresh(true); say("at-res", "Disconnected.", "ok"); }); };
+$("agents").onclick = e => {
+  const b = e.target.closest("button[data-agent]");
+  if (b) run(b, "ag-res", async () => { await call("PUT", "agents/" + encodeURIComponent(b.dataset.agent), {disabled: !!b.dataset.off}); });
+};
 $("build").onclick = e => {
   const s = S.sources;
   if (!s.confluence.connected && !s.jira.connected && !s.github.connected) return say("b-res", "Nothing to build from yet. Connect the Atlassian account (step 1) and Confluence or Jira, or add GitHub repositories (step 4), then build.", "bad");

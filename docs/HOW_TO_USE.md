@@ -122,7 +122,7 @@ Three routes serve agents. All need a caller the service recognises and a signed
 | Header | Value |
 |---|---|
 | `X-KB-Timestamp` | Unix seconds. Accepted within 300 seconds of the service's clock. |
-| `X-KB-Signature` | Hex HMAC-SHA256, with the shared signing key (`KB_SIGNING_KEY`), over `"<ts>.<body>"`, or over `"<ts>.<nonce>.<body>"` when you send a nonce. |
+| `X-KB-Signature` | Hex HMAC-SHA256, with your signing key (the shared `KB_SIGNING_KEY`, or your own key when the operator listed you in `KB_AGENT_KEYS`), over `"<ts>.<body>"`, or over `"<ts>.<nonce>.<body>"` when you send a nonce. |
 | `X-KB-Nonce` (optional) | A fresh random value per attempt, 8 to 64 characters of `A-Z a-z 0-9 _ -`. |
 
 A signed request is accepted once. The timestamp has one-second resolution, so a retry with the same body in the same second is refused as a replay. Send a new nonce on every attempt. Any refusal for identity, signature, age or replay is a 403 with one message.
@@ -145,6 +145,27 @@ r = httpx.post("<app url>/api/read", content=body, headers={
 read = r.json()                                      # {"context": {...}, "context_sig": "..."}
 ```
 
+**Limits on a misbehaving or compromised agent.** These apply after the caller is recognised; unrecognised callers still get the plain 403.
+
+| Setting | Default | Rule |
+|---|---|---|
+| `KB_RATE_AGENT_PER_MIN` | 120 | Requests per agent to `/api/read` and `/api/guard` in any sliding minute. 0 = off. |
+| `KB_RATE_USER_PER_MIN` | 30 | `/api/read` requests per (agent, user) in any sliding minute. 0 = off. |
+| `KB_AGENT_KEYS` | unset | JSON object `{"<agent name>": "<key>"}`. A listed agent must sign with its own key; the shared `KB_SIGNING_KEY` is refused for it. Unlisted agents keep the shared key. Start-up fails if an agent has no key at all, if a name is not in `KB_AGENT_PRINCIPALS`, or if a key is empty. Changing one agent's key changes nothing for the others. |
+| `KB_CONTEXT_KEY` | `KB_SIGNING_KEY` | Service-only key that seals `context_sig`. Set it whenever `KB_AGENT_KEYS` is used. Unset, the seal falls back to the shared key, so an agent that still signs with the shared key could forge a seal; it must differ from every agent's own key (start-up refuses otherwise). |
+| `KB_CONTEXT_MAX_AGE_SEC` | 900 | How old a context may be when it reaches `/api/guard`. 0 = no age limit. |
+
+Over a limit the service answers **429** with a JSON body and a `Retry-After` header (seconds); wait that long and call again. Counters live in the app's process (one worker): with several replicas each counts alone. The context now carries `issued_to` (the agent) and `issued_at` (Unix seconds) inside `context`, covered by `context_sig`: pass the context back unchanged. `/api/guard` answers 403 for a context issued to another agent and 400 for one older than the age limit (read again). An admin can switch one agent off without a redeploy: Settings, step 6 "Agents", **Disable** / **Enable**. A disabled agent gets the same 403 as an unknown caller, within about 10 seconds of the click on every replica, and the refusal is in the audit log as "agent disabled by an admin".
+
+**Unusual volume alert.** A read-only check over the audit files in the data directory, meant for a scheduled job:
+
+```sh
+cd kb-service && PYTHONPATH=src ../.venv/kb/bin/python -m kb.audit_alerts --data <KB_DATA_DIR> \
+  --window-min 60 --max-reads-per-agent 500 --max-users-per-agent 50 --max-denials 20
+```
+
+It prints JSON (per agent: reads, distinct users, refused/denied requests, rate-limited requests; counts only, never a user identity or a question) and exits 1 when any agent is over a threshold, when denials with no agent attached (unknown callers) are over the denial threshold, or when an audit file's hash chain does not verify; otherwise 0. The values shown are the defaults. It reads the local files only, not a Lakebase-backed chain.
+
 **`/api/read` request fields.** `user`, `question`, `atlassian_token` (that user's Atlassian OAuth token; it is on the service's disk only while the request runs), and optionally `previous` (the earlier request in the conversation), `files` (`[{"name", "data_b64"}]`, needs the agent's upload grant) and `agentic` (`true` retries a thin-evidence refusal with other search words, at most 2 extra passes; needs `KB_LLM`).
 
 **Response.** `context.status` is `ok` or `refused`. With `ok`, `context.sources` holds `label` (`S1`...), `title`, `url`, `text`, `relevance` and `trust`. `refusal_reason` says why when refused. Also returned: `withheld` (pages a scan quarantined), `masked`, `set_aside` and `trust_note` (outdated-looking pages passed over, and why), `thin_evidence`. The full field list is in `kb-service/deploy/databricks/README.md`.
@@ -160,7 +181,7 @@ guard_body = json.dumps({"context": read["context"], "context_sig": read["contex
 
 Pass `context` and `context_sig` back exactly as received. If the context was changed or was not issued by this service, `/api/guard` answers 400.
 
-**Errors.** 403: caller not recognised, signature bad or stale, request replayed, or the policy denies the read. 401 `{"error": "sign_in_required"}`: the user's Atlassian token is missing or expired; send the user through sign-in and retry. 400 from `/api/guard`: altered context. 503 from `/api/guard`: the model that checks answers did not respond, so the answer was not checked; retry later. `/api/guard` needs a model (`KB_LLM`, or a local Ollama) for every sentence whose names and numbers are in the cited source; `/api/read` needs none.
+**Errors.** 403: caller not recognised, agent switched off, signature bad or stale, request replayed, the policy denies the read, or (guard) the context was issued to another agent. 429: over a request limit (see `Retry-After`). 401 `{"error": "sign_in_required"}`: the user's Atlassian token is missing or expired; send the user through sign-in and retry. 400 from `/api/guard`: altered context, or one older than the age limit. 503 from `/api/guard`: the model that checks answers did not respond, so the answer was not checked; retry later. `/api/guard` needs a model (`KB_LLM`, or a local Ollama) for every sentence whose names and numbers are in the cited source; `/api/read` needs none.
 
 **Run your own instance to try it.**
 
@@ -239,7 +260,10 @@ Every line of a draft must cite its file; lines the check cannot confirm are dro
 | "...the request asks about X, which no cleared passage contains" | The setting or identifier you named is on no page that was read. | Check its exact spelling; check the page is in a connected space. |
 | `/api/health` shows `"malware_scanner": "heuristic (ClamAV unavailable)"` | No ClamAV on this machine (always the case on Databricks Apps today). | Expected. See the deploy README on the security decision. |
 | `/api/health` shows `graph: false` or `vectors: false` | No graph or vectors published yet. | Run a build (Settings or the job). Until then the service uses keyword search alone. |
-| A signed API call returns 403 | Unknown caller, wrong signature, a timestamp more than 300 seconds off, or a replayed request. | Check the key, the clock, and that every retry has a new nonce. |
+| A signed API call returns 403 | Unknown caller, wrong signature, a timestamp more than 300 seconds off, a replayed request, or the agent was switched off. | Check the key (an agent listed in `KB_AGENT_KEYS` must use its own, not the shared one), the clock, and that every retry has a new nonce. Ask an admin whether the agent is disabled (Settings, step 6); the audit log says which. |
+| A signed API call returns 429 | The agent or the (agent, user) pair went over its per-minute limit. | Wait `Retry-After` seconds. If the limit is too low for real traffic, an operator raises `KB_RATE_AGENT_PER_MIN` / `KB_RATE_USER_PER_MIN`. |
+| `/api/guard` returns 403 "not issued to the calling agent" or 400 "too old" | The context came from another agent's read, or is older than `KB_CONTEXT_MAX_AGE_SEC` (default 15 minutes). | Guard with the same agent that read, soon after the read; otherwise read again. |
+| The service will not start: "KB_SIGNING_KEY is required ... or a KB_AGENT_KEYS entry for every agent" | An agent in `KB_AGENT_PRINCIPALS` has neither its own key nor a shared key. | Set `KB_SIGNING_KEY`, or give every agent a key. |
 
 ---
 
@@ -261,6 +285,7 @@ Every line of a draft must cite its file; lines the check cannot confirm are dro
 | `kb-service/src/kb/agent_kb_layer.py` | The read and guard pipeline |
 | `kb-service/src/kb/web_console.py`, `console.html` | The question console |
 | `kb-service/src/kb/web_settings.py`, `settings_store.py`, `settings_probe.py`, `settings_build.py`, `settings.html` | The Settings page |
+| `kb-service/src/kb/agent_controls.py`, `audit_alerts.py` | Request limits and the agent off-switch; the audit alert check |
 | `kb-service/src/kb/web_map.py` | The read-only map in the service |
 | `kb-service/src/kb/page_trust.py` | Outdated-page detection |
 | `kb-service/src/kb/grounding.py` | The evidence gate and the answer guard |

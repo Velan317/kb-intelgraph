@@ -115,6 +115,24 @@ def _code(store: Store, report: dict, folder: Path, name: str, resolve, work: Pa
     report[f"lang_imports:{name}"] = imports.fill(store, name, folder, targets)
 
 
+def _reconcile(store: Store, report: dict, what: str, nodes: list[dict], ident, listing) -> None:
+    """Delete the given non-stub nodes whose ident(node) the source no longer lists. Never on doubt:
+    a failed or empty listing deletes nothing and is reported under reconcile_skipped."""
+    nodes = [n for n in nodes if not n["attrs"].get("stub")]
+    try:
+        live = listing()
+    except RuntimeError as e:
+        report.setdefault("reconcile_skipped", {})[what] = f"listing failed: {e}"
+        return
+    if not live:
+        report.setdefault("reconcile_skipped", {})[what] = "listing was empty"
+        return
+    gone = [n["id"] for n in nodes if ident(n) not in live]
+    for i in gone:
+        store.delete_node(i)
+    report[what + "_removed"] = report.get(what + "_removed", 0) + len(gone)
+
+
 def run(store: Store, a, cfg: dict | None = None, record: bool = True) -> dict:
     report, started = {}, now()
     if getattr(a, "feedback", None):
@@ -137,6 +155,10 @@ def run(store: Store, a, cfg: dict | None = None, record: bool = True) -> dict:
         store.set_meta("jira_synced_at", started)
         report["jira_issues"] = len(issues) if not since else f"{len(issues)} updated since {since}"
     extra_keys = ",".join([a.project_keys or ""] + list((cfg or {}).get("project_keys", [])))
+    keys = {k.strip() for k in extra_keys.split(",") if k.strip()}
+    if jql and not a.jira_json and keys and jira_url:  # no configured projects: can't tell which nodes this query owns
+        _reconcile(store, report, "jira", [n for n in store.nodes(prefix="jira:") if n["id"][5:].split("-")[0] in keys],
+                   lambda n: n["id"][5:], lambda: jira.live_keys(jira_url, jql))
     projects = known_projects(store, extra_keys)
     spaces = [a.space] if a.space else (ccfg.get("spaces", []) if use_cfg else [])
     if a.confluence_json or spaces:
@@ -146,6 +168,10 @@ def run(store: Store, a, cfg: dict | None = None, record: bool = True) -> dict:
             p for s in spaces for p in confluence.fetch(curl, s, since=since)]
         report["confluence_pages"] = confluence.load(store, pages, curl or "", projects, ccfg.get("index_body", True))
         store.set_meta("confluence_synced_at", started)
+        if not a.confluence_json:
+            for sp in spaces:
+                _reconcile(store, report, "confluence", [n for n in store.nodes(prefix="conf:") if n["attrs"].get("space") == sp],
+                           lambda n: n["id"][5:], lambda sp=sp: confluence.live_ids(curl, sp))
 
     repos = _repos(a, cfg)
     work = Path(cfg["workdir"]) if cfg else store.path.parent
