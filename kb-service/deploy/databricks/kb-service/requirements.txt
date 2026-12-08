@@ -1,6 +1,6 @@
 # Installed by Databricks Apps with pip on top of its preinstalled set (Python 3.11).
 pydantic>=2.0
-cryptography>=42.0
+cryptography>=51.0.1
 fastembed>=0.9
 pypdf>=7.0
 python-docx>=1.2
