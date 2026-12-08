@@ -18,7 +18,7 @@ updates:
         update-types: ["version-update:semver-patch", "version-update:semver-minor", "version-update:semver-major"]
       # The service and the graph builder pin different major versions of mcp on purpose (see README, "Run the tests").
       - dependency-name: mcp
-        update-types: ["version-update:semver-major"]
+        versions: [">=2"]
   - package-ecosystem: github-actions
     directory: /
     schedule: {interval: weekly}
