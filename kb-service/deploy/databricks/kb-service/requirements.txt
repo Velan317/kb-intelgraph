@@ -7,7 +7,7 @@ python-docx>=1.2
 rapidocr_onnxruntime==1.4.4
 httpx>=0.28
 mcp==2.3.0                # Atlassian Rovo MCP client (Confluence fetch under the user's grant)
-databricks-sdk>=0.40      # Files API for the UC volume; the preinstalled 0.33 is older than what this uses
+databricks-sdk>=0.172.0      # Files API for the UC volume; the preinstalled 0.33 is older than what this uses
 fastapi>=0.115
 uvicorn[standard]>=0.30
 psycopg[binary,pool]>=3.1.0   # Lakebase audit chain (only used when LAKEBASE_HOST is set)
