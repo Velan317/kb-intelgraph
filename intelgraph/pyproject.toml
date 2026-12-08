@@ -10,8 +10,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-mcp = ["mcp>=1.10,<2"]
-server = ["mcp>=1.10,<2", "uvicorn>=0.30", "starlette>=0.40"]
+mcp = ["mcp>=1.10,<3"]
+server = ["mcp>=1.10,<3", "uvicorn>=0.30", "starlette>=0.40"]
 calls = ["jedi>=0.19"]
 embed = ["fastembed>=0.4"]
 all = ["intelgraph[server,calls]"]
