@@ -6,110 +6,226 @@
 <title>kb-intelgraph solution document</title>
 <style>
   :root {
-    --bg: #f6f7f9; --panel: #ffffff; --ink: #17212b; --muted: #55626f; --line: #d5dce4; --tint: #eaf0fa;
-    --accent: #1f4fb8; --ok: #17673f; --warn: #8a4f00; --warnbg: #fbf1e1; --okbg: #e6f4ec;
+    --bg: #f6f7f9; --panel: #ffffff; --ink: #18212b; --muted: #4b5866; --line: #d3dae2; --tint: #eef2f7;
+    --accent: #1d4fa8; --accent-bg: #e8effb; --onaccent: #ffffff;
+    --stop: #a8321d; --stop-bg: #fbeeea; --warn: #7a4a00; --warnbg: #fbf3e4;
     --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
   }
   @media (prefers-color-scheme: dark) { :root {
-    --bg: #0f141a; --panel: #171e26; --ink: #e6ebf0; --muted: #a0adba; --line: #2d3946; --tint: #1b2535;
-    --accent: #8fb0ff; --ok: #6fd3a0; --warn: #f0b860; --warnbg: #2a2214; --okbg: #14261c; color-scheme: dark; } }
+    --bg: #0f1419; --panel: #171d25; --ink: #e7ecf1; --muted: #a9b5c1; --line: #2c3743; --tint: #1e2732;
+    --accent: #8fb2ff; --accent-bg: #19263f; --onaccent: #0c1422;
+    --stop: #ff9f8c; --stop-bg: #2e1b17; --warn: #f0bd6c; --warnbg: #2a2214; color-scheme: dark; } }
   * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 var(--sans);
-    padding: 0 max(16px, env(safe-area-inset-right, 0px)) 72px max(16px, env(safe-area-inset-left, 0px)); }
-  .col { max-width: 62rem; margin: 0 auto; }
-  header { padding: 36px 0 8px; }
-  h1 { font-size: 2rem; line-height: 1.15; margin: 0 0 .5rem; letter-spacing: -.01em; }
-  h2 { font-size: 1.35rem; margin: 2.6rem 0 .6rem; line-height: 1.25; scroll-margin-top: 64px; }
-  h3 { font-size: 1.05rem; margin: 1.6rem 0 .4rem; scroll-margin-top: 64px; }
-  p { margin: 0 0 1rem; }
-  ul, ol { padding-left: 1.25rem; margin: 0 0 1rem; } li { margin-bottom: .35rem; }
-  a { color: var(--accent); }
+  html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 1rem/1.65 var(--sans); }
+  .skip { position: absolute; left: 8px; top: -60px; z-index: 30; background: var(--accent); color: var(--onaccent); padding: 8px 14px; border-radius: 6px; }
+  .skip:focus { top: 8px; }
+  a { color: var(--accent); text-underline-offset: 2px; }
+  a:focus-visible, summary:focus-visible, .tw:focus-visible, .scroll:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+  a.gl { text-decoration-style: dotted; }
   code, .mono { font-family: var(--mono); font-size: .86em; overflow-wrap: anywhere; }
-  .lede { color: var(--muted); font-size: 1.05rem; max-width: 46rem; }
-  nav.top { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line);
-    margin: 0 calc(-1 * max(16px, env(safe-area-inset-left, 0px))); padding: 8px max(16px, env(safe-area-inset-left, 0px)); }
-  nav.top .col { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: .9rem; align-items: baseline; }
-  nav.top b { color: var(--muted); font-weight: 600; }
-  .part { margin-top: 2.5rem; padding-top: 1.2rem; border-top: 3px solid var(--accent); }
-  .part > h2.partname { font-size: 1.7rem; margin-top: 0; }
+
+  /* page shell: contents beside the text on wide screens, a bar on top on narrow ones */
+  .shell { display: block; max-width: 78rem; margin: 0 auto; }
+  .content { min-width: 0; padding: 0 max(16px, env(safe-area-inset-left, 0px)) 72px; }
+  nav#toc { position: sticky; top: 0; z-index: 20; background: var(--bg); border-bottom: 1px solid var(--line); padding: 6px max(16px, env(safe-area-inset-left, 0px)); }
+  nav#toc summary { cursor: pointer; font-weight: 600; padding: 8px 0; list-style-position: inside; }
+  nav#toc .toc-body { max-height: 70vh; overflow: auto; padding-bottom: 10px; }
+  nav#toc h2 { font-size: .74rem; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); margin: 14px 0 4px; }
+  nav#toc ul { list-style: none; margin: 0; padding: 0; }
+  nav#toc li { margin: 0; }
+  nav#toc a { display: block; padding: 3px 8px; margin-left: -8px; border-radius: 4px; text-decoration: none; font-size: .9rem; line-height: 1.4; color: var(--ink); }
+  nav#toc a:hover { background: var(--tint); color: var(--accent); }
+  nav#toc .p2 h2 { border-top: 1px solid var(--line); padding-top: 12px; }
+  nav#toc .hint2 { font-size: .8rem; color: var(--muted); margin: 0 0 4px; line-height: 1.4; }
+  @media (min-width: 1100px) {
+    .shell { display: grid; grid-template-columns: 15.5rem minmax(0, 1fr); gap: 0 28px; padding: 0 16px; }
+    .content { padding: 0 0 72px; }
+    nav#toc { top: 0; align-self: start; height: 100vh; max-height: 100vh; overflow: auto; border-bottom: 0; border-right: 1px solid var(--line); padding: 20px 14px 20px 0; background: transparent; }
+    nav#toc summary { display: none; }
+    nav#toc details::details-content { content-visibility: visible; display: block; }
+    nav#toc .toc-body { max-height: none; overflow: visible; }
+  }
+
+  /* type */
+  h1 { font-size: clamp(1.9rem, 4.4vw, 2.6rem); line-height: 1.12; margin: 0 0 .6rem; letter-spacing: -.015em; }
+  h2 { font-size: 1.55rem; line-height: 1.25; margin: 3rem 0 .8rem; letter-spacing: -.005em; scroll-margin-top: 72px; }
+  h3 { font-size: 1.15rem; line-height: 1.3; margin: 2rem 0 .5rem; scroll-margin-top: 72px; }
+  p { margin: 0 0 1rem; max-width: 72ch; }
+  ul, ol { margin: 0 0 1.1rem; padding-left: 1.3rem; max-width: 74ch; } li { margin-bottom: .4rem; }
+  dl { margin: 0 0 1rem; max-width: 74ch; } dt { font-weight: 600; margin-top: .8rem; } dd { margin: 0; }
+  .small { font-size: .88rem; color: var(--muted); }
+  .eyebrow { color: var(--muted); font-size: .85rem; letter-spacing: .08em; text-transform: uppercase; margin: 0 0 .4rem; }
+  header { padding: 40px 0 4px; }
+  .one { font-size: 1.3rem; line-height: 1.45; max-width: 40ch; margin: 0 0 1.4rem; }
+  .lede { color: var(--muted); font-size: 1rem; }
+
+  /* at a glance */
+  .glance-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 12px; margin: 0 0 1.4rem; padding: 0; list-style: none; max-width: none; }
+  .glance-grid li { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; font-size: .96rem; line-height: 1.5; }
+  .glance-grid li b { display: block; margin-bottom: 2px; }
+  .strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(7.8rem, 1fr)); gap: 10px; margin: .4rem 0 .6rem; padding: 0; list-style: none; max-width: none; }
+  .strip li { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  .strip .num { display: block; font-size: 1.9rem; line-height: 1.1; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .guide { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; margin: 1.2rem 0; }
+  .guide p { margin: 0; }
+
+  /* parts */
+  .part { margin-top: 2.5rem; padding-top: 1.4rem; border-top: 4px solid var(--accent); }
+  .part > h2.partname { font-size: 2rem; margin: 0 0 .3rem; }
   .partfor { color: var(--muted); margin-bottom: 1.2rem; }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 18px; margin: 0 0 1.2rem; }
-  .card h3 { margin-top: 0; }
+  .partbreak { margin: 3.5rem 0 0; padding: 18px 20px; background: var(--accent-bg); border: 1px solid var(--accent); border-radius: 8px; }
+  .partbreak p { margin: 0; }
+  .partbreak b { display: block; font-size: 1.1rem; margin-bottom: 2px; }
+  #technical { border-top-style: double; border-top-width: 7px; margin-top: 1.5rem; }
+  #technical .partname::before { content: "For engineers"; display: block; font-size: .78rem; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); font-weight: 600; margin-bottom: .2rem; }
+  #functional .partname::before { content: "For everyone"; display: block; font-size: .78rem; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); font-weight: 600; margin-bottom: .2rem; }
+
+  /* callouts */
+  .plain { background: var(--accent-bg); border-left: 5px solid var(--accent); border-radius: 0 8px 8px 0; padding: 10px 16px; margin: 0 0 1.3rem; max-width: 74ch; }
+  .plain b { color: var(--accent); }
+  .note { border-left: 5px solid var(--warn); background: var(--warnbg); padding: 10px 16px; border-radius: 0 8px 8px 0; margin: 0 0 1.2rem; }
+  .good { border-left: 5px solid var(--accent); background: var(--panel); border-top: 1px solid var(--line); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 10px 16px; border-radius: 0 8px 8px 0; margin: 0 0 1.2rem; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-  @media (max-width: 700px) { .grid2 { grid-template-columns: 1fr; } h1 { font-size: 1.6rem; } nav.top { position: static; } h2, h3 { scroll-margin-top: 12px; } }
-  .ok { color: var(--ok); font-weight: 600; } .open { color: var(--warn); font-weight: 600; }
-  .note { border-left: 4px solid var(--warn); background: var(--warnbg); padding: 8px 14px; border-radius: 0 6px 6px 0; margin: 0 0 1rem; }
-  .good { border-left: 4px solid var(--ok); background: var(--okbg); padding: 8px 14px; border-radius: 0 6px 6px 0; margin: 0 0 1rem; }
-  .tw { overflow-x: auto; margin: 0 0 1.2rem; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
-  table { width: 100%; border-collapse: collapse; font-size: .92rem; }
-  th, td { text-align: left; vertical-align: top; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+  .grid2 > * { margin: 0; }
+  @media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }
+
+  /* numbered steps */
+  ol { list-style: none; counter-reset: s; padding-left: 0; }
+  ol > li { counter-increment: s; position: relative; padding-left: 2.5rem; min-height: 1.9rem; }
+  ol > li::before { content: counter(s); position: absolute; left: 0; top: .1rem; width: 1.8rem; height: 1.8rem; border-radius: 50%; background: var(--accent); color: var(--onaccent); text-align: center; font: 700 .85rem/1.8rem var(--sans); }
+
+  /* status badges: the words carry the meaning, the style only helps */
+  .b { display: inline-block; font-size: .8rem; font-weight: 600; line-height: 1.35; padding: 1px 9px; border-radius: 12px; border: 1.5px solid; vertical-align: baseline; }
+  .b-proven { background: var(--accent); color: var(--onaccent); border-color: var(--accent); }
+  .b-local { background: var(--accent-bg); color: var(--accent); border-color: var(--accent); }
+  .b-notrun { background: transparent; color: var(--ink); border: 1.5px dashed var(--muted); }
+  .b-blocked { background: var(--stop-bg); color: var(--stop); border-color: var(--stop); }
+  .b-notbuilt { background: var(--tint); color: var(--muted); border: 1.5px dotted var(--muted); }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0 0 1rem; padding: 0; list-style: none; max-width: none; }
+  .legend li { margin: 0; font-size: .9rem; }
+
+  /* tables */
+  .tw { overflow-x: auto; margin: 0 0 1.4rem; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+  table { width: 100%; border-collapse: collapse; font-size: .93rem; line-height: 1.5; }
+  th, td { text-align: left; vertical-align: top; padding: 9px 13px; border-bottom: 1px solid var(--line); }
+  tbody tr:nth-child(even) td { background: var(--tint); }
   tr:last-child td { border-bottom: 0; }
-  th { font-size: .74rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); background: var(--tint); white-space: nowrap; }
+  th { font-size: .76rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); background: var(--tint); border-bottom: 2px solid var(--line); white-space: nowrap; }
   td.n { font-family: var(--mono); font-variant-numeric: tabular-nums; }
-  td:first-child { min-width: 7rem; }
-  figure { margin: 1.4rem 0; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
+  td:first-child { min-width: 8rem; }
+  .tw > table { min-width: 34rem; }
+
+  /* figures */
+  figure { margin: 1.6rem 0; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
   .scroll { overflow-x: auto; }
-  figure svg { display: block; width: 100%; min-width: 900px; height: auto; color: var(--ink); font-family: var(--sans); }
-  figcaption { color: var(--muted); font-size: .88rem; margin-top: 10px; }
+  figure svg { display: block; width: 100%; height: auto; color: var(--ink); font-family: var(--sans); }
+  .fig-a svg { min-width: 860px; max-width: 980px; margin: 0 auto; }
+  .fig-b svg { min-width: 860px; }
+  .fig-c svg { min-width: 820px; }
+  figure > .scroll > svg[viewBox^="0 0 1000 5"] { min-width: 900px; }
+  figcaption { color: var(--muted); font-size: .9rem; margin-top: 10px; max-width: 80ch; }
   .hint { display: none; color: var(--muted); font-size: .85rem; margin: 0 0 6px; }
-  @media (max-width: 960px) { .hint { display: block; } }
+  @media (max-width: 1000px) { .hint { display: block; } }
+  svg .n { fill: var(--panel); stroke: currentColor; stroke-width: 1.4; }
+  svg .n.in { fill: var(--tint); stroke-width: 1; }
+  svg .n.ok { fill: var(--accent-bg); stroke: var(--accent); stroke-width: 2; }
+  svg .n.stop { fill: var(--stop-bg); stroke: var(--stop); stroke-width: 1.8; }
+  svg .n.dash { stroke-dasharray: 6 4; }
+  svg .lane { fill: var(--tint); stroke: none; opacity: .75; }
+  svg .a { fill: none; stroke: currentColor; stroke-width: 1.6; }
+  svg .a.stop { stroke: var(--stop); stroke-dasharray: 6 4; }
+  svg .mks { fill: var(--stop); }
+  svg .t { fill: currentColor; font-size: 14px; font-weight: 700; }
+  svg .x { fill: currentColor; font-size: 13px; }
+  svg .l { fill: var(--muted); font-size: 12.5px; font-style: italic; }
+  svg .sx { fill: var(--stop); font-weight: 600; }
+  /* older technical figures */
   .bx { fill: var(--panel); stroke: currentColor; stroke-width: 1.3; }
-  .bx2 { fill: var(--tint); stroke: currentColor; stroke-width: 1; opacity: .95; }
-  .ext { stroke-dasharray: 0; fill: var(--tint); }
+  .bx2 { fill: var(--tint); stroke: currentColor; stroke-width: 1; }
+  .ext { fill: var(--tint); }
   .dash { stroke-dasharray: 6 4; }
   .ln { fill: none; stroke: currentColor; stroke-width: 1.4; }
   .ln.dash { stroke-dasharray: 5 4; }
   svg .tt { fill: currentColor; font-size: 13.5px; font-weight: 600; }
-  svg .tx { fill: currentColor; font-size: 11.5px; }
-  svg .lb { fill: var(--muted); font-size: 11px; font-style: italic; }
-  dl { margin: 0 0 1rem; } dt { font-weight: 600; margin-top: .7rem; } dd { margin: 0 0 0 0; color: var(--ink); }
-  .small { font-size: .88rem; color: var(--muted); }
+  svg .tx { fill: currentColor; font-size: 12px; }
+  svg .lb { fill: var(--muted); font-size: 12px; font-style: italic; }
+
+  footer { margin-top: 3rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+  footer p { max-width: 80ch; }
+
   @media print {
-    :root { --bg: #fff; --panel: #fff; --ink: #000; --muted: #333; --line: #bbb; --tint: #f0f0f0; --accent: #000; --warnbg: #fff; --okbg: #fff; }
-    nav.top { position: static; margin: 0; padding: 8px 0; } body { font-size: 11pt; padding: 0; } .tw, figure, .card { break-inside: avoid; }
-    .tw { overflow: visible; } figure svg { min-width: 0; } .scroll { overflow: visible; } .hint { display: none !important; }
-    a { color: #000; text-decoration: none; } h2, h3 { break-after: avoid; } .part { break-before: page; }
+    :root { --bg: #fff; --panel: #fff; --ink: #000; --muted: #333; --line: #aaa; --tint: #f0f0f0; --accent: #000; --accent-bg: #fff; --onaccent: #fff; --stop: #000; --stop-bg: #fff; --warn: #000; --warnbg: #fff; }
+    nav#toc, .skip, .hint { display: none !important; }
+    .shell { display: block; max-width: none; padding: 0; } .content { padding: 0; }
+    body { font-size: 10.5pt; }
+    .tw, figure, .glance-grid li, .plain, .note, .good { break-inside: avoid; }
+    .tw, .scroll { overflow: visible; } .tw > table { min-width: 0; }
+    figure svg { min-width: 0 !important; }
+    a { color: #000; text-decoration: none; } h2, h3 { break-after: avoid; } #technical { break-before: page; }
+    .b { border-color: #000 !important; background: #fff !important; color: #000 !important; }
+    ol > li::before { background: #000; color: #fff; }
+    svg .a.stop, svg .n.dash { stroke-dasharray: 6 4; }
   }
 </style>
+
 </head>
 <body>
-<nav class="top" aria-label="Sections"><div class="col">
-  <b>Part 1 Functional:</b> <a href="#what">What</a> <a href="#why">Why</a> <a href="#how">How</a> <a href="#flows">Walkthroughs</a> <a href="#fresh">From nothing</a> <a href="#example">Worked example</a> <a href="#where">Where</a> <a href="#when">When</a> <a href="#changes">Source changes</a> <a href="#who">Who</a> <a href="#compromised">Compromised agent</a> <a href="#mapvis">Map visibility</a> <a href="#results">Results</a> <a href="#status">Status</a>
-  <b>Part 2 Technical:</b> <a href="#t-pipeline">Pipeline</a> <a href="#t-graph">Graph</a> <a href="#t-upkeep">Upkeep</a> <a href="#t-storage">Storage</a> <a href="#t-run">Runtime</a> <a href="#t-access">Access</a> <a href="#t-api">Agent API</a> <a href="#t-security">Security</a> <a href="#t-mapvis">Map access</a> <a href="#t-ops">Operations</a> <a href="#t-assurance">Assurance</a> <a href="#t-realtime">Real time, memory</a> <a href="#t-measured">Measured</a> <a href="#t-config">Config</a> <a href="#t-limits">Limits</a> <a href="#t-glossary">Glossary</a>
-</div></nav>
-
-<div class="col">
+<a class="skip" href="#main">Skip to the content</a>
+<div class="shell">
+<nav id="toc" aria-label="Contents"><details><summary>Contents</summary><div class="toc-body">
+<h2>Part 1. Functional</h2><p class="hint2">Plain language, for everyone.</p><ul><li><a href="#glance">At a glance</a></li><li><a href="#what">What it is</a></li><li><a href="#why">Why this design</a></li><li><a href="#how">How it works</a></li><li><a href="#flows">What each person does</a></li><li><a href="#fresh">Starting from nothing</a></li><li><a href="#example">Worked example</a></li><li><a href="#where">Where it runs</a></li><li><a href="#when">When things happen</a></li><li><a href="#changes">When sources change</a></li><li><a href="#who">Who can do what</a></li><li><a href="#compromised">If an agent is compromised</a></li><li><a href="#mapvis">Who sees what on the map</a></li><li><a href="#results">What has been measured</a></li><li><a href="#status">Status</a></li></ul>
+<div class="p2"><h2>Part 2. Technical</h2><p class="hint2">For engineers.</p><ul><li><a href="#t-parts">Components</a></li><li><a href="#t-pipeline">Question pipeline</a></li><li><a href="#t-graph">Graph build</a></li><li><a href="#t-upkeep">Graph upkeep</a></li><li><a href="#t-storage">Storage</a></li><li><a href="#t-run">Runtime</a></li><li><a href="#t-access">Identity and access</a></li><li><a href="#t-api">Agent API</a></li><li><a href="#t-security">Security controls</a></li><li><a href="#t-mapvis">Map access</a></li><li><a href="#t-ops">Operations</a></li><li><a href="#t-assurance">Assurance</a></li><li><a href="#t-realtime">Real time, memory</a></li><li><a href="#t-measured">Measured results</a></li><li><a href="#t-config">Configuration</a></li><li><a href="#t-limits">Limits and open items</a></li><li><a href="#t-glossary">Glossary</a></li></ul></div>
+</div></details></nav>
+<div class="content">
 <header>
+  <p class="eyebrow">Solution document</p>
   <h1>kb-intelgraph: solution document</h1>
-  <p class="lede">A service that answers questions from a team's Confluence pages, shows the passages it used, and refuses when the pages do not hold the answer. A graph of code, tickets and pages tells it which pages to read first. First written 2026-12-03; last updated 2026-12-08, from the code, the documents in this repository and the recorded test results. Each claim says how far it has been tested: proven on a workspace (with date), tested locally only, not yet run on a real workspace, or not built.</p>
-  <div class="grid2">
-    <div class="good"><b>Seen working</b><br>Local demo on sample data. On a Databricks development workspace: the app with console, map and Settings (2026-12-02); from the deployed Settings page with a real Atlassian token, Test connection for Confluence and Jira and a Build that read one Confluence space and one Jira query live (2026-12-07); clean-up of 14 deleted pages in a real build (2026-12-08); the agent off-switch (2026-12-08). Measured on a lab set: right evidence for 39 of 40 answerable questions, 33 of 40 correct answers, 10 of 10 unanswerable questions refused.</div>
-    <div class="note"><b>Not yet proven</b><br>A console answer on Databricks: blocked until the Atlassian organisation allows the app's domain. The vector step: its secret is not set. A real agent's call. Versioned graph copies and rollback, the ops jobs, map visibility controls, titles-only storage, console feedback and the purge command were built and tested on a developer machine on 2026-12-08 and not yet run on a real workspace. Nothing is measured on real company content.</div>
-  </div>
 </header>
+<main id="main">
+<section id="glance" aria-labelledby="glance-h">
+<h2 id="glance-h" style="margin-top:1.2rem">At a glance</h2>
+<p class="one">kb-intelgraph answers questions from a team's Confluence pages, shows the passages it used, and says no when the pages do not hold the answer.</p>
+<ul class="glance-grid">
+<li><b>Answers with proof</b>It shows the exact passages behind every answer, so a person can check them.</li>
+<li><b>Refuses rather than guesses</b>If the pages do not contain the answer, it says so and gives the reason.</li>
+<li><b>Respects Confluence access</b>It reads pages as the person who asked, so Confluence's own access rules apply.</li>
+<li><b>Safe for AI agents</b>An agent can get evidence from it, write its own answer, and send that answer back to be checked sentence by sentence.</li>
+</ul>
+<h3 style="margin-top:1.4rem">How far has it been tested?</h3>
+<p>Counts from the 20 rows of the <a href="#status">status table</a>. A row that is both tested locally and not yet run on a real workspace is counted once, as tested locally only.</p>
+<ul class="strip" aria-label="Status of the 20 items in the status table"><li><span class="num">6</span><span class="b b-proven">Proven on a workspace</span></li><li><span class="num">4</span><span class="b b-local">Tested locally only</span></li><li><span class="num">1</span><span class="b b-notrun">Not yet run in GitHub Actions</span></li><li><span class="num">3</span><span class="b b-blocked">Blocked</span></li><li><span class="num">2</span><span class="b b-notrun">Not yet proven</span></li><li><span class="num">3</span><span class="b b-notbuilt">Not built</span></li><li><span class="num">1</span><span class="b b-notbuilt">Not switched on</span></li></ul>
+<div class="guide"><p><b>How to read this page.</b> Part 1 is plain language and needs no engineering background; it ends at a clear break. Part 2 is the technical reference. Each Part 1 section starts with an "In plain words" box.</p></div>
+<p class="lede">A service that answers questions from a team's Confluence pages, shows the <a class="gl" href="#g-passage">passages</a> it used, and refuses when the pages do not hold the answer. A <a class="gl" href="#g-graph">graph</a> of code, tickets and pages tells it which pages to read first. First written 2026-12-03; last updated 2026-12-08, from the code, the documents in this repository and the recorded test results. Each claim says how far it has been tested: proven on a workspace (with date), tested locally only, not yet run on a real workspace, or not built.</p>
+<div class="grid2">
+    <div class="good"><b>Seen working</b><br>Local demo on sample data. On a Databricks development workspace: the app with console, map and Settings (2026-12-02); from the deployed Settings page with a real Atlassian token, Test connection for Confluence and Jira and a Build that read one Confluence space and one Jira query live (2026-12-07); clean-up of 14 deleted pages in a real build (2026-12-08); the agent off-switch (2026-12-08). Measured on a lab set: right evidence for 39 of 40 answerable questions, 33 of 40 correct answers, 10 of 10 unanswerable questions refused.</div>
+    <div class="note"><b>Not yet proven</b><br>A console answer on Databricks: blocked until the Atlassian organisation allows the app's domain. The <a class="gl" href="#g-vectors">vector</a> step: its secret is not set. A real agent's call. Versioned graph copies and rollback, the ops jobs, map visibility controls, titles-only storage, console feedback and the purge command were built and tested on a developer machine on 2026-12-08 and not yet run on a real workspace. Nothing is measured on real company content.</div>
+  </div>
+</section>
 
-<main>
 <!-- ================= PART 1 ================= -->
 <section class="part" id="functional">
 <h2 class="partname">Part 1. Functional</h2>
 <p class="partfor">Plain language, for a manager or a product owner.</p>
 
 <h2 id="what">What it is, and the problem it solves</h2>
+<div class="plain" role="note"><b>In plain words.</b> It is a question-and-answer service for a team's wiki. It finds the pages that probably hold the answer, reads them as the person who asked, quotes the exact passages, and says no when the pages do not contain the answer.</div>
 <p>Teams keep answers in wiki pages. The pages are many, partly outdated, and hard to search by the words a person happens to use. People ask colleagues. AI agents that need the same answers have no safe way to get them.</p>
 <p>kb-intelgraph takes a question and does four things. It finds the few pages that probably hold the answer. It reads them from Confluence as the person who asked, so Confluence's own access rules apply. It shows the exact passages it used. It writes an answer only from those passages, checks every sentence, and says "no" when the pages do not contain the answer.</p>
-<div class="tw"><table>
-<thead><tr><th>Who</th><th>What they use</th></tr></thead>
+<div class="tw" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><th scope="col">Who</th><th scope="col">What they use</th></tr></thead>
 <tbody>
 <tr><td>A person with a question</td><td>The question console (<code>/</code>). It shows the evidence and the checked answer.</td></tr>
-<tr><td>An AI agent</td><td>A signed web API. The agent asks for evidence, writes its own answer, and sends the answer back to be checked (<code>/api/read</code>, <code>/api/guard</code>).</td></tr>
+<tr><td>An AI agent</td><td>A signed web <a class="gl" href="#g-api">API</a>. The agent asks for evidence, writes its own answer, and sends the answer back to be checked (<code>/api/read</code>, <code>/api/guard</code>).</td></tr>
 <tr><td>An admin</td><td>The Settings page (<code>/settings</code>): connect Confluence, Jira and GitHub, test each connection, build the graph.</td></tr>
 <tr><td>Anyone exploring</td><td>The graph map (<code>/map</code>): code, tickets and pages as linked nodes.</td></tr>
 </tbody></table></div>
 <p><b>What it is not.</b> It is not a general chat assistant. It writes nothing back to Confluence, Jira or GitHub: its connections are read-only. The documentation-from-code tool prints drafts for a person to review and never publishes.</p>
 
 <h2 id="why">Why this design</h2>
+<div class="plain" role="note"><b>In plain words.</b> Three choices shape it: pages are read live under the asker's own access, a map of code, tickets and pages helps pick which pages to read, and it refuses rather than guesses.</div>
 <h3>1. Read pages live, under the asker's own access</h3>
 <p>The usual approach copies every page into a search index. A copy goes stale and ignores who may read what. Here, the evidence for an answer is never taken from a stored copy. The pages are fetched from Confluence at question time with the asking person's own sign-in. If that person cannot open a page in Confluence, the service cannot read it for them. Access rules stay in one place.</p>
 <div class="note"><b>One caveat.</b> The graph file keeps the text of pages and tickets by default, so it can match words. That text is never used as evidence, and the map hides it, but anyone who can read the graph file can read it. The Settings page has a "titles only" box for Confluence that keeps page text out of the next build (tested locally only; see the map visibility section). Jira text has no such box on the Settings page. The vector file holds numbers keyed to pages, not text.</div>
@@ -119,7 +235,506 @@
 <p>A wrong answer that looks sure is worse than no answer. The service refuses in three places: when no passage scores high enough, when the question names a setting or product that no page read mentions, and when none of a draft's sentences survive checking. Sentences that fail the check are removed and listed, never dropped silently. On the blind set all 10 unanswerable questions were refused end to end, but only 6 of 10 at the retrieval stage; the answer check caught the rest.</p>
 
 <h2 id="how">How it works</h2>
-<p>One question goes through eight steps. For an API caller, step 7 is done by the agent's own model, and the agent then sends its draft to step 8.</p>
+<div class="plain" role="note"><b>In plain words.</b> A question goes through eight steps: check the caller, pick pages, read them live, scan them, rank the passages, set aside outdated-looking pages, have a model write, then check every sentence. A request can be stopped at several points, and then the caller is told why.</div>
+<p>One question goes through eight steps. For an API caller, step 7 is done by the agent's own model, and the agent then sends its draft to step 8. Figure 1 shows the path; Figure 4 in Part 2 has the technical detail.</p>
+<figure>
+<p class="hint">Scroll sideways to see the whole diagram.</p>
+<div class="scroll fig-a">
+<svg viewBox="0 0 980 850" role="img" aria-label="How one question is answered. The person asks an agent. The agent sends the question to this service. The service checks the caller, picks pages using the map, reads them live from Confluence as that person, runs safety scans, then ranks passages and checks the evidence. Passages go back to the agent. The agent&#x27;s model writes a draft answer. The service checks every sentence and returns a checked answer with sources. A request is stopped, with a reason, for an unknown caller, over the limit, an agent switched off, not enough evidence, or no sentence surviving the check.">
+<defs><marker id="m1a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker><marker id="m1s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mks" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="lane" x="0" y="34" width="170" height="802" rx="8"/>
+<text class="t" x="85.0" y="24" text-anchor="middle">The person</text>
+<rect class="lane" x="220" y="34" width="210" height="802" rx="8"/>
+<text class="t" x="325.0" y="24" text-anchor="middle">The agent</text>
+<rect class="lane" x="510" y="34" width="310" height="802" rx="8"/>
+<text class="t" x="665.0" y="24" text-anchor="middle">This service</text>
+<rect class="lane" x="850" y="34" width="130" height="802" rx="8"/>
+<text class="t" x="915.0" y="24" text-anchor="middle">Refused</text>
+<rect class="n " x="10" y="64" width="150" height="88" rx="6"/>
+<text class="t" x="20" y="85">Person</text>
+<text class="x" x="20" y="103">asks a question in</text>
+<text class="x" x="20" y="119">the agent&#x27;s own</text>
+<text class="x" x="20" y="135">screen</text>
+<rect class="n " x="230" y="64" width="190" height="88" rx="6"/>
+<text class="t" x="240" y="85">Agent</text>
+<text class="x" x="240" y="103">sends the question,</text>
+<text class="x" x="240" y="119">who is asking, and the</text>
+<text class="x" x="240" y="135">person&#x27;s own sign-in</text>
+<rect class="n " x="520" y="64" width="290" height="88" rx="6"/>
+<text class="t" x="530" y="85">1 Check the caller</text>
+<text class="x" x="530" y="103">Is the caller known and allowed?</text>
+<text class="x sx" x="530" y="119">Stops: unknown caller, over the</text>
+<text class="x sx" x="530" y="135">limit, or agent switched off</text>
+<rect class="n " x="520" y="176" width="290" height="88" rx="6"/>
+<text class="t" x="530" y="197">2 Pick pages with the map</text>
+<text class="x" x="530" y="215">Match the question to titles,</text>
+<text class="x" x="530" y="231">tickets and code names, follow</text>
+<text class="x" x="530" y="247">links; fill gaps by keyword search</text>
+<rect class="n " x="520" y="288" width="290" height="88" rx="6"/>
+<text class="t" x="530" y="309">3 Read the pages live</text>
+<text class="x" x="530" y="327">Up to 10 pages, read from</text>
+<text class="x" x="530" y="343">Confluence as the asking person</text>
+<rect class="n " x="520" y="400" width="290" height="88" rx="6"/>
+<text class="t" x="530" y="421">4 Safety scans</text>
+<text class="x" x="530" y="439">Malware, leaked secrets, text that</text>
+<text class="x" x="530" y="455">gives the model orders</text>
+<text class="x" x="530" y="471">A page that fails is withheld</text>
+<rect class="n " x="520" y="512" width="290" height="88" rx="6"/>
+<text class="t" x="530" y="533">5 Rank and check the evidence</text>
+<text class="x" x="530" y="551">Best passage must score 0.30 or more</text>
+<text class="x" x="530" y="567">Outdated-looking pages set aside</text>
+<text class="x sx" x="530" y="583">Stops: not enough evidence</text>
+<rect class="n " x="230" y="512" width="190" height="88" rx="6"/>
+<text class="t" x="240" y="533">Agent&#x27;s model</text>
+<text class="x" x="240" y="551">writes a draft answer</text>
+<text class="x" x="240" y="567">from the passages; each</text>
+<text class="x" x="240" y="583">sentence cites a source</text>
+<rect class="n " x="520" y="624" width="290" height="88" rx="6"/>
+<text class="t" x="530" y="645">6 Check every sentence</text>
+<text class="x" x="530" y="663">Cited? Names verbatim? Judge agrees?</text>
+<text class="x" x="530" y="679">Unsupported sentences are removed</text>
+<text class="x sx" x="530" y="695">Stops: no sentence survives</text>
+<rect class="n " x="230" y="736" width="190" height="88" rx="6"/>
+<text class="t" x="240" y="757">Agent</text>
+<text class="x" x="240" y="775">shows the checked</text>
+<text class="x" x="240" y="791">answer to the person</text>
+<rect class="n ok" x="10" y="736" width="150" height="88" rx="6"/>
+<text class="t" x="20" y="757">Person</text>
+<text class="x" x="20" y="775">reads the checked</text>
+<text class="x" x="20" y="791">answer and its</text>
+<text class="x" x="20" y="807">sources</text>
+<rect class="n stop" x="870" y="64" width="100" height="648" rx="6"/>
+<text class="t sx" x="880" y="85">Refused</text>
+<text class="x sx" x="880" y="103">with the</text>
+<text class="x sx" x="880" y="119">reason given</text>
+<text class="x sx" x="880" y="135">to the caller</text>
+<polyline class="a" points="160,108 230,108" marker-end="url(#m1a)"/>
+<text class="l" x="195" y="100" text-anchor="middle">question</text>
+<polyline class="a" points="420,108 520,108" marker-end="url(#m1a)"/>
+<text class="l" x="470" y="100" text-anchor="middle">question +</text>
+<text class="l" x="470" y="126" text-anchor="middle">sign-in</text>
+<polyline class="a" points="665,152 665,176" marker-end="url(#m1a)"/>
+<text class="l" x="675" y="169">allowed question</text>
+<polyline class="a" points="665,264 665,288" marker-end="url(#m1a)"/>
+<text class="l" x="675" y="281">pages to read</text>
+<polyline class="a" points="665,376 665,400" marker-end="url(#m1a)"/>
+<text class="l" x="675" y="393">page text</text>
+<polyline class="a" points="665,488 665,512" marker-end="url(#m1a)"/>
+<text class="l" x="675" y="505">cleared pages</text>
+<polyline class="a" points="520,556 420,556" marker-end="url(#m1a)"/>
+<text class="l" x="470" y="548" text-anchor="middle">passages</text>
+<polyline class="a" points="325,600 325,668 520,668" marker-end="url(#m1a)"/>
+<text class="l" x="425" y="660" text-anchor="middle">draft answer</text>
+<polyline class="a" points="665,712 665,780 420,780" marker-end="url(#m1a)"/>
+<text class="l" x="542" y="772" text-anchor="middle">checked answer + sources</text>
+<polyline class="a" points="230,780 160,780" marker-end="url(#m1a)"/>
+<text class="l" x="195" y="772" text-anchor="middle">answer</text>
+<polyline class="a stop" points="810,108 870,108" marker-end="url(#m1s)"/>
+<text class="l sx" x="840" y="100" text-anchor="middle">refused</text>
+<polyline class="a stop" points="810,556 870,556" marker-end="url(#m1s)"/>
+<text class="l sx" x="840" y="548" text-anchor="middle">refused</text>
+<polyline class="a stop" points="810,668 870,668" marker-end="url(#m1s)"/>
+<text class="l sx" x="840" y="660" text-anchor="middle">refused</text>
+</svg>
+</div>
+<figcaption>Figure 1. How one question is answered, for an agent caller. Solid arrows carry the question, passages, draft and checked answer; dashed arrows lead to a refusal. Every step writes an allowed or denied entry to the audit log. The whole flow ran on a local instance only; no real agent has called the deployed app yet.</figcaption>
+</figure>
+<ol>
+<li><b>Authorise.</b> Who is asking? An agent must be a known caller and sign its request. A person must be signed in to the platform. A policy decides whether this caller may read Confluence at all. A refused caller stops here, before any page is fetched.</li>
+<li><b>Pick pages.</b> The graph proposes pages by matching the question's words against page titles, ticket text and code names, then following links one step. The vector file proposes pages whose passages are close in meaning. The two lists are merged by rank. Keyword search fills any slots left.</li>
+<li><b>Fetch live.</b> Up to 10 pages are read from Confluence as the asking user. A page the user cannot open is simply absent.</li>
+<li><b>Scan.</b> Each page is checked for malware, exploit shapes, leaked secrets and text that tries to give the model orders. A page that fails is withheld and the response lists it. If the only problem is a possible secret, the secret is masked and the page is scanned again.</li>
+<li><b>Rank and gate.</b> Pages are split into passages and scored against the question. If the best passage scores under 0.30, the service refuses and says so.</li>
+<li><b>Page trust.</b> If one of two pages that both answer looks outdated (title marked "old", "copy", "draft"; a status label; a cleaner page with the same title; code changed after the page was edited), the outdated one is set aside and listed. A page is never hidden when it is the only evidence.</li>
+<li><b>Write.</b> A model writes an answer using only the passages, with every sentence citing a source number.</li>
+<li><b>Guard.</b> Each sentence must cite a real passage, every number and name in it must appear word for word in that passage, and a second model call must agree the passage states it. The result is "answered", "partial" (some sentences removed) or "refused".</li>
+</ol>
+<p>Every step writes an entry, allowed or denied, to an <a class="gl" href="#g-audit">audit log</a> in which each entry carries the hash of the one before, so editing history is detectable.</p>
+
+<h2 id="flows">What each person does</h2>
+<div class="plain" role="note"><b>In plain words.</b> Three kinds of person use it: someone asking through an agent, someone using the console, and an admin who sets it up on the Settings page.</div>
+<p>Three kinds of person use the service. Each has a short path.</p>
+<h3>A person asking through an agent</h3>
+<ol>
+<li>The person asks an agent a question in the agent's own screen.</li>
+<li>The agent sends the question to the service (<code>/api/read</code>). The request carries the agent's identity, a signature, the person's name and the person's own Atlassian sign-in <a class="gl" href="#g-token">token</a>.</li>
+<li>The service picks pages, reads them from Confluence as that person, scans them, and returns the passages that passed. If the pages do not hold the answer it returns a refusal and the reason. It also returns a <a class="gl" href="#g-seal">seal</a> over the evidence (see "If an agent is compromised").</li>
+<li>The agent's own model writes an answer from those passages and sends it back with the seal (<code>/api/guard</code>).</li>
+<li>The service removes every sentence the passages do not support and returns the checked answer. The agent shows it to the person.</li>
+</ol>
+<p>What can interrupt this: the person's Atlassian token is missing or expired (the agent sends them to sign in and tries again); the agent is over its request limit (wait, then retry); the agent has been switched off by an admin; the model that checks answers is down (the answer is not checked, try later). <b>Status:</b> the whole flow, with a hosted model, was run on a local instance on 2026-12-07 (tested locally only). No real agent has called the deployed app yet.</p>
+
+<h3>A person using the console</h3>
+<ol>
+<li>Open the app at <code>/</code>. The person is signed in by the Databricks login.</li>
+<li>The first time, press <b>Sign in to Confluence</b>, approve in the new tab and return. Each person does this once. It lasts until Atlassian expires it or the person signs out.</li>
+<li>Type a question and press <b>Ask</b>. The page shows the graph pages picked, pages withheld by the scans, pages set aside as outdated-looking, the evidence with its relevance, the model's draft, and the checked answer with each removed sentence and the reason. If the pages do not answer, it refuses and says why.</li>
+<li>Press <b>Correct</b> or <b>Wrong</b>, with an optional comment of up to 500 characters. One verdict is accepted for each answer, and only from the person who asked. It is recorded in the audit log.</li>
+</ol>
+<p><b>Status:</b> the console runs on the deployed app. A question answered from live Confluence there has not happened: on 2026-12-07 the Atlassian organisation refused the sign-in because the app's domain is not on its allow-list. Feedback is tested locally only (2026-12-08).</p>
+
+<h3>An admin on the Settings page</h3>
+<ol>
+<li><b>Atlassian account.</b> Site address, email, a read-only <a class="gl" href="#g-token">API token</a> and, optionally, the date the token expires. The page warns when that date is less than 14 days away or has passed, and when the last connection test was refused by Atlassian.</li>
+<li><b>Confluence.</b> The space keys. Two boxes: "Show titles from this source on the map to every app user", and "Keep page text out of the graph (titles only)".</li>
+<li><b>Jira.</b> A <a class="gl" href="#g-jql">JQL</a> query and the project keys. One box: "Show titles from this source on the map to every app user". The project keys also switch on the clean-up of tickets that no longer match.</li>
+<li><b>GitHub.</b> Repositories (owner/name, branch, short name) and a token. A token is needed to build, even for public repositories.</li>
+<li><b>Test connection</b> for each source: one read-only request, with a plain-sentence result that never contains a token or a response body.</li>
+<li><b>Build graph now.</b> On Databricks this starts the refresh job. The strip shows node and edge counts and when the graph last changed.</li>
+<li><b>Agents.</b> Every registered agent is listed with <b>Disable</b> or <b>Enable</b>. A disabled agent is refused within about 10 seconds.</li>
+</ol>
+<p>Only people named in the admin list can save, test, build or switch agents. Everyone else sees the state only. <b>Status:</b> on the deployed app (2026-12-07): sources saved, Test connection passed for Confluence and Jira, and Build started the job. Not tested for GitHub there. The off-switch was exercised on the deployed app on 2026-12-08. The expiry date, its warning and the two checkboxes are tested locally only.</p>
+
+<h2 id="fresh">Starting from nothing</h2>
+<div class="plain" role="note"><b>In plain words.</b> Starting from nothing takes seven steps, done in order. The links on the map come from fixed rules, so the result depends on how the team writes things down.</div>
+<p>The case: no sample data, a fresh repository, fresh Confluence pages and Jira tickets. An admin takes these steps in order.</p>
+<figure>
+<p class="hint">Scroll sideways to see the whole diagram.</p>
+<div class="scroll fig-c">
+<svg viewBox="0 0 1000 300" role="img" aria-label="Setting up from nothing, in seven steps. 1 Deploy the app. 2 Save the sources on the Settings page. 3 Test each connection and fix any failure first. 4 Build the map. 5 Optionally show titles on the map, only if everyone who opens the app may see them. 6 Open the map and check the links. 7 Ask questions in the console.">
+<defs><marker id="m3a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker><marker id="m3s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mks" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="n " x="20" y="20" width="210" height="100" rx="6"/>
+<text class="t" x="30" y="41">1 Deploy the app</text>
+<text class="x" x="30" y="59">Keyword search works</text>
+<text class="x" x="30" y="75">before any map exists</text>
+<rect class="n " x="270" y="20" width="210" height="100" rx="6"/>
+<text class="t" x="280" y="41">2 Save the sources</text>
+<text class="x" x="280" y="59">On Settings: Atlassian</text>
+<text class="x" x="280" y="75">account, spaces, Jira</text>
+<text class="x" x="280" y="91">query, code repositories</text>
+<rect class="n " x="520" y="20" width="210" height="100" rx="6"/>
+<text class="t" x="530" y="41">3 Test each connection</text>
+<text class="x" x="530" y="59">One read-only request each</text>
+<text class="x sx" x="530" y="75">If one fails, fix it first</text>
+<rect class="n " x="770" y="20" width="210" height="100" rx="6"/>
+<text class="t" x="780" y="41">4 Build the map</text>
+<text class="x" x="780" y="59">First run is a full build;</text>
+<text class="x" x="780" y="75">later runs incremental</text>
+<rect class="n dash" x="20" y="190" width="210" height="100" rx="6"/>
+<text class="t" x="30" y="211">5 Show titles</text>
+<text class="x" x="30" y="229">Optional. Only if everyone</text>
+<text class="x" x="30" y="245">who opens the app may</text>
+<text class="x" x="30" y="261">see those titles</text>
+<rect class="n " x="270" y="190" width="210" height="100" rx="6"/>
+<text class="t" x="280" y="211">6 Open the map</text>
+<text class="x" x="280" y="229">Check that the links</text>
+<text class="x" x="280" y="245">look right</text>
+<rect class="n ok" x="520" y="190" width="210" height="100" rx="6"/>
+<text class="t" x="530" y="211">7 Ask questions</text>
+<text class="x" x="530" y="229">In the console. Each person</text>
+<text class="x" x="530" y="245">signs in to Confluence once</text>
+<polyline class="a" points="230,70 270,70" marker-end="url(#m3a)"/>
+<polyline class="a" points="480,70 520,70" marker-end="url(#m3a)"/>
+<polyline class="a" points="730,70 770,70" marker-end="url(#m3a)"/>
+<polyline class="a" points="875.0,120 875.0,155 125.0,155 125.0,190" marker-end="url(#m3a)"/>
+<polyline class="a" points="230,240 270,240" marker-end="url(#m3a)"/>
+<polyline class="a" points="480,240 520,240" marker-end="url(#m3a)"/>
+</svg>
+</div>
+<figcaption>Figure 2. Setting up from nothing. An admin takes the steps in order. The dashed box is optional.</figcaption>
+</figure>
+<ol>
+<li><b>Deploy the app</b> (or run it locally). With no graph yet the service still works: it answers using keyword search alone, and the health check says <code>graph: false</code>.</li>
+<li><b>On Settings, save the sources.</b> The Atlassian account (site, email, read-only API token, optional expiry date), the Confluence spaces, the Jira query and project keys, and the code repositories with a GitHub token.</li>
+<li><b>Test connection</b> for each source. Fix anything that fails before building.</li>
+<li><b>Build.</b> With no published graph the job does a full build. After that, builds are <a class="gl" href="#g-incremental">incremental</a> and run hourly when the schedule is on (it is paused in a development target, so press Build).</li>
+<li><b>Tick the "show titles" boxes</b> only if every person who can open the app may see those titles.</li>
+<li><b>Open the map</b> and check that the links look right.</li>
+<li><b>Ask questions in the console.</b> Each person signs in to Confluence once.</li>
+</ol>
+<p><b>What to expect.</b> No model decides the links. They come from fixed rules, so the result depends on how the team writes things:</p>
+<div class="tw" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><th scope="col">Habit in the team</th><th scope="col">Link it produces</th></tr></thead>
+<tbody>
+<tr><td>Ticket keys (such as <code>ORB-12</code>) in commit messages</td><td>Commit to ticket</td></tr>
+<tr><td>Ticket keys or Jira links in page text</td><td>Page to ticket</td></tr>
+<tr><td>File paths or function names in a page's code blocks</td><td>Page to code</td></tr>
+<tr><td>One epic per feature</td><td>One feature, with its tickets, pages, commits and files</td></tr>
+<tr><td>None of the above</td><td>At most a word-match guess, marked <a class="gl" href="#g-inferred">INFERRED</a> with a score</td></tr>
+</tbody></table></div>
+<p>A brand-new project with few commits and pages gives a small, sparse graph. Answers still work, because page text is read live from Confluence at question time.</p>
+<p><b>Status.</b> Proven on a development workspace (2026-12-07): Settings to Test connection to Build to a served graph, for one Confluence space and one Jira query. Not yet proven: a Settings-started build that includes a GitHub repository, and pull-request mapping (no GitHub repository with pull requests has been built into a graph). Blocked on Databricks: step 7, until the Atlassian domain is allowed.</p>
+
+<h2 id="example">Worked example: add a micro-frontend to the login page</h2>
+<div class="plain" role="note"><b>In plain words.</b> An illustration of how an agent could use the map to find the login feature of a project. It is not a recorded run.</div>
+<p>This is an illustration of how an agent uses the graph. It is not a recorded run on any project. The project has three portals (family, ops and child) and each has a login.</p>
+<ol>
+<li><b>Find the candidates.</b> The agent calls <code>locate</code> with the request. The graph matches "login" in page titles and text, ticket titles, and code names and comments, follows one link out, and returns ranked candidates with the reason each was picked. The likely result is three login features (one per portal, if each has its own epic), with their pages and their code.</li>
+<li><b>The graph does not choose for the user.</b> The agent should ask which portal, or the request should name it.</li>
+<li><b>Check how login is built.</b> The graph shows whether there is one shared login module imported by all three portals (one implementation, three consumers, and <code>impact</code> lists all three), three separate implementations, or a mix. This is the key fact for a micro-frontend decision.</li>
+<li><b>Read the chosen feature.</b> <code>feature_card</code> gives the tickets, pages, commits, files, owners and any stale page for that login.</li>
+</ol>
+<div class="note"><b>Limits.</b> JavaScript and TypeScript code is read by pattern matching. File-to-file imports are reliable; function call chains are not. The tools named here (<code>locate</code>, <code>impact</code>, <code>feature_card</code>) belong to the graph builder's own MCP server, which is not deployed on Databricks. On Databricks the graph is used only to pick Confluence pages. The tools are tested locally only.</div>
+
+<h2 id="where">Where it runs</h2>
+<div class="plain" role="note"><b>In plain words.</b> The same service runs as one process on a laptop (the demo) or as an app on Databricks. The table lists what differs.</div>
+<div class="tw" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><th scope="col">Piece</th><th scope="col">Local demo</th><th scope="col">Databricks (development target)</th></tr></thead>
+<tbody>
+<tr><td>The service</td><td>One process on your machine (<code>./demo.sh</code>, port 8780).</td><td>A <a class="gl" href="#g-app">Databricks App</a>.</td></tr>
+<tr><td>Graph and vectors</td><td>Files in <code>~/.kb-intelgraph-demo</code>.</td><td>Published to a <a class="gl" href="#g-volume">Unity Catalog volume</a>; the app copies them to its own disk.</td></tr>
+<tr><td>Page text</td><td>Read from a sample file.</td><td>Never stored for answers; read from Confluence per question.</td></tr>
+<tr><td>The model</td><td>None unless you set one (<code>KB_LLM</code>).</td><td>A hosted model serving endpoint.</td></tr>
+<tr><td>Graph refresh</td><td>You run the build.</td><td>A job, <code>kb-refresh</code>. Hourly schedule defined, paused in a development target. Started from Settings on 2026-12-07 and 2026-12-08 (proven; the first two runs failed on two defects in the job scripts, fixed the same day).</td></tr>
+<tr><td>Checks and rollback</td><td>Run by command (<code>python -m kb.ops_checks</code>).</td><td>Jobs <code>kb-ops</code> (hourly checks) and <code>kb-rollback</code> (by hand). In the bundle; not yet deployed or run on a real workspace.</td></tr>
+<tr><td>Source tokens (Settings)</td><td>A private file in the data folder.</td><td>A <a class="gl" href="#g-secret">secret scope</a> (also holds the token expiry date and the list of disabled agents).</td></tr>
+<tr><td>Audit log</td><td>A file in the data folder.</td><td>A file copied to a volume every 5 minutes, or a <a class="gl" href="#g-lakebase">Lakebase</a> database if configured (that path has never run against a real database).</td></tr>
+</tbody></table></div>
+
+<h2 id="when">When things happen</h2>
+<div class="plain" role="note"><b>In plain words.</b> Some things happen for every question, some every hour, some on demand, and a few on short timers. The list says which is which.</div>
+<ul>
+<li><b>Per question:</b> everything in Figure 1. Page text is fetched then, not before. Typical times in the recorded runs are in the results section.</li>
+<li><b>Hourly at :00 (when scheduled):</b> the refresh job rebuilds the graph from the saved sources (incremental), then, only if the vector secret exists, embeds passages of pages that changed. The service looks for a newer graph or vector file every 5 minutes.</li>
+<li><b>Hourly at :30 (when scheduled):</b> the <code>kb-ops</code> checks: is the graph fresh and the token far from expiry, is any agent over an unusual-volume limit or any audit file broken, and are old audit files moved to an archive folder. Not yet run on a real workspace.</li>
+<li><b>On demand:</b> an admin presses "Build graph now" on the Settings page, which starts the same job. An operator can also run <code>kb-rollback</code> to publish an earlier graph.</li>
+<li><b>Within about 10 seconds:</b> switching an agent off or on takes effect on the next request after that.</li>
+<li><b>Remembered for a while:</b> a scan verdict for an unchanged page is reused for 24 hours, and the audit log records each reuse. A person's Confluence sign-in lasts until Atlassian expires it or they sign out. Nothing else about page content is kept between questions.</li>
+</ul>
+
+<h2 id="changes">When sources change</h2>
+<div class="plain" role="note"><b>In plain words.</b> Page text is read live, so answers see an edit at once. The map is only as fresh as its last build, and the table shows what each kind of change does.</div>
+<p>Two things can be out of date: the answer and the graph. The answer is never out of date for page text, because pages are read live. The graph is a map to the pages and is only as fresh as its last build (hourly at best).</p>
+<figure>
+<p class="hint">Scroll sideways to see the whole diagram.</p>
+<div class="scroll fig-b">
+<svg viewBox="0 0 1040 400" role="img" aria-label="How the map is built and kept current. Confluence pages, Jira tickets and code with commits are read. The build runs by fixed rules with no AI model: read and load, link, then clean up deleted items. A safety check refuses to publish if a source with at least 50 items lost more than 30 percent; then the old map stays live and an alert is emailed. Otherwise the map is published with a dated copy kept, and the app picks it up. The build starts hourly or from the Build button.">
+<defs><marker id="m2a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker><marker id="m2s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mks" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="n " x="300" y="0" width="220" height="60" rx="6"/>
+<text class="t" x="310" y="21">Starts the build</text>
+<text class="x" x="310" y="39">hourly when scheduled,</text>
+<text class="x" x="310" y="55">or the Build button</text>
+<rect class="n " x="10" y="98" width="190" height="62" rx="6"/>
+<text class="t" x="20" y="119">Confluence pages</text>
+<text class="x" x="20" y="137">spaces you chose</text>
+<polyline class="a" points="200,129 300,129" marker-end="url(#m2a)"/>
+<text class="l" x="250" y="121" text-anchor="middle">pages</text>
+<rect class="n " x="10" y="188" width="190" height="62" rx="6"/>
+<text class="t" x="20" y="209">Jira tickets</text>
+<text class="x" x="20" y="227">from your saved query</text>
+<polyline class="a" points="200,219 300,219" marker-end="url(#m2a)"/>
+<text class="l" x="250" y="211" text-anchor="middle">tickets</text>
+<rect class="n " x="10" y="278" width="190" height="62" rx="6"/>
+<text class="t" x="20" y="299">Code and commits</text>
+<text class="x" x="20" y="317">repositories</text>
+<polyline class="a" points="200,309 300,309" marker-end="url(#m2a)"/>
+<text class="l" x="250" y="301" text-anchor="middle">code</text>
+<rect class="n" x="300" y="86" width="220" height="266" rx="6"/>
+<text class="t" x="310" y="107">Build by fixed rules</text>
+<text class="x" x="310" y="124">no AI model decides links</text>
+<rect class="n in" x="312" y="138" width="196" height="58" rx="6"/>
+<text class="t" x="322" y="159">Read and load</text>
+<text class="x" x="322" y="177">pages, tickets, code</text>
+<rect class="n in" x="312" y="208" width="196" height="58" rx="6"/>
+<text class="t" x="322" y="229">Link</text>
+<text class="x" x="322" y="247">ticket keys, paths, epics</text>
+<rect class="n in" x="312" y="278" width="196" height="58" rx="6"/>
+<text class="t" x="322" y="299">Clean up</text>
+<text class="x" x="322" y="317">deleted items are removed</text>
+<polyline class="a" points="410,60 410,86" marker-end="url(#m2a)"/>
+<text class="l" x="420" y="78">starts</text>
+<rect class="n " x="590" y="175" width="190" height="96" rx="6"/>
+<text class="t" x="600" y="196">Safety check</text>
+<text class="x" x="600" y="214">Did a source with 50 or</text>
+<text class="x" x="600" y="230">more items lose more</text>
+<text class="x" x="600" y="246">than 30 percent?</text>
+<polyline class="a" points="520,223 590,223" marker-end="url(#m2a)"/>
+<text class="l" x="555" y="215" text-anchor="middle">new copy</text>
+<rect class="n ok" x="850" y="175" width="180" height="96" rx="6"/>
+<text class="t" x="860" y="196">Publish</text>
+<text class="x" x="860" y="214">A dated copy is kept</text>
+<text class="x" x="860" y="230">(newest 10 kept; tested</text>
+<text class="x" x="860" y="246">locally only)</text>
+<polyline class="a" points="780,223 850,223" marker-end="url(#m2a)"/>
+<text class="l" x="815" y="215" text-anchor="middle">passes</text>
+<rect class="n " x="850" y="310" width="180" height="62" rx="6"/>
+<text class="t" x="860" y="331">The app picks it up</text>
+<text class="x" x="860" y="349">checks every 5 minutes</text>
+<polyline class="a" points="940,271 940,310" marker-end="url(#m2a)"/>
+<text class="l" x="950" y="295">new map file</text>
+<rect class="n stop" x="590" y="310" width="190" height="80" rx="6"/>
+<text class="t" x="600" y="331">Not published</text>
+<text class="x sx" x="600" y="349">The old map stays live,</text>
+<text class="x sx" x="600" y="365">job fails, alert emailed</text>
+<polyline class="a stop" points="685,271 685,310" marker-end="url(#m2s)"/>
+<text class="l sx" x="695" y="295">fails</text>
+</svg>
+</div>
+<figcaption>Figure 3. How the map is built and kept current. The build uses fixed rules and no AI model. The shrink check and the dated copies were tested locally only; the clean-up of deleted pages ran on a real workspace on 2026-12-08.</figcaption>
+</figure>
+<div class="tw" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><th scope="col">What changed</th><th scope="col">Effect on answers</th><th scope="col">Effect on the graph</th></tr></thead>
+<tbody>
+<tr><td>A page is edited</td><td>The next question reads the new text.</td><td>The next incremental build reloads it. If the page text was dropped by "titles only", only the title and links are kept. Search vectors for the page are refreshed only when the optional vector step runs.</td></tr>
+<tr><td>A page is new</td><td>It can be found by keyword search at once. The graph and meaning search find it after the next build (and, for meaning search, the vector step).</td><td>Added by the next build.</td></tr>
+<tr><td>A page is deleted</td><td>It cannot be read, so it cannot be used.</td><td>The next build removes its node and links (the "<a class="gl" href="#g-reconcile">reconcile</a>" step: the build lists the pages that still exist in each configured space and removes the others). Proven on a real build, 2026-12-08: 14 pages removed, 0 tickets, 146 items served instead of 160, no duplicate page titles.</td></tr>
+<tr><td>A ticket is edited</td><td>Tickets are not used as answer evidence. They only help pick pages.</td><td>The next incremental build reloads tickets updated since the last sync (with a one-day overlap), and relinks.</td></tr>
+<tr><td>A ticket is deleted, or no longer matches the saved query</td><td>No effect on page text.</td><td>Removed by the next build, but only when project keys are saved on Settings. With no project keys the build cannot tell which tickets the query owns, so it removes none.</td></tr>
+<tr><td>Code changes, new commits</td><td>None directly.</td><td>The next build re-reads the repositories. A commit is tied to a ticket by the ticket key in its message. A page whose code took many commits after the page was last edited is flagged stale, and the flag makes the page look doubtful when two pages answer.</td></tr>
+<tr><td>Features (epics) change</td><td>None directly.</td><td>Feature groupings and their cards are recomputed on every build from the links found. A new epic gives a new feature; a removed ticket drops out of its feature.</td></tr>
+</tbody></table></div>
+<p><b>The shrink check.</b> A build is made in a copy. If any source with at least 50 items would lose more than 30 percent of them, the copy is not published, the old graph stays live, and the job fails and emails the alert list. This protects the graph from a broken source call or a clean-up that removes too much. The reconcile step also deletes nothing when its listing fails or comes back empty, and says why in the build report. Both are tested locally; the reconcile step ran on a real workspace on 2026-12-08, the shrink check has not been seen to trip there.</p>
+
+<h2 id="who">Who can do what</h2>
+<div class="plain" role="note"><b>In plain words.</b> Viewers ask and read. Admins can also change settings. Agents may only call the agent API, within what the policy grants them. The app and the job have limited platform rights.</div>
+<div class="tw" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><th scope="col">Role</th><th scope="col">Can</th><th scope="col">Cannot</th></tr></thead>
+<tbody>
+<tr><td>Viewer (anyone who can open the app)</td><td>Ask questions in the console, read answers fetched under their own Confluence sign-in, open the map.</td><td>Change sources or start builds. See page text they cannot open in Confluence (but see the map caveat below).</td></tr>
+<tr><td>Admin (listed in <code>KB_ADMINS</code>)</td><td>Everything a viewer can, plus save, test and disconnect sources, set the map and titles-only boxes, start a build, and switch agents off or on. Every such action is audited.</td><td>Read a stored token back. No screen returns one.</td></tr>
+<tr><td>Agent (a <a class="gl" href="#g-sp">service principal</a> mapped to an agent name)</td><td>Call <code>/api/read</code> and <code>/api/guard</code> with signed requests, within what the <a class="gl" href="#g-policy">zero-trust policy</a> grants that agent and within its request limits.</td><td>Anything the policy file does not list (default deny). Reuse a signed request. Guard a context issued to another agent. Run while switched off.</td></tr>
+<tr><td>The app and the job</td><td>The app reads the asset volume, writes its audit folder and the Settings secret scope. The job reads that scope.</td><td>The app cannot overwrite the graph, vectors or models it trusts.</td></tr>
+</tbody></table></div>
+<p>People who can open the app see the map only as far as an admin allows. See "Who sees what on the map" below.</p>
+
+<h2 id="compromised">If an agent is compromised</h2>
+<div class="plain" role="note"><b>In plain words.</b> If an agent is taken over, four controls limit the damage. It can still read what its users can read, but only up to a limit, and an admin can switch it off.</div>
+<p>An agent is a program that holds a signing key and a platform identity. If an attacker takes both, this is what stops them and what does not.</p>
+<h3>The four controls now built</h3>
+<div class="tw" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><th scope="col">Control</th><th scope="col">What it does</th><th scope="col">Status</th></tr></thead>
+<tbody>
+<tr><td>Request limits</td><td>At most 120 requests a minute per agent and 30 a minute for each person acting through an agent. Over the limit the service answers <a class="gl" href="#g-429">429</a> and says how long to wait.</td><td><span class="b b-local">Tested locally only</span></td></tr>
+<tr><td>Own key per agent</td><td>An agent listed in <code>KB_AGENT_KEYS</code> must sign with its own key. The shared key is refused for it, and stealing one agent's key does not unlock the others.</td><td>Tested locally only. In production the secret is added by hand.</td></tr>
+<tr><td>Sealed evidence</td><td>The evidence the service returns is sealed with a key that no agent holds, and the seal names the agent it was issued to and the time. The guard refuses an edited context, a context issued to another agent, and one older than 15 minutes.</td><td><span class="b b-local">Tested locally only</span></td></tr>
+<tr><td>Off-switch</td><td>An admin disables one agent on the Settings page. Nothing is deleted, and the agent gets the same refusal as an unknown caller.</td><td>Proven on the deployed app, 2026-12-08: disable and re-enable through the Settings API, stored in the workspace secret scope; a request without the console header was refused</td></tr>
+</tbody></table></div>
+<p>An unusual-volume check over the audit log (see Operations) helps an operator notice a problem. It is a detection tool, not a block. Tested locally only.</p>
+<h3>What a compromised agent cannot do</h3>
+<ul>
+<li>Read what the policy file does not grant it. The default is deny.</li>
+<li>Read a page its current users cannot read in Confluence. Confluence decides that, using the user's own token.</li>
+<li>Reuse a signed request, or send one older than five minutes.</li>
+<li>Change the evidence the guard checks against, or present another agent's evidence.</li>
+<li>Pass as another agent, when per-agent keys are configured.</li>
+<li>Keep going once an admin has switched it off.</li>
+</ul>
+<h3>What it still can do</h3>
+<ul>
+<li>Read everything its current users can read. This is now rate-limited (default 120 a minute per agent, 30 a minute per user through an agent), not prevented.</li>
+<li>Skip the answer check. The check is offered, not forced: an agent may never call the guard.</li>
+<li>Share one key with every other agent, if per-agent keys are not configured.</li>
+<li>Reuse one seal. The same agent can use a seal for up to 15 minutes.</li>
+</ul>
+
+<h2 id="mapvis">Who sees what on the map</h2>
+<div class="plain" role="note"><b>In plain words.</b> The map shows titles and structure, never page or ticket text. On a deployed app, Confluence and Jira titles stay hidden until an admin opens them.</div>
+<p>The map shows titles and structure, never page or ticket text. Who sees the titles depends on where the app runs.</p>
+<div class="tw" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><th scope="col">Where</th><th scope="col">Confluence and Jira titles</th><th scope="col">Code names, files, commits</th></tr></thead>
+<tbody>
+<tr><td>Local demo</td><td>Shown to everyone.</td><td>Shown.</td></tr>
+<tr><td>Deployed app, default</td><td>Hidden from every user, including in search, paths, details and link evidence.</td><td>Shown to every user who can open the app.</td></tr>
+<tr><td>Deployed app, source opened by an admin</td><td>Shown to every user who can open the app, whatever their Confluence or Jira rights. The admin opens Confluence and Jira separately.</td><td>Shown.</td></tr>
+</tbody></table></div>
+<p>If the Settings cannot be read, titles stay hidden. Three things stay visible to every app user even with the sources closed: code names, files and commits; the console's short "graph pages picked" list, which the code does not pass through the access list; and any node with no access label. Answers are different: they are read under each person's own Confluence sign-in.</p>
+<p>The "titles only" box keeps page text out of the graph on the next build, for Confluence only. The trade-off: the graph can then match a question only to titles, and to code and tickets by their links, not to words in the body of a page. Answers still read the full page live. <b>Status:</b> map visibility and titles-only are tested locally only (2026-12-08); neither has run on a real workspace.</p>
+
+
+<h2 id="results">What has been measured</h2>
+<div class="plain" role="note"><b>In plain words.</b> On a lab set, the right evidence reached the answer step for 39 of 40 answerable questions, 33 of 40 answers were correct and all 10 unanswerable questions were refused. Nothing is measured on real company content.</div>
+<p>These figures come from a lab knowledge base of 914 pages (not published; the repository's older text calls it synthetic) and a local Confluence simulator. Full conditions are in Part 2.</p>
+<div class="tw" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><th scope="col">Blind set, scored once after the fix phase</th><th scope="col">Result</th></tr></thead>
+<tbody>
+<tr><td>Right evidence reached the answer step</td><td class="n">39 / 40</td></tr>
+<tr><td>Final answer correct</td><td class="n">33 / 40</td></tr>
+<tr><td>Unanswerable questions refused (end to end)</td><td class="n">10 / 10</td></tr>
+</tbody></table></div>
+<p>Six questions had the right evidence but no correct answer. They have not been examined yet. Tokens per question: 5,619 on average. A set that has been used to tune the system is spent: its later score is a tuned score, not a test.</p>
+<p>Agentic search (a model proposes other search words after a thin first pass) gave no measurable gain once pages were also chosen by meaning. It is off unless a caller asks for it.</p>
+
+<h3>Recent runs, 2026-12-07 and 2026-12-08</h3>
+<p>These come from a Databricks development workspace and from a developer machine. They are not accuracy figures.</p>
+<div class="tw" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><th scope="col">Date</th><th scope="col">Where</th><th scope="col">What</th><th scope="col">Result</th></tr></thead>
+<tbody>
+<tr><td>2026-12-07</td><td>Local instance, hosted model, sample pages from a file</td><td>Full agent flow: signed read, the caller's model writes an answer, signed guard</td><td>Three correct answers kept, an invented sentence added to each was removed, and an unanswerable question was refused. Reads took under a second; each guard call about 3.5 seconds.</td></tr>
+<tr><td>2026-12-07</td><td>Local, one process, sample pages from a file, no model</td><td>Load test: 275 signed reads</td><td>0 errors, all results correct, about 8 requests a second. Median 0.11 s at 1 concurrent request and 3.2 s at 50.</td></tr>
+<tr><td>2026-12-07</td><td>Databricks development workspace</td><td>Settings with a real Atlassian token; Build</td><td>Test connection passed for Confluence and Jira. First two runs failed on two defects in the job scripts (fixed that day). The third run's graph step succeeded, reading one Confluence space and one Jira query live; the app served the new graph. The vector step failed: the secret <code>KB_PREEMBED_TOKEN</code> does not exist.</td></tr>
+<tr><td>2026-12-07</td><td>Databricks development workspace</td><td>A console question on the deployed app</td><td>Not completed: the Atlassian organisation restricts which domains may receive a Confluence sign-in and the app's domain is not on the list.</td></tr>
+<tr><td>2026-12-08</td><td>Databricks development workspace</td><td>Reconcile in a real build</td><td>Removed 14 pages that no longer existed on the site (loaded earlier from a sample file under the same space key), 0 tickets. The app then served 146 items instead of 160, with no duplicate page titles.</td></tr>
+<tr><td>2026-12-08</td><td>Databricks development workspace</td><td>Agent off-switch through the Settings API</td><td>Disable and re-enable worked (stored in the workspace secret scope); a request without the console header was refused.</td></tr>
+<tr><td>2026-12-08</td><td>Developer machine</td><td>Test suites</td><td>Service 435 passed, 2 skipped. Graph builder 62 passed. Answer regression 15 passed.</td></tr>
+<tr><td>2026-12-08</td><td>Developer machine</td><td>Scans</td><td>pip-audit: no known vulnerabilities in either dependency set. bandit: one high finding, a false positive (MD5 used only to pick a vector slot); nine medium findings that look like false positives and were left as reported.</td></tr>
+</tbody></table></div>
+
+<h2 id="status">Status and what to ask before relying on it</h2>
+<div class="plain" role="note"><b>In plain words.</b> Read this table before relying on the service. The badge on each row says how far the item has been shown to work.</div>
+<p>Four labels are used. <b>Proven on a workspace</b> means it was run on a Databricks development workspace on the date shown. <b>Tested locally only</b> means it passed tests or a run on a developer machine. <b>Not yet run on a real workspace</b> means it is built and has not been run there. <b>Blocked</b> says who must act. <code>prod</code> has never been deployed.</p>
+<ul class="legend" aria-label="Status legend"><li><span class="b b-proven">Proven on a workspace</span> run on a Databricks development workspace</li><li><span class="b b-local">Tested locally only</span> passed on a developer machine</li><li><span class="b b-notrun">Not yet run on a real workspace</span> built, not run there</li><li><span class="b b-blocked">Blocked</span> someone else must act</li><li><span class="b b-notbuilt">Not built</span> does not exist yet</li></ul>
+<p class="small">Three rows use other wording and keep it: "Not yet run in GitHub Actions", "Not yet proven" and "Not switched on".</p>
+<div class="tw" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><th scope="col">Item</th><th scope="col">Status</th><th scope="col">Date and notes</th></tr></thead>
+<tbody>
+<tr><td>App with console, map and Settings, hosted model endpoint</td><td><span class="b b-proven">Proven on a workspace</span></td><td>2026-12-02; redeployed 2026-12-07</td></tr>
+<tr><td>Settings with a real Atlassian token; Test connection for Confluence and Jira</td><td><span class="b b-proven">Proven on a workspace</span></td><td>2026-12-07. Not run for GitHub.</td></tr>
+<tr><td>Build from Settings: graph step reads one Confluence space and one Jira query live; app serves the new graph</td><td><span class="b b-proven">Proven on a workspace</span></td><td>2026-12-07, on the third run (the first two hit job-script defects fixed that day)</td></tr>
+<tr><td>Clean-up of deleted pages in a real build</td><td><span class="b b-proven">Proven on a workspace</span></td><td>2026-12-08: 14 pages removed, 0 tickets, 146 items instead of 160</td></tr>
+<tr><td>Agent off-switch</td><td><span class="b b-proven">Proven on a workspace</span></td><td>2026-12-08, through the Settings API; secret scope</td></tr>
+<tr><td>Deploy bundle validates</td><td><span class="b b-proven">Proven for <code>dev</code></span></td><td>2026-12-08. <code>prod</code> validates only when the run-as service principal is given. Databricks warns that the prod bundle folder is under a shared path writable by all workspace users (to be moved before a real production deploy).</td></tr>
+<tr><td>Agent flow end to end (signed read, caller's model, signed guard)</td><td><span class="b b-local">Tested locally only</span></td><td>2026-12-07, hosted model, sample pages</td></tr>
+<tr><td>Load test, 275 signed reads</td><td><span class="b b-local">Tested locally only</span></td><td>2026-12-07, one process, no model</td></tr>
+<tr><td>Versioned graph copies and rollback; <code>kb-ops</code> and <code>kb-rollback</code> jobs; optional vector step; audit retention; token-expiry warning; map visibility controls; titles-only storage; console feedback; purge command</td><td><span class="b b-local">Tested locally only</span>; <span class="b b-notrun">not yet run on a real workspace</span></td><td>Built and tested 2026-12-08</td></tr>
+<tr><td>Request limits, per-agent keys, sealed evidence with agent and age</td><td><span class="b b-local">Tested locally only</span></td><td>Not run on a workspace. In production the key secrets are added by hand.</td></tr>
+<tr><td>CI additions: answer regression, pip-audit, bandit, dependabot</td><td><span class="b b-notrun">Not yet run in GitHub Actions</span></td><td>The checks ran locally on 2026-12-08</td></tr>
+<tr><td>Console answer from live Confluence on Databricks</td><td><span class="b b-blocked">Blocked</span></td><td>The Atlassian organisation's admin must allow the app's domain. Also blocks the vector step and any real agent call that reads Confluence.</td></tr>
+<tr><td>Vector step on Databricks</td><td><span class="b b-blocked">Blocked</span></td><td>2026-12-07: failed, secret <code>KB_PREEMBED_TOKEN</code> missing. It now skips when the secret is absent (tested locally only).</td></tr>
+<tr><td>A real agent call with its service principal</td><td><span class="b b-blocked">Blocked</span></td><td>Needs a real agent and its service principal</td></tr>
+<tr><td>Build from Settings that includes a GitHub repository; pull-request mapping</td><td><span class="b b-notrun">Not yet proven</span></td><td>No GitHub repository with pull requests has been built into a graph</td></tr>
+<tr><td>Accuracy on real company content</td><td><span class="b b-notrun">Not yet proven</span></td><td>Needs approval and a scored question set on real content</td></tr>
+<tr><td>Telling apart two pages that both look clean but disagree</td><td><span class="b b-notbuilt">Not built</span></td><td></td></tr>
+<tr><td>Shared storage for replay memory, rate counters and sign-ins (more than one app copy)</td><td><span class="b b-notbuilt">Not built</span></td><td>One copy only until then</td></tr>
+<tr><td>Publishing the graph's state side file</td><td><span class="b b-notbuilt">Not built</span></td><td>Known gap; see Storage</td></tr>
+<tr><td>Real-time updates and agent memory in the Databricks app</td><td><span class="b b-notbuilt">Not switched on</span></td><td>The code exists; see "Real-time updates and agent memory"</td></tr>
+</tbody></table></div>
+<h3>Open items that depend on other people</h3>
+<ul>
+<li>The Atlassian organisation allowing the app's domain (blocks console answers, the vector step and real agent reads on Databricks).</li>
+<li>A real agent with its service principal.</li>
+<li>Approval, and a scored question set, for accuracy on real content.</li>
+<li>An independent security test.</li>
+<li>Approval of the model for company content.</li>
+<li>A decision on malware scanning on Databricks: the real scanner cannot run in the app, and a built-in fallback is used.</li>
+<li>Shared storage before running more than one copy of the app.</li>
+</ul>
+<h3>Owner decisions still open</h3>
+<ul>
+<li>Which licence.</li>
+<li>Neutral names for the two example agent names in the policy file.</li>
+</ul>
+<h3>Estimated time</h3>
+<p>The build items are within one working week. Production readiness is three to four weeks, set by the outside items above.</p>
+</section>
+
+<div class="partbreak" role="note"><b>End of Part 1.</b><p>If you are not an engineer, you can stop reading here. Part 2 is the technical reference for people who will run, extend or review the service.</p></div>
+<!-- ================= PART 2 ================= -->
+<section class="part" id="technical">
+<h2 class="partname">Part 2. Technical</h2>
+<p class="partfor">For an engineer who will run, extend or review it. File paths are relative to the repository root.</p>
+
+<h2 id="t-parts">Components</h2>
+<div class="tw" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><th scope="col">Component</th><th scope="col">Where</th><th scope="col">Role</th></tr></thead>
+<tbody>
+<tr><td>Service app</td><td><code>kb-service/src/kb/service.py</code></td><td>FastAPI app: signed API, health, and the three web pages. Config from environment (section "Configuration").</td></tr>
+<tr><td>Read and guard pipeline</td><td><code>agent_kb_layer.py</code>, <code>grounding.py</code>, <code>generation.py</code></td><td>Authorise, fetch, scan, rank, gate, trust, then guard a written answer.</td></tr>
+<tr><td>Page picking</td><td><code>intelgraph_fetch.py</code>, <code>local_models.py</code>, <code>intelgraph/src/intelgraph/locate.py</code></td><td>Graph locate, nearest pages by vector, rank merge, keyword fallback.</td></tr>
+<tr><td>Confluence client</td><td><code>confluence_connector.py</code></td><td>Atlassian MCP server client with OAuth, read-only scopes, three attempts on transient errors.</td></tr>
+<tr><td>Scans</td><td><code>security_validation.py</code>, <code>malware_scan.py</code>, <code>exploit_scan.py</code>, <code>dlp_scan.py</code>, <code>prompt_injection_scan.py</code></td><td>Classify, branch, always log.</td></tr>
+<tr><td>Zero-trust gateway</td><td><code>zerotrust/</code>, <code>data/zerotrust_policy.json</code></td><td>Policy enforcement and decision, default deny.</td></tr>
+<tr><td>Audit</td><td><code>audit_log.py</code>, <code>databricks/lakebase_audit_log.py</code></td><td>Hash-chained, append-only log.</td></tr>
+<tr><td>Console, map, Settings</td><td><code>web_console.py</code>, <code>web_map.py</code>, <code>web_settings.py</code> with <code>settings_store.py</code>, <code>settings_probe.py</code>, <code>settings_build.py</code></td><td>Browser pages and their APIs.</td></tr>
+<tr><td>Page trust</td><td><code>page_trust.py</code></td><td>Trusted, normal or doubtful level per page; set-aside rule.</td></tr>
+<tr><td>Agentic search</td><td><code>agentic.py</code></td><td>Capped retry loop around a read. Off unless the caller asks and <code>KB_LLM</code> is set.</td></tr>
+<tr><td>Graph builder</td><td><code>intelgraph/src/intelgraph/</code> (<code>build.py</code>, <code>confluence.py</code>, <code>jira.py</code>, <code>github.py</code>, <code>remote.py</code>, <code>gitlog.py</code>, <code>link.py</code>)</td><td>Builds <code>graph.db</code> (SQLite). Has its own map UI and CLI.</td></tr>
+<tr><td>Agent controls</td><td><code>agent_controls.py</code></td><td>Sliding-window request limits and the admin off-switch (a cached list of disabled agents).</td></tr>
+<tr><td>Operations</td><td><code>ops_checks.py</code>, <code>audit_alerts.py</code>, <code>purge.py</code></td><td>Graph history and rollback, freshness and token-expiry check, audit retention; unusual-volume check over the audit chain; removal of one page's or one user's data.</td></tr>
+<tr><td>Deploy</td><td><code>kb-service/deploy/databricks/</code></td><td>Bundle <code>databricks.yml</code> (targets <code>dev</code> and <code>prod</code>; jobs <code>kb_refresh</code>, <code>kb_ops</code>, <code>kb_rollback</code>), <code>build.sh</code>, job scripts <code>jobs/build_graph.py</code>, <code>jobs/precompute.py</code>, <code>jobs/ops_check.py</code>.</td></tr>
+</tbody></table></div>
+
+<h2 id="t-pipeline">The question pipeline in detail</h2>
+<p>Figure 1 is the overview, and Figure 4 shows the same path with technical detail. The table below gives the mechanism and the constants, each read from the code.</p>
 <figure>
 <p class="hint">Scroll sideways to see the whole diagram.</p>
 <div class="scroll">
@@ -211,280 +826,10 @@
 <text class="lb" x="638" y="412">writes</text>
 </svg>
 </div>
-<figcaption>Figure 1. What happens to one question. Solid arrows are the main path; dashed arrows write audit entries. Page text is fetched live in step 3. The graph and vector files are built beforehand (Figure 2).</figcaption>
+<figcaption>Figure 4. The same path in technical detail. Solid arrows are the main path; dashed arrows write audit entries. Page text is fetched live in step 3. The graph and vector files are built beforehand (Figure 5).</figcaption>
 </figure>
-<ol>
-<li><b>Authorise.</b> Who is asking? An agent must be a known caller and sign its request. A person must be signed in to the platform. A policy decides whether this caller may read Confluence at all. A refused caller stops here, before any page is fetched.</li>
-<li><b>Pick pages.</b> The graph proposes pages by matching the question's words against page titles, ticket text and code names, then following links one step. The vector file proposes pages whose passages are close in meaning. The two lists are merged by rank. Keyword search fills any slots left.</li>
-<li><b>Fetch live.</b> Up to 10 pages are read from Confluence as the asking user. A page the user cannot open is simply absent.</li>
-<li><b>Scan.</b> Each page is checked for malware, exploit shapes, leaked secrets and text that tries to give the model orders. A page that fails is withheld and the response lists it. If the only problem is a possible secret, the secret is masked and the page is scanned again.</li>
-<li><b>Rank and gate.</b> Pages are split into passages and scored against the question. If the best passage scores under 0.30, the service refuses and says so.</li>
-<li><b>Page trust.</b> If one of two pages that both answer looks outdated (title marked "old", "copy", "draft"; a status label; a cleaner page with the same title; code changed after the page was edited), the outdated one is set aside and listed. A page is never hidden when it is the only evidence.</li>
-<li><b>Write.</b> A model writes an answer using only the passages, with every sentence citing a source number.</li>
-<li><b>Guard.</b> Each sentence must cite a real passage, every number and name in it must appear word for word in that passage, and a second model call must agree the passage states it. The result is "answered", "partial" (some sentences removed) or "refused".</li>
-</ol>
-<p>Every step writes an entry, allowed or denied, to an audit log in which each entry carries the hash of the one before, so editing history is detectable.</p>
-
-<h2 id="flows">What each person does</h2>
-<p>Three kinds of person use the service. Each has a short path.</p>
-<h3>A person asking through an agent</h3>
-<ol>
-<li>The person asks an agent a question in the agent's own screen.</li>
-<li>The agent sends the question to the service (<code>/api/read</code>). The request carries the agent's identity, a signature, the person's name and the person's own Atlassian sign-in token.</li>
-<li>The service picks pages, reads them from Confluence as that person, scans them, and returns the passages that passed. If the pages do not hold the answer it returns a refusal and the reason. It also returns a seal over the evidence (see "If an agent is compromised").</li>
-<li>The agent's own model writes an answer from those passages and sends it back with the seal (<code>/api/guard</code>).</li>
-<li>The service removes every sentence the passages do not support and returns the checked answer. The agent shows it to the person.</li>
-</ol>
-<p>What can interrupt this: the person's Atlassian token is missing or expired (the agent sends them to sign in and tries again); the agent is over its request limit (wait, then retry); the agent has been switched off by an admin; the model that checks answers is down (the answer is not checked, try later). <b>Status:</b> the whole flow, with a hosted model, was run on a local instance on 2026-12-07 (tested locally only). No real agent has called the deployed app yet.</p>
-
-<h3>A person using the console</h3>
-<ol>
-<li>Open the app at <code>/</code>. The person is signed in by the Databricks login.</li>
-<li>The first time, press <b>Sign in to Confluence</b>, approve in the new tab and return. Each person does this once. It lasts until Atlassian expires it or the person signs out.</li>
-<li>Type a question and press <b>Ask</b>. The page shows the graph pages picked, pages withheld by the scans, pages set aside as outdated-looking, the evidence with its relevance, the model's draft, and the checked answer with each removed sentence and the reason. If the pages do not answer, it refuses and says why.</li>
-<li>Press <b>Correct</b> or <b>Wrong</b>, with an optional comment of up to 500 characters. One verdict is accepted for each answer, and only from the person who asked. It is recorded in the audit log.</li>
-</ol>
-<p><b>Status:</b> the console runs on the deployed app. A question answered from live Confluence there has not happened: on 2026-12-07 the Atlassian organisation refused the sign-in because the app's domain is not on its allow-list. Feedback is tested locally only (2026-12-08).</p>
-
-<h3>An admin on the Settings page</h3>
-<ol>
-<li><b>Atlassian account.</b> Site address, email, a read-only API token and, optionally, the date the token expires. The page warns when that date is less than 14 days away or has passed, and when the last connection test was refused by Atlassian.</li>
-<li><b>Confluence.</b> The space keys. Two boxes: "Show titles from this source on the map to every app user", and "Keep page text out of the graph (titles only)".</li>
-<li><b>Jira.</b> A JQL query and the project keys. One box: "Show titles from this source on the map to every app user". The project keys also switch on the clean-up of tickets that no longer match.</li>
-<li><b>GitHub.</b> Repositories (owner/name, branch, short name) and a token. A token is needed to build, even for public repositories.</li>
-<li><b>Test connection</b> for each source: one read-only request, with a plain-sentence result that never contains a token or a response body.</li>
-<li><b>Build graph now.</b> On Databricks this starts the refresh job. The strip shows node and edge counts and when the graph last changed.</li>
-<li><b>Agents.</b> Every registered agent is listed with <b>Disable</b> or <b>Enable</b>. A disabled agent is refused within about 10 seconds.</li>
-</ol>
-<p>Only people named in the admin list can save, test, build or switch agents. Everyone else sees the state only. <b>Status:</b> on the deployed app (2026-12-07): sources saved, Test connection passed for Confluence and Jira, and Build started the job. Not tested for GitHub there. The off-switch was exercised on the deployed app on 2026-12-08. The expiry date, its warning and the two checkboxes are tested locally only.</p>
-
-<h2 id="fresh">Starting from nothing</h2>
-<p>The case: no sample data, a fresh repository, fresh Confluence pages and Jira tickets. An admin takes these steps in order.</p>
-<ol>
-<li><b>Deploy the app</b> (or run it locally). With no graph yet the service still works: it answers using keyword search alone, and the health check says <code>graph: false</code>.</li>
-<li><b>On Settings, save the sources.</b> The Atlassian account (site, email, read-only API token, optional expiry date), the Confluence spaces, the Jira query and project keys, and the code repositories with a GitHub token.</li>
-<li><b>Test connection</b> for each source. Fix anything that fails before building.</li>
-<li><b>Build.</b> With no published graph the job does a full build. After that, builds are incremental and run hourly when the schedule is on (it is paused in a development target, so press Build).</li>
-<li><b>Tick the "show titles" boxes</b> only if every person who can open the app may see those titles.</li>
-<li><b>Open the map</b> and check that the links look right.</li>
-<li><b>Ask questions in the console.</b> Each person signs in to Confluence once.</li>
-</ol>
-<p><b>What to expect.</b> No model decides the links. They come from fixed rules, so the result depends on how the team writes things:</p>
-<div class="tw"><table>
-<thead><tr><th>Habit in the team</th><th>Link it produces</th></tr></thead>
-<tbody>
-<tr><td>Ticket keys (such as <code>ORB-12</code>) in commit messages</td><td>Commit to ticket</td></tr>
-<tr><td>Ticket keys or Jira links in page text</td><td>Page to ticket</td></tr>
-<tr><td>File paths or function names in a page's code blocks</td><td>Page to code</td></tr>
-<tr><td>One epic per feature</td><td>One feature, with its tickets, pages, commits and files</td></tr>
-<tr><td>None of the above</td><td>At most a word-match guess, marked INFERRED with a score</td></tr>
-</tbody></table></div>
-<p>A brand-new project with few commits and pages gives a small, sparse graph. Answers still work, because page text is read live from Confluence at question time.</p>
-<p><b>Status.</b> Proven on a development workspace (2026-12-07): Settings to Test connection to Build to a served graph, for one Confluence space and one Jira query. Not yet proven: a Settings-started build that includes a GitHub repository, and pull-request mapping (no GitHub repository with pull requests has been built into a graph). Blocked on Databricks: step 7, until the Atlassian domain is allowed.</p>
-
-<h2 id="example">Worked example: add a micro-frontend to the login page</h2>
-<p>This is an illustration of how an agent uses the graph. It is not a recorded run on any project. The project has three portals (family, ops and child) and each has a login.</p>
-<ol>
-<li><b>Find the candidates.</b> The agent calls <code>locate</code> with the request. The graph matches "login" in page titles and text, ticket titles, and code names and comments, follows one link out, and returns ranked candidates with the reason each was picked. The likely result is three login features (one per portal, if each has its own epic), with their pages and their code.</li>
-<li><b>The graph does not choose for the user.</b> The agent should ask which portal, or the request should name it.</li>
-<li><b>Check how login is built.</b> The graph shows whether there is one shared login module imported by all three portals (one implementation, three consumers, and <code>impact</code> lists all three), three separate implementations, or a mix. This is the key fact for a micro-frontend decision.</li>
-<li><b>Read the chosen feature.</b> <code>feature_card</code> gives the tickets, pages, commits, files, owners and any stale page for that login.</li>
-</ol>
-<div class="note"><b>Limits.</b> JavaScript and TypeScript code is read by pattern matching. File-to-file imports are reliable; function call chains are not. The tools named here (<code>locate</code>, <code>impact</code>, <code>feature_card</code>) belong to the graph builder's own MCP server, which is not deployed on Databricks. On Databricks the graph is used only to pick Confluence pages. The tools are tested locally only.</div>
-
-<h2 id="where">Where it runs</h2>
-<div class="tw"><table>
-<thead><tr><th>Piece</th><th>Local demo</th><th>Databricks (development target)</th></tr></thead>
-<tbody>
-<tr><td>The service</td><td>One process on your machine (<code>./demo.sh</code>, port 8780).</td><td>A Databricks App.</td></tr>
-<tr><td>Graph and vectors</td><td>Files in <code>~/.kb-intelgraph-demo</code>.</td><td>Published to a Unity Catalog volume; the app copies them to its own disk.</td></tr>
-<tr><td>Page text</td><td>Read from a sample file.</td><td>Never stored for answers; read from Confluence per question.</td></tr>
-<tr><td>The model</td><td>None unless you set one (<code>KB_LLM</code>).</td><td>A hosted model serving endpoint.</td></tr>
-<tr><td>Graph refresh</td><td>You run the build.</td><td>A job, <code>kb-refresh</code>. Hourly schedule defined, paused in a development target. Started from Settings on 2026-12-07 and 2026-12-08 (proven; the first two runs failed on two defects in the job scripts, fixed the same day).</td></tr>
-<tr><td>Checks and rollback</td><td>Run by command (<code>python -m kb.ops_checks</code>).</td><td>Jobs <code>kb-ops</code> (hourly checks) and <code>kb-rollback</code> (by hand). In the bundle; not yet deployed or run on a real workspace.</td></tr>
-<tr><td>Source tokens (Settings)</td><td>A private file in the data folder.</td><td>A secret scope (also holds the token expiry date and the list of disabled agents).</td></tr>
-<tr><td>Audit log</td><td>A file in the data folder.</td><td>A file copied to a volume every 5 minutes, or a Lakebase database if configured (that path has never run against a real database).</td></tr>
-</tbody></table></div>
-
-<h2 id="when">When things happen</h2>
-<ul>
-<li><b>Per question:</b> everything in Figure 1. Page text is fetched then, not before. Typical times in the recorded runs are in the results section.</li>
-<li><b>Hourly at :00 (when scheduled):</b> the refresh job rebuilds the graph from the saved sources (incremental), then, only if the vector secret exists, embeds passages of pages that changed. The service looks for a newer graph or vector file every 5 minutes.</li>
-<li><b>Hourly at :30 (when scheduled):</b> the <code>kb-ops</code> checks: is the graph fresh and the token far from expiry, is any agent over an unusual-volume limit or any audit file broken, and are old audit files moved to an archive folder. Not yet run on a real workspace.</li>
-<li><b>On demand:</b> an admin presses "Build graph now" on the Settings page, which starts the same job. An operator can also run <code>kb-rollback</code> to publish an earlier graph.</li>
-<li><b>Within about 10 seconds:</b> switching an agent off or on takes effect on the next request after that.</li>
-<li><b>Remembered for a while:</b> a scan verdict for an unchanged page is reused for 24 hours, and the audit log records each reuse. A person's Confluence sign-in lasts until Atlassian expires it or they sign out. Nothing else about page content is kept between questions.</li>
-</ul>
-
-<h2 id="changes">When sources change</h2>
-<p>Two things can be out of date: the answer and the graph. The answer is never out of date for page text, because pages are read live. The graph is a map to the pages and is only as fresh as its last build (hourly at best).</p>
-<div class="tw"><table>
-<thead><tr><th>What changed</th><th>Effect on answers</th><th>Effect on the graph</th></tr></thead>
-<tbody>
-<tr><td>A page is edited</td><td>The next question reads the new text.</td><td>The next incremental build reloads it. If the page text was dropped by "titles only", only the title and links are kept. Search vectors for the page are refreshed only when the optional vector step runs.</td></tr>
-<tr><td>A page is new</td><td>It can be found by keyword search at once. The graph and meaning search find it after the next build (and, for meaning search, the vector step).</td><td>Added by the next build.</td></tr>
-<tr><td>A page is deleted</td><td>It cannot be read, so it cannot be used.</td><td>The next build removes its node and links (the "reconcile" step: the build lists the pages that still exist in each configured space and removes the others). Proven on a real build, 2026-12-08: 14 pages removed, 0 tickets, 146 items served instead of 160, no duplicate page titles.</td></tr>
-<tr><td>A ticket is edited</td><td>Tickets are not used as answer evidence. They only help pick pages.</td><td>The next incremental build reloads tickets updated since the last sync (with a one-day overlap), and relinks.</td></tr>
-<tr><td>A ticket is deleted, or no longer matches the saved query</td><td>No effect on page text.</td><td>Removed by the next build, but only when project keys are saved on Settings. With no project keys the build cannot tell which tickets the query owns, so it removes none.</td></tr>
-<tr><td>Code changes, new commits</td><td>None directly.</td><td>The next build re-reads the repositories. A commit is tied to a ticket by the ticket key in its message. A page whose code took many commits after the page was last edited is flagged stale, and the flag makes the page look doubtful when two pages answer.</td></tr>
-<tr><td>Features (epics) change</td><td>None directly.</td><td>Feature groupings and their cards are recomputed on every build from the links found. A new epic gives a new feature; a removed ticket drops out of its feature.</td></tr>
-</tbody></table></div>
-<p><b>The shrink check.</b> A build is made in a copy. If any source with at least 50 items would lose more than 30 percent of them, the copy is not published, the old graph stays live, and the job fails and emails the alert list. This protects the graph from a broken source call or a clean-up that removes too much. The reconcile step also deletes nothing when its listing fails or comes back empty, and says why in the build report. Both are tested locally; the reconcile step ran on a real workspace on 2026-12-08, the shrink check has not been seen to trip there.</p>
-
-<h2 id="who">Who can do what</h2>
-<div class="tw"><table>
-<thead><tr><th>Role</th><th>Can</th><th>Cannot</th></tr></thead>
-<tbody>
-<tr><td>Viewer (anyone who can open the app)</td><td>Ask questions in the console, read answers fetched under their own Confluence sign-in, open the map.</td><td>Change sources or start builds. See page text they cannot open in Confluence (but see the map caveat below).</td></tr>
-<tr><td>Admin (listed in <code>KB_ADMINS</code>)</td><td>Everything a viewer can, plus save, test and disconnect sources, set the map and titles-only boxes, start a build, and switch agents off or on. Every such action is audited.</td><td>Read a stored token back. No screen returns one.</td></tr>
-<tr><td>Agent (a service principal mapped to an agent name)</td><td>Call <code>/api/read</code> and <code>/api/guard</code> with signed requests, within what the zero-trust policy grants that agent and within its request limits.</td><td>Anything the policy file does not list (default deny). Reuse a signed request. Guard a context issued to another agent. Run while switched off.</td></tr>
-<tr><td>The app and the job</td><td>The app reads the asset volume, writes its audit folder and the Settings secret scope. The job reads that scope.</td><td>The app cannot overwrite the graph, vectors or models it trusts.</td></tr>
-</tbody></table></div>
-<p>People who can open the app see the map only as far as an admin allows. See "Who sees what on the map" below.</p>
-
-<h2 id="compromised">If an agent is compromised</h2>
-<p>An agent is a program that holds a signing key and a platform identity. If an attacker takes both, this is what stops them and what does not.</p>
-<h3>The four controls now built</h3>
-<div class="tw"><table>
-<thead><tr><th>Control</th><th>What it does</th><th>Status</th></tr></thead>
-<tbody>
-<tr><td>Request limits</td><td>At most 120 requests a minute per agent and 30 a minute for each person acting through an agent. Over the limit the service answers 429 and says how long to wait.</td><td>Tested locally only</td></tr>
-<tr><td>Own key per agent</td><td>An agent listed in <code>KB_AGENT_KEYS</code> must sign with its own key. The shared key is refused for it, and stealing one agent's key does not unlock the others.</td><td>Tested locally only. In production the secret is added by hand.</td></tr>
-<tr><td>Sealed evidence</td><td>The evidence the service returns is sealed with a key that no agent holds, and the seal names the agent it was issued to and the time. The guard refuses an edited context, a context issued to another agent, and one older than 15 minutes.</td><td>Tested locally only</td></tr>
-<tr><td>Off-switch</td><td>An admin disables one agent on the Settings page. Nothing is deleted, and the agent gets the same refusal as an unknown caller.</td><td>Proven on the deployed app, 2026-12-08: disable and re-enable through the Settings API, stored in the workspace secret scope; a request without the console header was refused</td></tr>
-</tbody></table></div>
-<p>An unusual-volume check over the audit log (see Operations) helps an operator notice a problem. It is a detection tool, not a block. Tested locally only.</p>
-<h3>What a compromised agent cannot do</h3>
-<ul>
-<li>Read what the policy file does not grant it. The default is deny.</li>
-<li>Read a page its current users cannot read in Confluence. Confluence decides that, using the user's own token.</li>
-<li>Reuse a signed request, or send one older than five minutes.</li>
-<li>Change the evidence the guard checks against, or present another agent's evidence.</li>
-<li>Pass as another agent, when per-agent keys are configured.</li>
-<li>Keep going once an admin has switched it off.</li>
-</ul>
-<h3>What it still can do</h3>
-<ul>
-<li>Read everything its current users can read. This is now rate-limited (default 120 a minute per agent, 30 a minute per user through an agent), not prevented.</li>
-<li>Skip the answer check. The check is offered, not forced: an agent may never call the guard.</li>
-<li>Share one key with every other agent, if per-agent keys are not configured.</li>
-<li>Reuse one seal. The same agent can use a seal for up to 15 minutes.</li>
-</ul>
-
-<h2 id="mapvis">Who sees what on the map</h2>
-<p>The map shows titles and structure, never page or ticket text. Who sees the titles depends on where the app runs.</p>
-<div class="tw"><table>
-<thead><tr><th>Where</th><th>Confluence and Jira titles</th><th>Code names, files, commits</th></tr></thead>
-<tbody>
-<tr><td>Local demo</td><td>Shown to everyone.</td><td>Shown.</td></tr>
-<tr><td>Deployed app, default</td><td>Hidden from every user, including in search, paths, details and link evidence.</td><td>Shown to every user who can open the app.</td></tr>
-<tr><td>Deployed app, source opened by an admin</td><td>Shown to every user who can open the app, whatever their Confluence or Jira rights. The admin opens Confluence and Jira separately.</td><td>Shown.</td></tr>
-</tbody></table></div>
-<p>If the Settings cannot be read, titles stay hidden. Three things stay visible to every app user even with the sources closed: code names, files and commits; the console's short "graph pages picked" list, which the code does not pass through the access list; and any node with no access label. Answers are different: they are read under each person's own Confluence sign-in.</p>
-<p>The "titles only" box keeps page text out of the graph on the next build, for Confluence only. The trade-off: the graph can then match a question only to titles, and to code and tickets by their links, not to words in the body of a page. Answers still read the full page live. <b>Status:</b> map visibility and titles-only are tested locally only (2026-12-08); neither has run on a real workspace.</p>
-
-
-<h2 id="results">What has been measured</h2>
-<p>These figures come from a lab knowledge base of 914 pages (not published; the repository's older text calls it synthetic) and a local Confluence simulator. Full conditions are in Part 2.</p>
-<div class="tw"><table>
-<thead><tr><th>Blind set, scored once after the fix phase</th><th>Result</th></tr></thead>
-<tbody>
-<tr><td>Right evidence reached the answer step</td><td class="n">39 / 40</td></tr>
-<tr><td>Final answer correct</td><td class="n">33 / 40</td></tr>
-<tr><td>Unanswerable questions refused (end to end)</td><td class="n">10 / 10</td></tr>
-</tbody></table></div>
-<p>Six questions had the right evidence but no correct answer. They have not been examined yet. Tokens per question: 5,619 on average. A set that has been used to tune the system is spent: its later score is a tuned score, not a test.</p>
-<p>Agentic search (a model proposes other search words after a thin first pass) gave no measurable gain once pages were also chosen by meaning. It is off unless a caller asks for it.</p>
-
-<h3>Recent runs, 2026-12-07 and 2026-12-08</h3>
-<p>These come from a Databricks development workspace and from a developer machine. They are not accuracy figures.</p>
-<div class="tw"><table>
-<thead><tr><th>Date</th><th>Where</th><th>What</th><th>Result</th></tr></thead>
-<tbody>
-<tr><td>2026-12-07</td><td>Local instance, hosted model, sample pages from a file</td><td>Full agent flow: signed read, the caller's model writes an answer, signed guard</td><td>Three correct answers kept, an invented sentence added to each was removed, and an unanswerable question was refused. Reads took under a second; each guard call about 3.5 seconds.</td></tr>
-<tr><td>2026-12-07</td><td>Local, one process, sample pages from a file, no model</td><td>Load test: 275 signed reads</td><td>0 errors, all results correct, about 8 requests a second. Median 0.11 s at 1 concurrent request and 3.2 s at 50.</td></tr>
-<tr><td>2026-12-07</td><td>Databricks development workspace</td><td>Settings with a real Atlassian token; Build</td><td>Test connection passed for Confluence and Jira. First two runs failed on two defects in the job scripts (fixed that day). The third run's graph step succeeded, reading one Confluence space and one Jira query live; the app served the new graph. The vector step failed: the secret <code>KB_PREEMBED_TOKEN</code> does not exist.</td></tr>
-<tr><td>2026-12-07</td><td>Databricks development workspace</td><td>A console question on the deployed app</td><td>Not completed: the Atlassian organisation restricts which domains may receive a Confluence sign-in and the app's domain is not on the list.</td></tr>
-<tr><td>2026-12-08</td><td>Databricks development workspace</td><td>Reconcile in a real build</td><td>Removed 14 pages that no longer existed on the site (loaded earlier from a sample file under the same space key), 0 tickets. The app then served 146 items instead of 160, with no duplicate page titles.</td></tr>
-<tr><td>2026-12-08</td><td>Databricks development workspace</td><td>Agent off-switch through the Settings API</td><td>Disable and re-enable worked (stored in the workspace secret scope); a request without the console header was refused.</td></tr>
-<tr><td>2026-12-08</td><td>Developer machine</td><td>Test suites</td><td>Service 435 passed, 2 skipped. Graph builder 62 passed. Answer regression 15 passed.</td></tr>
-<tr><td>2026-12-08</td><td>Developer machine</td><td>Scans</td><td>pip-audit: no known vulnerabilities in either dependency set. bandit: one high finding, a false positive (MD5 used only to pick a vector slot); nine medium findings that look like false positives and were left as reported.</td></tr>
-</tbody></table></div>
-
-<h2 id="status">Status and what to ask before relying on it</h2>
-<p>Four labels are used. <b>Proven on a workspace</b> means it was run on a Databricks development workspace on the date shown. <b>Tested locally only</b> means it passed tests or a run on a developer machine. <b>Not yet run on a real workspace</b> means it is built and has not been run there. <b>Blocked</b> says who must act. <code>prod</code> has never been deployed.</p>
-<div class="tw"><table>
-<thead><tr><th>Item</th><th>Status</th><th>Date and notes</th></tr></thead>
-<tbody>
-<tr><td>App with console, map and Settings, hosted model endpoint</td><td class="ok">Proven on a workspace</td><td>2026-12-02; redeployed 2026-12-07</td></tr>
-<tr><td>Settings with a real Atlassian token; Test connection for Confluence and Jira</td><td class="ok">Proven on a workspace</td><td>2026-12-07. Not run for GitHub.</td></tr>
-<tr><td>Build from Settings: graph step reads one Confluence space and one Jira query live; app serves the new graph</td><td class="ok">Proven on a workspace</td><td>2026-12-07, on the third run (the first two hit job-script defects fixed that day)</td></tr>
-<tr><td>Clean-up of deleted pages in a real build</td><td class="ok">Proven on a workspace</td><td>2026-12-08: 14 pages removed, 0 tickets, 146 items instead of 160</td></tr>
-<tr><td>Agent off-switch</td><td class="ok">Proven on a workspace</td><td>2026-12-08, through the Settings API; secret scope</td></tr>
-<tr><td>Deploy bundle validates</td><td class="ok">Proven for <code>dev</code></td><td>2026-12-08. <code>prod</code> validates only when the run-as service principal is given. Databricks warns that the prod bundle folder is under a shared path writable by all workspace users (to be moved before a real production deploy).</td></tr>
-<tr><td>Agent flow end to end (signed read, caller's model, signed guard)</td><td>Tested locally only</td><td>2026-12-07, hosted model, sample pages</td></tr>
-<tr><td>Load test, 275 signed reads</td><td>Tested locally only</td><td>2026-12-07, one process, no model</td></tr>
-<tr><td>Versioned graph copies and rollback; <code>kb-ops</code> and <code>kb-rollback</code> jobs; optional vector step; audit retention; token-expiry warning; map visibility controls; titles-only storage; console feedback; purge command</td><td class="open">Tested locally only; not yet run on a real workspace</td><td>Built and tested 2026-12-08</td></tr>
-<tr><td>Request limits, per-agent keys, sealed evidence with agent and age</td><td class="open">Tested locally only</td><td>Not run on a workspace. In production the key secrets are added by hand.</td></tr>
-<tr><td>CI additions: answer regression, pip-audit, bandit, dependabot</td><td class="open">Not yet run in GitHub Actions</td><td>The checks ran locally on 2026-12-08</td></tr>
-<tr><td>Console answer from live Confluence on Databricks</td><td class="open">Blocked</td><td>The Atlassian organisation's admin must allow the app's domain. Also blocks the vector step and any real agent call that reads Confluence.</td></tr>
-<tr><td>Vector step on Databricks</td><td class="open">Blocked</td><td>2026-12-07: failed, secret <code>KB_PREEMBED_TOKEN</code> missing. It now skips when the secret is absent (tested locally only).</td></tr>
-<tr><td>A real agent call with its service principal</td><td class="open">Blocked</td><td>Needs a real agent and its service principal</td></tr>
-<tr><td>Build from Settings that includes a GitHub repository; pull-request mapping</td><td class="open">Not yet proven</td><td>No GitHub repository with pull requests has been built into a graph</td></tr>
-<tr><td>Accuracy on real company content</td><td class="open">Not yet proven</td><td>Needs approval and a scored question set on real content</td></tr>
-<tr><td>Telling apart two pages that both look clean but disagree</td><td class="open">Not built</td><td></td></tr>
-<tr><td>Shared storage for replay memory, rate counters and sign-ins (more than one app copy)</td><td class="open">Not built</td><td>One copy only until then</td></tr>
-<tr><td>Publishing the graph's state side file</td><td class="open">Not built</td><td>Known gap; see Storage</td></tr>
-<tr><td>Real-time updates and agent memory in the Databricks app</td><td class="open">Not switched on</td><td>The code exists; see "Real-time updates and agent memory"</td></tr>
-</tbody></table></div>
-<h3>Open items that depend on other people</h3>
-<ul>
-<li>The Atlassian organisation allowing the app's domain (blocks console answers, the vector step and real agent reads on Databricks).</li>
-<li>A real agent with its service principal.</li>
-<li>Approval, and a scored question set, for accuracy on real content.</li>
-<li>An independent security test.</li>
-<li>Approval of the model for company content.</li>
-<li>A decision on malware scanning on Databricks: the real scanner cannot run in the app, and a built-in fallback is used.</li>
-<li>Shared storage before running more than one copy of the app.</li>
-</ul>
-<h3>Owner decisions still open</h3>
-<ul>
-<li>Which licence.</li>
-<li>Neutral names for the two example agent names in the policy file.</li>
-</ul>
-<h3>Estimated time</h3>
-<p>The build items are within one working week. Production readiness is three to four weeks, set by the outside items above.</p>
-</section>
-
-<!-- ================= PART 2 ================= -->
-<section class="part" id="technical">
-<h2 class="partname">Part 2. Technical</h2>
-<p class="partfor">For an engineer who will run, extend or review it. File paths are relative to the repository root.</p>
-
-<h2 id="t-parts">Components</h2>
-<div class="tw"><table>
-<thead><tr><th>Component</th><th>Where</th><th>Role</th></tr></thead>
-<tbody>
-<tr><td>Service app</td><td><code>kb-service/src/kb/service.py</code></td><td>FastAPI app: signed API, health, and the three web pages. Config from environment (section "Configuration").</td></tr>
-<tr><td>Read and guard pipeline</td><td><code>agent_kb_layer.py</code>, <code>grounding.py</code>, <code>generation.py</code></td><td>Authorise, fetch, scan, rank, gate, trust, then guard a written answer.</td></tr>
-<tr><td>Page picking</td><td><code>intelgraph_fetch.py</code>, <code>local_models.py</code>, <code>intelgraph/src/intelgraph/locate.py</code></td><td>Graph locate, nearest pages by vector, rank merge, keyword fallback.</td></tr>
-<tr><td>Confluence client</td><td><code>confluence_connector.py</code></td><td>Atlassian MCP server client with OAuth, read-only scopes, three attempts on transient errors.</td></tr>
-<tr><td>Scans</td><td><code>security_validation.py</code>, <code>malware_scan.py</code>, <code>exploit_scan.py</code>, <code>dlp_scan.py</code>, <code>prompt_injection_scan.py</code></td><td>Classify, branch, always log.</td></tr>
-<tr><td>Zero-trust gateway</td><td><code>zerotrust/</code>, <code>data/zerotrust_policy.json</code></td><td>Policy enforcement and decision, default deny.</td></tr>
-<tr><td>Audit</td><td><code>audit_log.py</code>, <code>databricks/lakebase_audit_log.py</code></td><td>Hash-chained, append-only log.</td></tr>
-<tr><td>Console, map, Settings</td><td><code>web_console.py</code>, <code>web_map.py</code>, <code>web_settings.py</code> with <code>settings_store.py</code>, <code>settings_probe.py</code>, <code>settings_build.py</code></td><td>Browser pages and their APIs.</td></tr>
-<tr><td>Page trust</td><td><code>page_trust.py</code></td><td>Trusted, normal or doubtful level per page; set-aside rule.</td></tr>
-<tr><td>Agentic search</td><td><code>agentic.py</code></td><td>Capped retry loop around a read. Off unless the caller asks and <code>KB_LLM</code> is set.</td></tr>
-<tr><td>Graph builder</td><td><code>intelgraph/src/intelgraph/</code> (<code>build.py</code>, <code>confluence.py</code>, <code>jira.py</code>, <code>github.py</code>, <code>remote.py</code>, <code>gitlog.py</code>, <code>link.py</code>)</td><td>Builds <code>graph.db</code> (SQLite). Has its own map UI and CLI.</td></tr>
-<tr><td>Agent controls</td><td><code>agent_controls.py</code></td><td>Sliding-window request limits and the admin off-switch (a cached list of disabled agents).</td></tr>
-<tr><td>Operations</td><td><code>ops_checks.py</code>, <code>audit_alerts.py</code>, <code>purge.py</code></td><td>Graph history and rollback, freshness and token-expiry check, audit retention; unusual-volume check over the audit chain; removal of one page's or one user's data.</td></tr>
-<tr><td>Deploy</td><td><code>kb-service/deploy/databricks/</code></td><td>Bundle <code>databricks.yml</code> (targets <code>dev</code> and <code>prod</code>; jobs <code>kb_refresh</code>, <code>kb_ops</code>, <code>kb_rollback</code>), <code>build.sh</code>, job scripts <code>jobs/build_graph.py</code>, <code>jobs/precompute.py</code>, <code>jobs/ops_check.py</code>.</td></tr>
-</tbody></table></div>
-
-<h2 id="t-pipeline">The question pipeline in detail</h2>
-<p>Figure 1 is the overview. This table gives the mechanism and the constants, each read from the code.</p>
-<div class="tw"><table>
-<thead><tr><th>Step</th><th>Mechanism</th><th>Where</th></tr></thead>
+<div class="tw" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><th scope="col">Step</th><th scope="col">Mechanism</th><th scope="col">Where</th></tr></thead>
 <tbody>
 <tr><td>1 Authorise</td><td>API: Databricks Apps forwards the caller's identity (<code>X-Forwarded-Email</code> or <code>X-Forwarded-User</code>); <code>KB_AGENT_PRINCIPALS</code> maps it to an agent name; the request must carry a valid HMAC signature (below). The name then gets an internal SPIFFE-style identity (an X.509 SVID minted in the process) and the gateway checks the policy for <code>kb.confluence</code> / <code>read</code> before any fetch. After the signature check the service also refuses a disabled agent and applies the request limits (see "The agent API contract"). Browser pages need the forwarded identity and, for posts, the header <code>X-KB-Console: 1</code>.</td><td><code>service.py</code> <code>agent_of</code>; <code>agent_kb_layer.py</code> <code>_profile</code>; <code>zerotrust/gateway.py</code></td></tr>
 <tr><td>2 Pick pages</td><td>Graph: <code>locate</code> returns up to 30 candidate pages (stemmed BM25 over titles and text, title matches count four times, one hop along links). Vectors: <code>nearest_pages</code> ranks pages by best passage plus mean passage similarity. The lists are merged by reciprocal rank fusion with k = 10. With vectors, the merged list fills all slots and keyword search runs only if slots are left; without vectors, the graph's top 3 (<code>KB_GRAPH_PAGES</code>) and keyword search run in parallel. Pages the graph flags as stale (code changed after the page) carry that flag into step 6. No graph file: keyword search alone.</td><td><code>intelgraph_fetch.py</code>, <code>locate.py</code>, <code>local_models.py</code></td></tr>
@@ -573,10 +918,10 @@
 <text class="lb" x="878" y="420">read by the service</text>
 </svg>
 </div>
-<figcaption>Figure 2. Build time. Each hop names its interface. Everything on the left is read with GET requests (plus one read-only GraphQL query for GitHub blame, which is sent as a POST) or <code>git log</code>, using read-only credentials. EXTRACTED means the link was read from a source; INFERRED means a lexical or embedding match, stored with a confidence and the matched terms.</figcaption>
+<figcaption>Figure 5. Build time. Each hop names its interface. Everything on the left is read with GET requests (plus one read-only GraphQL query for GitHub blame, which is sent as a POST) or <code>git log</code>, using read-only credentials. EXTRACTED means the link was read from a source; INFERRED means a lexical or embedding match, stored with a confidence and the matched terms.</figcaption>
 </figure>
-<div class="tw"><table>
-<thead><tr><th>Source</th><th>Interface</th><th>Credential</th><th>Code</th></tr></thead>
+<div class="tw" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><th scope="col">Source</th><th scope="col">Interface</th><th scope="col">Credential</th><th scope="col">Code</th></tr></thead>
 <tbody>
 <tr><td>Confluence pages</td><td>Cloud REST v2: <code>/wiki/api/v2/spaces</code> then <code>/spaces/{id}/pages</code> with <code>body-format=storage</code>, cursor paging; page author names from <code>/wiki/rest/api/user</code></td><td>Email + API token, HTTP basic</td><td><code>confluence.py</code>, <code>atlassian.py</code></td></tr>
 <tr><td>Jira issues</td><td>Cloud REST v3 enhanced search: <code>/rest/api/3/search/jql</code>, <code>nextPageToken</code> paging</td><td>Same</td><td><code>jira.py</code></td></tr>
@@ -613,16 +958,16 @@
 
 <h2 id="t-storage">Storage: what is kept where</h2>
 <h3>The three files</h3>
-<div class="tw"><table>
-<thead><tr><th>File</th><th>Contents</th></tr></thead>
+<div class="tw" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><th scope="col">File</th><th scope="col">Contents</th></tr></thead>
 <tbody>
 <tr><td><code>graph.db</code> (SQLite)</td><td><code>nodes</code> (id, kind, label, text, access label <code>acl</code>, attributes), <code>edges</code> (source, target, relation, provenance EXTRACTED or INFERRED, confidence, evidence), <code>nodes_fts</code> (a full-text index over label and text, stemmed), <code>cards</code> (one feature card body per feature), <code>meta</code> (key and value: build time, sync times, providers, notes). Derived and rebuildable.</td></tr>
 <tr><td><code>graph.state.db</code> (the state side file)</td><td>Attached to the graph as <code>st</code>. <code>feedback</code> (reviewer verdicts on inferred links), <code>drafts</code> (drafts awaiting approval), the snapshot tables of the previous build (<code>snap_nodes</code>, <code>snap_edges</code>) and <code>changes</code> (the change history). Rebuilds never touch it, so human work survives. The console's Correct and Wrong feedback is a different thing: it goes to the audit log, not here.</td></tr>
 <tr><td><code>vectors.db</code></td><td>Passage vectors keyed by the SHA-256 of the passage text, plus a table of which page each passage came from. No page text, but vectors can be inverted to approximate text, so treat the file as page content.</td></tr>
 </tbody></table></div>
 <h3>Where each lives on Databricks</h3>
-<div class="tw"><table>
-<thead><tr><th>What</th><th>On Databricks</th></tr></thead>
+<div class="tw" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><th scope="col">What</th><th scope="col">On Databricks</th></tr></thead>
 <tbody>
 <tr><td><code>graph.db</code>, <code>vectors.db</code>, <code>models/</code></td><td>Unity Catalog volume <code>kb_assets</code>. The app has read-only access and copies them to its own local disk at start. It checks the volume every 300 seconds (the "5-minute refresh") and also reopens the graph when its file time changes.</td></tr>
 <tr><td>Versioned copies</td><td><code>&lt;volume&gt;/history/graph-&lt;UTC stamp&gt;.db</code> and <code>vectors-&lt;stamp&gt;.db</code>; the newest 10 are kept (<code>KB_HISTORY_KEEP</code> or the job's <code>--keep</code>).</td></tr>
@@ -635,8 +980,8 @@
 <div class="note"><b>Known gap.</b> The state side file is not published. The job works in a temporary folder and neither pulls nor pushes <code>graph.state.db</code>, so it is not versioned and not shared with the app. On Databricks the reviewer, draft and history tables have no published copy. The map hides the review and draft screens there, so no one is creating that data in the app today.</div>
 
 <h2 id="t-run">Where it runs, where data and secrets live, when things happen</h2>
-<div class="tw"><table>
-<thead><tr><th>Item</th><th>Local demo</th><th>Databricks app, job and platform</th></tr></thead>
+<div class="tw" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><th scope="col">Item</th><th scope="col">Local demo</th><th scope="col">Databricks app, job and platform</th></tr></thead>
 <tbody>
 <tr><td>Service process</td><td><code>uvicorn kb.service:create_app</code>, one process, <code>127.0.0.1:8780</code></td><td>App <code>kb-service</code>, one worker (<code>app.yaml</code>), health check <code>/api/health</code>; settings in <code>databricks.yml</code> <code>config.env</code> (which replaces <code>app.yaml</code>'s list)</td></tr>
 <tr><td>Graph, vectors, models</td><td><code>&lt;KB_DATA_DIR&gt;/graph.db</code>, <code>vectors.db</code>, <code>models/</code></td><td>Volume <code>kb_assets</code> (app has read-only access); copied to the app's local disk at start; checked again every 300 s</td></tr>
@@ -648,8 +993,8 @@
 <tr><td>Graph refresh</td><td>Settings button runs the CLI in a background thread (timeout 3,600 s)</td><td>Job <code>kb-refresh</code>: task <code>build_graph</code> (guarded, incremental) then <code>pre_embed</code>, two serverless environments (the halves pin different <code>mcp</code> versions); cron <code>0 0 * * * ?</code> UTC, paused in a development target. Also <code>kb-ops</code> (cron <code>0 30 * * * ?</code>) and <code>kb-rollback</code> (by hand): in the bundle, not yet deployed</td></tr>
 </tbody></table></div>
 <h3>Timing and caches</h3>
-<div class="tw"><table>
-<thead><tr><th>What</th><th>Value</th></tr></thead>
+<div class="tw" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><th scope="col">What</th><th scope="col">Value</th></tr></thead>
 <tbody>
 <tr><td>Signed request validity, replay window</td><td>300 s; one use per (timestamp, signature)</td></tr>
 <tr><td>Scan verdict reuse</td><td>24 h per content hash, in process memory</td></tr>
@@ -691,8 +1036,8 @@
 <h3>Request and response</h3>
 <p><code>/api/read</code> request: <code>user</code>, <code>question</code> (both text), <code>atlassian_token</code> (that user's OAuth token; on disk only while the request runs), optional <code>previous</code>, <code>files</code> (<code>[{name, data_b64}]</code>, needs the agent's upload grant) and <code>agentic</code>. Response: <code>context</code> (<code>status</code>, <code>sources</code> with label, title, url, text, relevance and trust, <code>refusal_reason</code>, <code>withheld</code>, <code>masked</code>, <code>set_aside</code>, <code>trust_note</code>, <code>thin_evidence</code>, <code>issued_to</code>, <code>issued_at</code>), <code>context_sig</code>, and, when asked, <code>agentic</code> and <code>passes</code>. <code>/api/guard</code> request: <code>context</code>, <code>context_sig</code>, <code>answer</code>. Response: <code>status</code> (answered, partial, refused), <code>answer</code>, <code>refusal_reason</code>, <code>removed</code>. The full field list is in <code>kb-service/deploy/databricks/README.md</code> and <code>docs/HOW_TO_USE.md</code>.</p>
 <h3>Error codes</h3>
-<div class="tw"><table>
-<thead><tr><th>Code</th><th>When</th><th>What the caller does</th></tr></thead>
+<div class="tw" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><th scope="col">Code</th><th scope="col">When</th><th scope="col">What the caller does</th></tr></thead>
 <tbody>
 <tr><td class="n">400</td><td>Read: body is not JSON with text <code>user</code> and <code>question</code>, or <code>files</code> is malformed. Guard: body is not <code>{context, answer}</code>; the seal does not match ("altered or not issued by this service"); <code>issued_to</code> or <code>issued_at</code> missing; context older than the age limit ("too old; read again").</td><td>Fix the request, or read again.</td></tr>
 <tr><td class="n">401</td><td><code>{"error": "sign_in_required"}</code>: the user's Atlassian token is missing or expired. A 401 is also what the platform returns for a call with no Databricks login (seen 2026-11-30).</td><td>Send the user through Confluence sign-in; retry.</td></tr>
@@ -702,8 +1047,8 @@
 </tbody></table></div>
 
 <h2 id="t-security">Security controls</h2>
-<div class="tw"><table>
-<thead><tr><th>Control</th><th>What it stops</th><th>Where</th></tr></thead>
+<div class="tw" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><th scope="col">Control</th><th scope="col">What it stops</th><th scope="col">Where</th></tr></thead>
 <tbody>
 <tr><td>Caller identity plus allow-list of principals</td><td>Unknown callers doing any work</td><td><code>service.py</code> <code>agent_of</code></td></tr>
 <tr><td>HMAC-signed requests, 300 s window, one use each</td><td>Forged and replayed requests</td><td><code>service.py</code> <code>sign</code>, <code>agent_of</code></td></tr>
@@ -753,8 +1098,8 @@
 
 <h2 id="t-ops">Operations</h2>
 <h3>Jobs</h3>
-<div class="tw"><table>
-<thead><tr><th>Job</th><th>Tasks and schedule</th><th>Status</th></tr></thead>
+<div class="tw" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><th scope="col">Job</th><th scope="col">Tasks and schedule</th><th scope="col">Status</th></tr></thead>
 <tbody>
 <tr><td><code>kb_refresh</code></td><td><code>build_graph</code> then <code>pre_embed</code>; hourly at :00 UTC; paused in <code>dev</code>. With no <code>KB_PREEMBED_TOKEN</code>, <code>pre_embed</code> prints <code>skipped: no KB_PREEMBED_TOKEN</code> and the run succeeds if the graph was published. The Settings page sees only the run's overall state, so it cannot say "vectors skipped".</td><td><code>build_graph</code> proven on a workspace (2026-12-07). The skip is tested locally only; on 2026-12-07 the task failed on the missing secret.</td></tr>
 <tr><td><code>kb_ops</code></td><td>Hourly at :30 UTC. <code>graph_fresh</code> (graph missing or older than 3 hours, or the token within 14 days of its expiry date or past it), <code>audit_alerts</code>, <code>audit_retention</code>. Tasks are independent; any failure fails the run.</td><td>Not yet run on a real workspace</td></tr>
@@ -774,8 +1119,8 @@
 <h2 id="t-assurance">Assurance</h2>
 <h3>Threat model, in short</h3>
 <p>Full text: <code>docs/THREAT_MODEL.md</code>. It was written from the code, and says where a control is a heuristic or has never run on a real workspace.</p>
-<div class="tw"><table>
-<thead><tr><th>Threat</th><th>Main control</th><th>What is left</th></tr></thead>
+<div class="tw" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><th scope="col">Threat</th><th scope="col">Main control</th><th scope="col">What is left</th></tr></thead>
 <tbody>
 <tr><td>Compromised agent</td><td>Principal mapping, signing, policy, limits, off-switch, audit</td><td>It can read what its users' tokens can read, up to the limit. Counters are per process.</td></tr>
 <tr><td>Stolen signing key</td><td>The call must also carry the platform identity; per-agent keys limit one theft to one agent</td><td>With the shared key one theft covers every agent. No rotation tool.</td></tr>
@@ -790,8 +1135,8 @@
 <p>Not covered: attacks on Confluence, Atlassian or Databricks themselves; a person with a legitimate grant who copies what they read; side channels such as refusal wording and timing.</p>
 <h3>Data flow, in short</h3>
 <p>Full text: <code>docs/DATA_FLOW.md</code>. A model is called only when one is configured. <code>KB_LLM=databricks:&lt;endpoint&gt;</code> stays inside the workspace; any other value uses Ollama at <code>KB_OLLAMA_URL</code>, which the code does not check, so a remote address sends text out of the environment.</p>
-<div class="tw"><table>
-<thead><tr><th>Caller</th><th>Sent to the model</th></tr></thead>
+<div class="tw" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><th scope="col">Caller</th><th scope="col">Sent to the model</th></tr></thead>
 <tbody>
 <tr><td>Re-ranker (<code>KB_RERANKER=llm:...</code>)</td><td>The question, and for about 40 shortlisted passages the title and the first 1,200 characters</td></tr>
 <tr><td>Console answer</td><td>The question and every cleared source in full</td></tr>
@@ -799,8 +1144,8 @@
 <tr><td>Agentic search</td><td>The question, up to 30 page titles already seen, and earlier queries</td></tr>
 <tr><td>Documentation from code</td><td>Source code up to 24,000 characters, only when that command is run</td></tr>
 </tbody></table></div>
-<div class="tw"><table>
-<thead><tr><th>Data</th><th>Where it rests</th></tr></thead>
+<div class="tw" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><th scope="col">Data</th><th scope="col">Where it rests</th></tr></thead>
 <tbody>
 <tr><td>Page text, live read</td><td>Memory for the request only</td></tr>
 <tr><td>Scan verdict and masked copy</td><td>Memory, 24 hours per entry or until restart</td></tr>
@@ -816,8 +1161,8 @@
 <h3>Purge procedure</h3>
 <p><code>python -m kb.purge --data &lt;dir&gt; --page &lt;id&gt;</code> or <code>--user &lt;identity&gt;</code>. Dry run unless <code>--apply</code> is given; it never prints the identity it was given. <code>--page</code> removes the page's passage rows and the vectors no other page uses, the graph node <code>conf:&lt;id&gt;</code> and its edges, then merges the search index and runs <code>VACUUM</code>. <code>--user</code> removes the user's token files, and with <code>--memory</code> the user's memory rows. It cannot reach: the audit log (hash-chained, never edited, so a title or a feedback comment in it is a decision about the whole log); the volume's copies, which come back on the next refresh unless purged there or rebuilt from a source that no longer has the page; vectors made while answering (keyed by text only); feature cards and stub nodes that mention the page; memory by page; process memory (cleared by a restart). Tested locally only.</p>
 <h3>CI checks</h3>
-<div class="tw"><table>
-<thead><tr><th>Check</th><th>What it does</th><th>Limits</th></tr></thead>
+<div class="tw" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><th scope="col">Check</th><th scope="col">What it does</th><th scope="col">Limits</th></tr></thead>
 <tbody>
 <tr><td>Tests (<code>tests.yml</code>)</td><td>Service tests (skipping the one that downloads models) and graph builder tests, on every push and pull request.</td><td>Not yet run in GitHub Actions for the 2026-12-08 changes. Local counts: 435 passed and 2 skipped; 62 passed.</td></tr>
 <tr><td>Answer regression (<code>eval/regression/test_answers.py</code>)</td><td>Fixed questions through the real signed read path on the sample pages.</td><td>Uses hash embeddings and a word-overlap stand-in for the re-ranker, and no model. It proves fetch, scans, chunking, retrieval, the evidence gate, signing and the seal still work and still route each question to its page or refuse it. It does not measure the real re-ranker, the real embeddings or any model-written answer. 15 passed locally.</td></tr>
@@ -833,8 +1178,8 @@
 
 <h2 id="t-measured">Measured results, with their conditions</h2>
 <div class="note"><b>Read this first.</b> All figures are from a lab knowledge base of 914 pages served by a local Confluence simulator (not published), with questions written for the test. Nothing is measured on real company content. Results marked "spent" were later used to tune the system, so they are tuned scores. The answering model and re-ranker settings are read from the environment at run time and are not recorded in the result files; the notes in <code>eval/orbit/OBSERVATIONS.md</code> mention a hosted re-ranker and a Databricks-hosted model for some runs. Embeddings were the local backend.</div>
-<div class="tw"><table>
-<thead><tr><th>Set</th><th>What it is</th><th>Result</th><th>Status</th></tr></thead>
+<div class="tw" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><th scope="col">Set</th><th scope="col">What it is</th><th scope="col">Result</th><th scope="col">Status</th></tr></thead>
 <tbody>
 <tr><td><code>heldout5</code></td><td>Blind. 40 answerable questions (one page each, facts copied verbatim, pages and titles not in earlier sets) and 10 traps whose terms appear on no page.</td><td>Scored once, after the fix phase. Right evidence 39/40 without the retry loop and with it. Traps refused at retrieval 6/10 without the loop, 5/10 with. End to end: 33/40 correct, 10/10 traps refused, 5,619 tokens per question, time per question mean 17.5 s, median 10.9 s, maximum 71.3 s (refusals are fast). Of the 7 not correct, 3 were refused, 2 partial, 2 answered without the right fact. Six had the right evidence but no correct answer: not examined.</td><td>Scored once. Spent for any further tuning.</td></tr>
 <tr><td><code>heldout4</code></td><td>Hard: heavy rewording, settings, deep detail; 40 answerable, 10 traps; pages sampled from those unused by earlier sets.</td><td>Blind, before fixes: right evidence 17/40 without the loop, 21/40 with. End to end 16/40 correct, traps 10/10. After the fixes: 31/40 (30 strict).</td><td>Spent: used for tuning after the blind scoring.</td></tr>
@@ -852,8 +1197,8 @@
 
 <h2 id="t-config">Configuration reference</h2>
 <p>Every <code>KB_*</code> variable the code reads. "Default" is the value when unset.</p>
-<div class="tw"><table>
-<thead><tr><th>Variable</th><th>Default</th><th>Meaning</th></tr></thead>
+<div class="tw" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><th scope="col">Variable</th><th scope="col">Default</th><th scope="col">Meaning</th></tr></thead>
 <tbody>
 <tr><td><code>KB_ADMINS</code></td><td>none (nobody)</td><td>Comma-separated sign-in names allowed to save, test, disconnect and build on Settings. Not case sensitive.</td></tr>
 <tr><td><code>KB_AGENT_KEYS</code></td><td>none (every agent uses <code>KB_SIGNING_KEY</code>)</td><td>JSON object of agent name to its own signing key. A listed agent must use its own key. Start-up fails on a bad shape, an empty key, or a name not in <code>KB_AGENT_PRINCIPALS</code>.</td></tr>
@@ -892,8 +1237,8 @@
 <tr><td><code>KB_VECTOR_DB</code></td><td><code>&lt;data&gt;/vectors.db</code> (set by the service)</td><td>Passage vector file. Unset elsewhere: memory only.</td></tr>
 </tbody></table></div>
 <h3>Other settings that are not environment variables</h3>
-<div class="tw"><table>
-<thead><tr><th>Setting</th><th>Default</th><th>Where and what</th></tr></thead>
+<div class="tw" role="region" aria-label="Table" tabindex="0"><table>
+<thead><tr><th scope="col">Setting</th><th scope="col">Default</th><th scope="col">Where and what</th></tr></thead>
 <tbody>
 <tr><td>Settings: titles open (Confluence, Jira)</td><td>off (hidden)</td><td>Stored with the source on the Settings page. Shows that source's titles on the map to every app user.</td></tr>
 <tr><td>Settings: titles only (Confluence)</td><td>off</td><td>Build config <code>index_body = false</code>.</td></tr>
@@ -953,28 +1298,41 @@
 
 <h2 id="t-glossary">Glossary</h2>
 <dl>
-<dt>Access list</dt><dd>The list of access labels a request may see. On a deployed app the map uses one: Confluence and Jira are left out unless an admin opens them.</dd>
-<dt>Evidence gate</dt><dd>The minimum relevance (0.30) the best passage must reach before an answer is attempted.</dd>
-<dt>EXTRACTED / INFERRED</dt><dd>A graph link read from a source, or a guess from word or meaning overlap, stored with a confidence.</dd>
-<dt>Graph (graph.db)</dt><dd>One SQLite file of nodes (code, tickets, pages, commits) and links.</dd>
-<dt>HMAC</dt><dd>A keyed hash. The caller and the service share a key; a matching hash shows the request was made by a key holder and not changed.</dd>
-<dt>MCP</dt><dd>Model Context Protocol. Here, the Atlassian server that lets the service read Confluence pages under a user's OAuth grant.</dd>
-<dt>OAuth grant</dt><dd>A person's approval, given in a browser, for the service to read what that person can read.</dd>
-<dt>Off-switch</dt><dd>The Settings control that disables one agent. Nothing is deleted, and the agent is refused as if unknown.</dd>
-<dt>Passage</dt><dd>A chunk of a page, about a paragraph.</dd>
-<dt>Reconcile</dt><dd>A build step that lists what still exists in Confluence and Jira and removes graph nodes the source no longer lists. It removes nothing when the listing fails or is empty.</dd>
-<dt>Re-ranker</dt><dd>A model that scores how well each passage answers the question. A local small model, or a hosted one.</dd>
-<dt>Seal</dt><dd>The signature (<code>context_sig</code>) over the evidence a read returns, made with a key no agent holds. It names the agent and the time. The guard refuses a context that does not match it.</dd>
-<dt>Shrink check</dt><dd>The build guard that refuses to publish a graph in which a source with at least 50 items lost more than 30 percent of them.</dd>
-<dt>SPIFFE / SVID</dt><dd>An open standard for workload identity. An SVID is the certificate that carries it.</dd>
-<dt>State side file</dt><dd><code>graph.state.db</code>: reviewer verdicts, drafts and change history, kept apart so rebuilds do not lose them. Not published on Databricks.</dd>
-<dt>Titles only</dt><dd>A Confluence option that keeps page text out of the graph file. Only titles and links remain.</dd>
-<dt>Trap question</dt><dd>A question whose answer is on no page. The right result is a refusal.</dd>
-<dt>Vectors (vectors.db)</dt><dd>Numbers that stand for the meaning of each passage, keyed to its page. They hold no page text.</dd>
+<dt id="g-429">429</dt><dd>The standard web reply meaning "too many requests". The service sends it with how long to wait.</dd>
+<dt id="g-access">Access list</dt><dd>The list of access labels a request may see. On a deployed app the map uses one: Confluence and Jira are left out unless an admin opens them.</dd>
+<dt id="g-api">API</dt><dd>A way for one program to ask another program for something over the web. Here, how an agent asks this service for evidence and sends back a draft to be checked.</dd>
+<dt id="g-token">API token</dt><dd>A secret string that proves who you are to another system, so nobody has to type a password each time. A sign-in token is the same idea for a person's Confluence access.</dd>
+<dt id="g-audit">Audit log</dt><dd>A record of every allowed and denied action. Each entry carries the hash of the one before it, so editing history is detectable.</dd>
+<dt id="g-app">Databricks App</dt><dd>A web application hosted on the Databricks platform. This service runs as one.</dd>
+<dt id="g-gate">Evidence gate</dt><dd>The minimum relevance (0.30) the best passage must reach before an answer is attempted.</dd>
+<dt id="g-inferred">EXTRACTED / INFERRED</dt><dd>A graph link read from a source, or a guess from word or meaning overlap, stored with a confidence.</dd>
+<dt id="g-graph">Graph (graph.db)</dt><dd>One SQLite file of nodes (code, tickets, pages, commits) and links.</dd>
+<dt id="g-hmac">HMAC</dt><dd>A keyed hash. The caller and the service share a key; a matching hash shows the request was made by a key holder and not changed.</dd>
+<dt id="g-incremental">Incremental build</dt><dd>A build that reloads only what changed since the last build instead of everything.</dd>
+<dt id="g-jql">JQL</dt><dd>Jira's search language. The saved query decides which tickets the build reads.</dd>
+<dt id="g-lakebase">Lakebase</dt><dd>A database service on Databricks. Optional here, for keeping the audit log.</dd>
+<dt id="g-mcp">MCP</dt><dd>Model Context Protocol. Here, the Atlassian server that lets the service read Confluence pages under a user's OAuth grant.</dd>
+<dt id="g-oauth">OAuth grant</dt><dd>A person's approval, given in a browser, for the service to read what that person can read.</dd>
+<dt id="g-off">Off-switch</dt><dd>The Settings control that disables one agent. Nothing is deleted, and the agent is refused as if unknown.</dd>
+<dt id="g-passage">Passage</dt><dd>A chunk of a page, about a paragraph.</dd>
+<dt id="g-rerank">Re-ranker</dt><dd>A model that scores how well each passage answers the question. A local small model, or a hosted one.</dd>
+<dt id="g-reconcile">Reconcile</dt><dd>A build step that lists what still exists in Confluence and Jira and removes graph nodes the source no longer lists. It removes nothing when the listing fails or is empty.</dd>
+<dt id="g-seal">Seal</dt><dd>The signature (<code>context_sig</code>) over the evidence a read returns, made with a key no agent holds. It names the agent and the time. The guard refuses a context that does not match it.</dd>
+<dt id="g-secret">Secret scope</dt><dd>A protected place on Databricks that holds secrets such as tokens. Only those granted access can read it.</dd>
+<dt id="g-sp">Service principal</dt><dd>An identity that a program, not a person, uses to sign in to a platform.</dd>
+<dt id="g-shrink">Shrink check</dt><dd>The build guard that refuses to publish a graph in which a source with at least 50 items lost more than 30 percent of them.</dd>
+<dt id="g-spiffe">SPIFFE / SVID</dt><dd>An open standard for workload identity. An SVID is the certificate that carries it.</dd>
+<dt id="g-state">State side file</dt><dd><code>graph.state.db</code>: reviewer verdicts, drafts and change history, kept apart so rebuilds do not lose them. Not published on Databricks.</dd>
+<dt id="g-titles">Titles only</dt><dd>A Confluence option that keeps page text out of the graph file. Only titles and links remain.</dd>
+<dt id="g-trap">Trap question</dt><dd>A question whose answer is on no page. The right result is a refusal.</dd>
+<dt id="g-volume">Unity Catalog volume</dt><dd>A storage folder on Databricks where files such as the graph are kept.</dd>
+<dt id="g-vectors">Vectors (vectors.db)</dt><dd>Numbers that stand for the meaning of each passage, keyed to its page. They hold no page text.</dd>
+<dt id="g-policy">Zero-trust policy</dt><dd>A list of what each agent may do. Anything not on the list is refused, and the list is checked on every call.</dd>
 </dl>
 </section>
 </main>
-<p class="small">Last updated 2026-12-08. Sources of every statement: the code and documents in this repository (<code>README.md</code>, <code>docs/</code>, the deploy guide and bundle, the graph builder's README), the recorded results under <code>eval/</code>, and the dated runs on a Databricks development workspace and a developer machine listed in the results section. Where a claim could not be checked, the text says so.</p>
+<footer><p class="small">Last updated 2026-12-08. Sources of every statement: the code and documents in this repository (<code>README.md</code>, <code>docs/</code>, the deploy guide and bundle, the graph builder's README), the recorded results under <code>eval/</code>, and the dated runs on a Databricks development workspace and a developer machine listed in the results section. Where a claim could not be checked, the text says so.</p></footer>
+</div>
 </div>
 </body>
 </html>
