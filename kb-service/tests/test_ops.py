@@ -199,6 +199,8 @@ def test_pre_embed_without_a_token_skips_cleanly_and_other_secret_errors_still_f
     boom.append(NotFound("no such secret"))
     assert job.main() == 0
     assert "skipped: no KB_PREEMBED_TOKEN" in capsys.readouterr().out
+    boom[0] = ValueError("IllegalArgumentException: Secret does not exist with scope: s and key: KB_PREEMBED_TOKEN")  # the job runtime's own error
+    assert job.main() == 0 and "skipped: no KB_PREEMBED_TOKEN" in capsys.readouterr().out
     boom[0] = PermissionDenied("no READ")
     try:
         job.main()
