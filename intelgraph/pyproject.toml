@@ -6,7 +6,7 @@ readme = "README.md"
 requires-python = ">=3.11.4,<3.14"
 license = "Apache-2.0"
 dependencies = [
-    "graphifyy==0.9.112",
+    "graphifyy==0.9.126",
 ]
 
 [project.optional-dependencies]
