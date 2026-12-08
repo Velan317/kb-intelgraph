@@ -101,6 +101,9 @@ def load_secrets(scope: str, *names: str, optional: bool = False) -> None:
         if not os.environ.get(name):
             try:
                 os.environ[name] = _client().dbutils.secrets.get(scope, name)  # in a job: the runtime's dbutils
-            except NotFound:
-                if not optional:
+            except Exception as exc:
+                # A missing secret is NotFound through the SDK, but the job runtime's dbutils raises
+                # IllegalArgumentException("Secret does not exist ...") (seen on a real workspace, 2026-12-08).
+                missing = isinstance(exc, NotFound) or "Secret does not exist" in str(exc)
+                if not (optional and missing):
                     raise
