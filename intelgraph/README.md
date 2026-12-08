@@ -34,6 +34,8 @@ intelgraph serve                                                   # MCP over st
 intelgraph features | card F | search T | impact NODE | owners NODE | changes --since 2026-11-01 | stale | accuracy
 ```
 
+Live builds (incremental or not) also list the pages and issues that still exist and remove the ones deleted at the source (Jira only for the configured `--project-keys`). If a listing fails or comes back empty, nothing is removed and the build report says why. Builds from `--jira-json` / `--confluence-json` never remove anything.
+
 ## A team: the central server
 
 ```bash

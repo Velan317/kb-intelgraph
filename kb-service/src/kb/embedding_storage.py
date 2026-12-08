@@ -70,7 +70,8 @@ def embed_query(text: str) -> list[float]:
 def _hash_embed(text: str, dim: int = EMBEDDING_DIM) -> list[float]:
     vector = [0.0] * dim
     for token in _TOKEN_PATTERN.findall(text.lower()):
-        digest = int(hashlib.md5(token.encode("utf-8")).hexdigest(), 16)
+        # MD5 only picks a vector slot for a word: not a security use, so bandit B324 is silenced here.
+        digest = int(hashlib.md5(token.encode("utf-8")).hexdigest(), 16)  # nosec B324
         vector[digest % dim] += 1.0 if digest % 2 == 0 else -1.0
     norm = math.sqrt(sum(v * v for v in vector)) or 1.0
     return [v / norm for v in vector]

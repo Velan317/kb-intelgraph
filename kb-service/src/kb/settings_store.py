@@ -25,6 +25,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 CONFIG_KEY = "sources-config"
+DISABLED_KEY = "disabled-agents"
 TOKEN_KEYS = {"atlassian": "atlassian-api-token", "github": "github-token"}
 SOURCES = ("atlassian", "confluence", "jira", "github")
 SPACE = re.compile(r"~?[A-Za-z0-9_-]{1,64}")
@@ -90,12 +91,13 @@ def clean_source(name: str, body) -> dict:
         spaces = _keys(body.get("spaces"), SPACE, "space keys")
         if not spaces:
             raise ValueError("give at least one space key")
-        return {"spaces": spaces}
+        return {"spaces": spaces, "titles_open": body.get("titles_open") is True, "titles_only": body.get("titles_only") is True}
     if name == "jira":
         jql = body.get("jql")
         if not isinstance(jql, str) or not 1 <= len(jql.strip()) <= 1000 or not jql.isprintable():
             raise ValueError("JQL must be 1-1000 characters on one line")
-        return {"jql": jql.strip(), "project_keys": _keys(body.get("project_keys", []), PROJECT, "project keys")}
+        return {"jql": jql.strip(), "project_keys": _keys(body.get("project_keys", []), PROJECT, "project keys"),
+                "titles_open": body.get("titles_open") is True}
     if name == "github":
         repos, seen = body.get("repos"), set()
         if not isinstance(repos, list) or not 1 <= len(repos) <= MAX_LIST:
@@ -144,6 +146,8 @@ def to_toml(config: dict, db_path, workdir) -> str:
     if "confluence" in c:
         out += ["", "[confluence]", f"url = {_quote(url)}",
                 "spaces = [" + ", ".join(_quote(s) for s in c["confluence"]["spaces"]) + "]"]
+        if c["confluence"].get("titles_only"):
+            out.append("index_body = false")  # the page text is read for links, then dropped
     return "\n".join(out) + "\n"
 
 
@@ -239,6 +243,19 @@ class SettingsStore:
             self._write(CONFIG_KEY, json.dumps(doc))
             if name in TOKEN_KEYS:
                 self._write(TOKEN_KEYS[name], None)
+
+    def disabled_agents(self) -> list[str]:
+        """Agents an admin switched off. A damaged value raises ValueError: the caller keeps its last known list."""
+        v = json.loads(self._read(DISABLED_KEY) or "[]")
+        if not isinstance(v, list) or not all(isinstance(n, str) for n in v):
+            raise ValueError("damaged disabled-agent list")
+        return v
+
+    def set_agent_disabled(self, name: str, off: bool) -> None:
+        with self._lock:
+            cur = set(self.disabled_agents())
+            (cur.add if off else cur.discard)(name)
+            self._write(DISABLED_KEY, json.dumps(sorted(cur)))
 
     def token(self, name: str) -> str | None:
         return self._read(TOKEN_KEYS[name]) or None

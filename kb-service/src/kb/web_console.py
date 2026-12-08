@@ -14,7 +14,10 @@ import hashlib
 import json
 import logging
 import os
+import re
+import secrets
 import time
+from collections import OrderedDict
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -29,6 +32,10 @@ from kb.web_map import identity
 
 log = logging.getLogger("kb.console")
 TTL = 600  # seconds a started sign-in stays valid
+OPEN_ANSWERS = 1000  # answers that can still receive feedback (the oldest are forgotten first)
+ANSWER_ID = re.compile(r"[0-9a-f]{16}")
+COMMENT_MAX = 500
+FEEDBACK_BODY_MAX = 4096  # bytes: a verdict, an id and 500 characters never need more
 PAGE = Path(__file__).with_name("console.html")
 DONE = ('<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">'
         '<title>Confluence sign-in</title><body style="font:16px system-ui;max-width:32em;margin:15vh auto;padding:0 1em">'
@@ -48,6 +55,9 @@ def register_console(app: FastAPI, cfg, layer, audit, cert, handle) -> None:
     tokens.mkdir(mode=0o700, parents=True, exist_ok=True)
     tokens.chmod(0o700)
     pending: dict[str, Pending] = {}  # state -> sign-in; ponytail: in this process only, as the replay cache is
+    # answer id -> {user hash, source titles shown, done}; ponytail: this process only (a restart closes feedback
+    # on answers already shown), and the oldest are dropped past OPEN_ANSWERS; Lakebase if feedback must outlive a restart
+    answers: OrderedDict[str, dict] = OrderedDict()
     running: set[asyncio.Task] = set()  # reads that wait for a sign-in: kept so they are not collected mid-wait
 
     def posted(request: Request) -> str:
@@ -131,8 +141,8 @@ def register_console(app: FastAPI, cfg, layer, audit, cert, handle) -> None:
         if not 0 < len(question) <= 2000:
             raise HTTPException(400, "question must be 1-2000 characters")
         from kb.zerotrust.gateway import AccessDenied
-        audit.append({"event": "kb_console_ask", "decision": "allow", "caller": hashlib.sha256(who.encode()).hexdigest()[:16],
-                      "chars": len(question)})
+        caller, answer_id = hashlib.sha256(who.encode()).hexdigest()[:16], secrets.token_hex(8)
+        audit.append({"event": "kb_console_ask", "decision": "allow", "caller": caller, "chars": len(question), "answer": answer_id})
         uri, c = redirect_uri(request), cert()
         drop_stale_registration(layer._token_file(who), uri)
         before, t0 = dict(generation.USAGE), time.perf_counter()
@@ -181,7 +191,10 @@ def register_console(app: FastAPI, cfg, layer, audit, cert, handle) -> None:
         t2 = time.perf_counter()
         # ponytail: USAGE is process-wide, so tokens are approximate while questions overlap
         used = {k: generation.USAGE[k] - before[k] for k in before}
-        return {"graph_pages": graph_pages, "withheld": [{"title": w["title"], "verdict": w["verdict"]} for w in ctx.withheld],
+        answers[answer_id] = {"caller": caller, "sources": list(dict.fromkeys(s.title for s in ctx.sources)), "done": False}
+        while len(answers) > OPEN_ANSWERS:
+            answers.popitem(last=False)
+        return {"answer_id": answer_id, "graph_pages": graph_pages, "withheld": [{"title": w["title"], "verdict": w["verdict"]} for w in ctx.withheld],
                 "set_aside": ctx.set_aside, "trust_note": ctx.trust_note,
                 "retrieval": {"status": ctx.status, "refusal": ctx.refusal_reason,
                               "sources": [{"label": s.label, "title": s.title, "url": s.url, "relevance": s.relevance, "trust": s.trust, "text": s.text}
@@ -190,6 +203,31 @@ def register_console(app: FastAPI, cfg, layer, audit, cert, handle) -> None:
                 "ms": {"retrieve": round((t1 - t0) * 1000), "answer": round((t2 - t1) * 1000)},
                 "tokens": {"in": used["prompt"], "out": used["out"], "calls": used["calls"]},
                 "model": os.environ.get("KB_LLM", "").split(":", 1)[-1] or None}
+
+    @app.post("/console/api/feedback")
+    async def feedback(request: Request):
+        who = posted(request)
+        raw = await request.body()
+        try:
+            if len(raw) > FEEDBACK_BODY_MAX:
+                raise ValueError
+            req = json.loads(raw)
+            answer_id, verdict, comment = req["answer_id"], req["verdict"], req.get("comment", "")
+            if (not isinstance(answer_id, str) or not ANSWER_ID.fullmatch(answer_id) or verdict not in ("correct", "wrong")
+                    or not isinstance(comment, str) or len(comment) > COMMENT_MAX or not comment.isprintable()):  # one line, no control characters
+                raise ValueError
+        except (ValueError, KeyError, TypeError, AttributeError):
+            raise HTTPException(400, f"send {{answer_id, verdict: correct|wrong, comment: up to {COMMENT_MAX} characters}}")
+        caller = hashlib.sha256(who.encode()).hexdigest()[:16]
+        shown = answers.get(answer_id)
+        if not shown or shown["caller"] != caller:  # one message for unknown, forgotten and someone else's answer
+            raise HTTPException(404, "this answer is no longer open for feedback")
+        if shown["done"]:
+            raise HTTPException(409, "feedback was already recorded for this answer")
+        shown["done"] = True
+        audit.append({"event": "kb_console_feedback", "decision": "allow", "caller": caller, "answer": answer_id,
+                      "verdict": verdict, "comment": comment.strip(), "sources": shown["sources"]})
+        return {"ok": True}
 
     @app.get("/console/callback")
     async def callback(request: Request, code: str = "", state: str = "", iss: str | None = None):

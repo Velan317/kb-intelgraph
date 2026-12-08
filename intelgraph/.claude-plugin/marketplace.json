@@ -1,6 +1,6 @@
 {
   "name": "intelgraph",
-  "owner": { "name": "Thulasivelan" },
+  "owner": { "name": "kb-intelgraph maintainers" },
   "metadata": { "description": "Local marketplace for the intelgraph plugin", "version": "0.1.0" },
   "plugins": [
     {

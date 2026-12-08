@@ -127,14 +127,16 @@ def test_signed_context_with_the_new_fields_verifies_end_to_end(tmp_path, monkey
 def test_a_context_issued_before_the_change_still_loads_and_verifies(tmp_path, monkeypatch):
     from kb import generation
     import hashlib, hmac
+    import time
     c = client(tmp_path)
     old = {"agent": "requirement-agent", "user": "u1", "status": "ok", "withheld": [], "masked": [], "refusal_reason": None,
            "page_versions": {}, "question": "q", "seen": [], "thin_evidence": False,
+           "issued_to": "requirement-agent", "issued_at": int(time.time()),  # the seal now binds caller and time
            "sources": [{"label": "S1", "title": "T", "url": None, "text": "The job runs nightly at 02:00 UTC.", "relevance": 0.9}]}
     monkeypatch.setattr(generation, "chat", lambda system, user, max_tokens=400: "SUPPORTED")
     g = call(c, "/api/guard", {"context": old, "context_sig": hmac.new(KEY.encode(), json.dumps(old, sort_keys=True).encode(), hashlib.sha256).hexdigest(), "answer": "It runs nightly at 02:00 UTC [S1]."}, who="sp-req@example")
     assert g.status_code == 200 and g.json()["status"] == "answered"
-    assert asdict(KBContext(**{**old, "sources": [Source(**s) for s in old["sources"]]}))["set_aside"] == []
+    assert asdict(KBContext(**{**{k: v for k, v in old.items() if k not in ("issued_to", "issued_at")}, "sources": [Source(**s) for s in old["sources"]]}))["set_aside"] == []
 
 
 def test_graph_stale_flag_travels_from_locate_to_the_fetched_page():

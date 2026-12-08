@@ -1,0 +1,85 @@
+"""Live builds drop pages and issues deleted at the source; they never delete on doubt."""
+import pytest
+
+from intelgraph import build, confluence, jira
+from intelgraph.store import Store
+
+URL = "https://x.atlassian.net"
+
+
+def seeded(tmp_path):
+    s = Store(tmp_path / "g.db")
+    for pid, space in (("1", "ENG"), ("2", "ENG"), ("3", "OPS")):
+        s.add_node(f"conf:{pid}", "page", pid, space=space, page_id=pid)
+    s.add_node("conf:9", "page", "9", stub=True, space="ENG")
+    for key in ("PAY-1", "PAY-2", "ZZ-1"):
+        s.add_node(f"jira:{key}", "story", key, key=key)
+    s.add_node("jira:PAY-9", "issue", "PAY-9", stub=True)
+    return s
+
+
+def args(**kw):
+    return build.Args(**{**dict(jira_url=URL, jql="project = PAY", space="ENG", project_keys="PAY", incremental=True), **kw})
+
+
+def fake(monkeypatch, pages=("1",), keys=("PAY-1",), boom=False):
+    def live(url, space):
+        if boom:
+            raise RuntimeError("HTTP 500")
+        return set(pages)
+    monkeypatch.setattr(confluence, "fetch", lambda *a, **k: [])
+    monkeypatch.setattr(jira, "fetch", lambda *a, **k: [])
+    monkeypatch.setattr(confluence, "live_ids", live)
+    monkeypatch.setattr(jira, "live_keys", lambda url, jql: live(url, jql) and set(keys))
+
+
+def ids(s, prefix):
+    return {n["id"] for n in s.nodes(prefix=prefix)}
+
+
+def test_deleted_page_and_issue_are_removed(tmp_path, monkeypatch):
+    s = seeded(tmp_path)
+    fake(monkeypatch)
+    r = build.run(s, args(), record=False)
+    assert r["confluence_removed"] == 1 and r["jira_removed"] == 1
+    assert ids(s, "conf:") == {"conf:1", "conf:3", "conf:9"}  # 2 gone; other space and stub stay
+    assert ids(s, "jira:") == {"jira:PAY-1", "jira:ZZ-1", "jira:PAY-9"}  # other project and stub stay
+
+
+@pytest.mark.parametrize("pages,keys,boom", [((), (), False), (("1",), ("PAY-1",), True)])
+def test_empty_or_failed_listing_deletes_nothing(tmp_path, monkeypatch, pages, keys, boom):
+    s = seeded(tmp_path)
+    before = (ids(s, "conf:"), ids(s, "jira:"))
+    fake(monkeypatch, pages, keys, boom)
+    r = build.run(s, args(), record=False)
+    assert (ids(s, "conf:"), ids(s, "jira:")) == before
+    assert set(r["reconcile_skipped"]) == {"confluence", "jira"} and "confluence_removed" not in r
+
+
+def test_no_project_keys_means_no_jira_deletion(tmp_path, monkeypatch):
+    s = seeded(tmp_path)
+    fake(monkeypatch)
+    r = build.run(s, args(project_keys=""), record=False)
+    assert "jira_removed" not in r and "jira:PAY-2" in ids(s, "jira:") and r["confluence_removed"] == 1
+
+
+def test_json_builds_never_reconcile(tmp_path, monkeypatch):
+    s = seeded(tmp_path)
+    fake(monkeypatch)
+    (tmp_path / "i.json").write_text("[]")
+    (tmp_path / "p.json").write_text("[]")
+    r = build.Args(jira_json=str(tmp_path / "i.json"), confluence_json=str(tmp_path / "p.json"), project_keys="PAY")
+    r = build.run(s, r, record=False)
+    assert not any(k.endswith("_removed") for k in r) and "conf:2" in ids(s, "conf:") and "jira:PAY-2" in ids(s, "jira:")
+
+
+def test_listing_requests_no_body_and_pages(monkeypatch):
+    calls = []
+
+    def get(url, params=None, retries=3):
+        calls.append((url, params))
+        if url.endswith("/spaces"):
+            return {"results": [{"id": "7"}]}
+        return {"results": [{"id": 1}], "_links": {"next": "/wiki/n"}} if len(calls) == 2 else {"results": [{"id": 2}]}
+    monkeypatch.setattr(confluence, "get_json", get)
+    assert confluence.live_ids(URL, "ENG") == {"1", "2"} and "body-format" not in calls[1][1]

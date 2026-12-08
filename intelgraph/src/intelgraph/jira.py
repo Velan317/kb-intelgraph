@@ -36,6 +36,20 @@ def fetch(base_url: str, jql: str, limit: int = 2000, since: str | None = None) 
     return issues[:limit]
 
 
+def live_keys(base_url: str, jql: str) -> set[str]:
+    """Keys of every issue the query matches right now (keys only), to find issues gone from the source."""
+    keys, token = set(), None
+    while True:
+        params = {"jql": jql, "fields": "key", "maxResults": 1000}
+        if token:
+            params["nextPageToken"] = token
+        page = get_json(base_url.rstrip("/") + "/rest/api/3/search/jql", params)
+        keys |= {i["key"] for i in page.get("issues", [])}
+        token = page.get("nextPageToken")
+        if not token:
+            return keys
+
+
 def fetch_issue(base_url: str, key: str) -> dict | None:
     """One issue (webhook updates). None if it was deleted or is not visible to the service account."""
     try:

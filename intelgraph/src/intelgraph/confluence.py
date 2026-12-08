@@ -25,13 +25,28 @@ PY_MODULE = re.compile(r"^\s*(?:from|import)\s+([A-Za-z_][\w]*(?:\.[A-Za-z_]\w*)
 COMMON = set(dir(builtins)) | {"self", "this", "return", "print", "assert", "range", "super", "main", "test", "init", "setup"}
 
 
-def fetch(base_url: str, space_key: str, limit: int = 2000, since: str | None = None) -> list[dict]:
-    """All pages in a space, or with `since` (ISO time) only pages modified since then, newest first."""
+def _pages_url(base_url: str, space_key: str) -> str:
     root = base_url.rstrip("/") + "/wiki"
     spaces = get_json(root + "/api/v2/spaces", {"keys": space_key}).get("results", [])
     if not spaces:
         raise RuntimeError(f"Confluence space {space_key!r} not found or not visible")
-    url = f"{root}/api/v2/spaces/{spaces[0]['id']}/pages"
+    return f"{root}/api/v2/spaces/{spaces[0]['id']}/pages"
+
+
+def live_ids(base_url: str, space_key: str) -> set[str]:
+    """Ids of every page in a space right now (no bodies), to find pages deleted at the source."""
+    url, params, ids = _pages_url(base_url, space_key), {"limit": 250}, set()
+    while url:
+        page = get_json(url, params)
+        ids |= {str(p["id"]) for p in page.get("results", [])}
+        nxt = (page.get("_links") or {}).get("next")
+        url, params = (base_url.rstrip("/") + nxt if nxt and nxt.startswith("/wiki") else nxt), None
+    return ids
+
+
+def fetch(base_url: str, space_key: str, limit: int = 2000, since: str | None = None) -> list[dict]:
+    """All pages in a space, or with `since` (ISO time) only pages modified since then, newest first."""
+    url = _pages_url(base_url, space_key)
     params: dict | None = {"body-format": "storage", "limit": 100, "sort": "-modified-date"}
     pages = []
     while url and len(pages) < limit:

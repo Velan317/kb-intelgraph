@@ -1,0 +1,59 @@
+# Runbook: the KB service on Databricks
+
+Short and plain. Details live in `kb-service/deploy/databricks/README.md`. Everything here that has never been run on a real
+workspace says so. Placeholders: `<profile>` (Databricks CLI profile), `<target>` (`dev` or `prod`), `<vars>` (the `--var catalog=... --var schema=... --var admins=...`
+flags, plus `--var run_as_sp=...` for prod), `<volume>` (`/Volumes/<catalog>/<schema>/kb_assets`).
+
+## Deploy
+1. `cd kb-service/deploy/databricks && ./build.sh` (builds `dist/`; needs `uv`).
+2. `databricks bundle validate -t <target> -p <profile> <vars>`
+3. `databricks bundle deploy -t <target> -p <profile> <vars>`, then `databricks bundle run kb_service -t <target> -p <profile> <vars>`.
+
+Dev: run on a dev workspace. Prod: not yet run on a real workspace (see the README, "Production").
+
+## Roll back a bad deploy
+Check out the previous good commit, then run the three deploy steps again. Not yet run on a real workspace.
+To remove everything the bundle made: `databricks bundle destroy -t <target> -p <profile> <vars>` (asks first).
+
+## Roll back a bad graph
+Every refresh keeps the graph it replaces in `<volume>/history/` (newest 10; `KB_HISTORY_KEEP` or the job's `--keep` changes that).
+Vectors are kept the same way. Not yet run on a real workspace.
+1. List the versions: `databricks bundle run kb_rollback -t <target> -p <profile> <vars> --params restore=` and read the task output.
+2. Publish one: `... --params restore=graph-<stamp>.db` (same for `vectors-<stamp>.db`). The file it replaces is kept too, so a rollback can be undone.
+3. The app picks the file up within about 5 minutes. Check Settings: "Last built" and the node count.
+
+A refresh that fails or trips the guard never replaces the published graph, so most bad builds need no rollback.
+The reviewer verdicts file (`graph.state.db`) is not published by the job today, so it is not in the history.
+
+## Alerts
+All three jobs email the addresses in the bundle variable `alert_emails` when a task fails. Empty = nobody is emailed; check the Jobs page.
+
+| Job / task | It failed because | Do this |
+|---|---|---|
+| `kb-refresh` / `build_graph` | The build or its guard failed, or the previous graph could not be copied to history. Published graph is unchanged. | Open the run output. A guard trip means a source shrank badly: check the source. A Confluence/Jira login error: see "Rotate the Atlassian token". |
+| `kb-refresh` / `pre_embed` | A real error (not a missing token, which is skipped and printed as `skipped: no KB_PREEMBED_TOKEN`). | Read the output. Vectors stay as they were; the graph is fine. |
+| `kb-ops` / `graph_fresh` | `graph.db` is missing or over 3 hours old, or the Atlassian token is within 14 days of the expiry date entered on Settings (or past it). | Check `kb-refresh` runs (is it paused? failing?). For the token, rotate it. |
+| `kb-ops` / `audit_alerts` | An agent is over its read, distinct-user or denial limit in the last hour, there are many denials from unknown callers, an audit file's hash chain is broken, or there are no audit files. | Read the JSON in the output (counts only). Over a limit: ask who runs that agent; if unexplained, disable it (below). Broken chain: treat as tampering or a damaged upload; keep the file, do not edit it. |
+| `kb-ops` / `audit_retention` | A file older than the retention failed its hash-chain check and was left in place. | Same as a broken chain. The task keeps failing until the file is dealt with. |
+
+The Settings page also shows a warning under the Atlassian token when it is within 14 days of the entered expiry date, past it, or when the last connection test was refused by Atlassian.
+All of these tasks are written but not yet run on a real workspace.
+
+## Disable an agent
+Settings page, section 6 "Agents", press Disable next to the agent. Requests from it get a 403 within about 10 seconds on every instance; nothing is deleted. Enable puts it back.
+(Admins only. Run against a fake store, not yet on a real workspace.)
+
+## Rotate keys and the token
+Not yet run on a real workspace for any of these. Secrets are read when the app starts, so restart the app after changing one.
+- **Shared signing key** (`signing-key` in scope `kb-service`): `databricks secrets put-secret kb-service signing-key -p <profile>`, restart the app, and give every agent the new key at the same time: requests signed with the old key are refused.
+- **One agent's key** (the JSON secret behind `KB_AGENT_KEYS`, prod only): change that agent's entry, `put-secret` the whole JSON again, restart the app, give the agent its new key. Other agents are unaffected. If the secret is not set up yet, see the README, "Production".
+- **Context key** (`KB_CONTEXT_KEY`): replace it and restart; answers already issued stop verifying after the restart (agents just read again).
+- **Atlassian API token**: create a new read-only token in Atlassian, paste it on Settings step 1, enter its expiry date in the field next to it, Save, then Test connection on Confluence and Jira. The old token is overwritten. Press Build to confirm.
+
+## Audit log: where it is and how long it is kept
+- The app writes `audit-YYYYMMDD.jsonl` on its own disk (lost on restart) and uploads it every 5 minutes to `<audit volume>/audit/<app>-audit-YYYYMMDD.jsonl`. Each line commits to the one before (a hash chain); `kb.audit_alerts` and the retention task verify it.
+- Gap: after an app restart the same day's file starts again and the next upload replaces the volume copy, so that day's earlier events are lost from the volume. Lakebase-backed audit is not read by these checks.
+- Retention: `kb-ops` / `audit_retention` moves files older than 365 days (by the date in the file name) to `<audit volume>/audit/archive/` after verifying each one. Never fewer than 30 days; nothing is deleted. Change the number in `databricks.yml` (the task's `--retention-days`). By hand: `python -m kb.ops_checks --archive-audit <audit folder> --retention-days 365`.
+
+## Restore from the volume history
+`<volume>/history/` holds `graph-<UTC stamp>.db` and `vectors-<UTC stamp>.db`; the stamp is when the file was replaced. See "Roll back a bad graph". There is no history for the models folder or the audit files.

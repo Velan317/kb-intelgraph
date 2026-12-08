@@ -13,7 +13,7 @@ serves every worker agent; what each may do is still decided by the zero-trust p
 Who is calling: Databricks Apps authenticates every caller (OAuth) and forwards its identity in
 X-Forwarded-Email / X-Forwarded-User. KB_AGENT_PRINCIPALS maps that identity (an agent's service
 principal) to an agent name; anything unmapped is refused before any work. As a second factor every
-request is HMAC-signed with KB_SIGNING_KEY (X-KB-Timestamp + X-KB-Signature over "<ts>.<body>"),
+request is HMAC-signed with KB_SIGNING_KEY (or, for an agent listed in KB_AGENT_KEYS, that agent's own key) (X-KB-Timestamp + X-KB-Signature over "<ts>.<body>"),
 the same pattern as the Supervisor's signed dispatch; a signed request is accepted once. A caller that
 may send the same body twice in one second adds X-KB-Nonce (a fresh random value per attempt) and signs
 "<ts>.<nonce>.<body>"; without the header nothing changes. The agent name then gets an internal SPIFFE
@@ -38,6 +38,9 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 
+from kb import agent_controls
+from kb.settings_store import SettingsStore
+
 log = logging.getLogger("kb.service")
 MAX_SKEW = 300  # seconds a signed request stays valid (replay window)
 REFRESH = 300  # seconds between checks for a newer graph / vector file on the volume
@@ -48,14 +51,33 @@ class Config:
     def __init__(self, env=os.environ):
         self.principals: dict[str, str] = json.loads(env.get("KB_AGENT_PRINCIPALS", "{}"))
         self.key = env.get("KB_SIGNING_KEY", "").encode()
+        keys = json.loads(env.get("KB_AGENT_KEYS", "{}"))  # {agent name: its own signing key}
+        if not isinstance(keys, dict) or not all(isinstance(k, str) and isinstance(v, str) and v for k, v in keys.items()):
+            raise RuntimeError("KB_AGENT_KEYS must be a JSON object of agent name to a non-empty key")
+        self.agent_keys = {k: v.encode() for k, v in keys.items()}
+        # The seal on /api/read's context: a key no agent signs with. Unset = the shared key (see HOW_TO_USE, part C).
+        self.ctx_key = (env.get("KB_CONTEXT_KEY") or env.get("KB_SIGNING_KEY", "")).encode()
+        self.ctx_max_age = int(env.get("KB_CONTEXT_MAX_AGE_SEC", "900"))
+        self.rate_agent = int(env.get("KB_RATE_AGENT_PER_MIN", "120"))  # 0 = off
+        self.rate_user = int(env.get("KB_RATE_USER_PER_MIN", "30"))  # 0 = off
         self.volume = env.get("KB_ASSET_VOLUME", "")
         self.audit_volume = env.get("KB_AUDIT_VOLUME", "")  # unset: the audit chain is copied to the asset volume
         self.data = Path(env.get("KB_DATA_DIR", "/tmp/kb-service"))
         self.app = env.get("DATABRICKS_APP_NAME", "kb-service")
-        if not self.key:
-            raise RuntimeError("KB_SIGNING_KEY is required (a Databricks secret): requests are HMAC-signed")
         if not self.principals:
             raise RuntimeError("KB_AGENT_PRINCIPALS is required: which service principal is which agent")
+        if set(self.agent_keys) - set(self.principals.values()):
+            raise RuntimeError("KB_AGENT_KEYS names an agent that is not in KB_AGENT_PRINCIPALS")
+        if any(not self.key_for(a) for a in self.principals.values()):
+            raise RuntimeError("KB_SIGNING_KEY is required (a Databricks secret), or a KB_AGENT_KEYS entry for every agent: requests are HMAC-signed")
+        if not self.ctx_key or self.ctx_key in self.agent_keys.values():
+            raise RuntimeError("KB_CONTEXT_KEY (or KB_SIGNING_KEY) is required and must not be any agent's own key")
+
+    def key_for(self, agent: str | None) -> bytes:
+        """The key this agent signs with: its own when listed, never the shared one then."""
+        if not agent:
+            return b""
+        return self.agent_keys[agent] if agent in self.agent_keys else self.key
 
 
 def sign(key: bytes, ts: str, body: bytes, nonce: str = "") -> str:
@@ -163,6 +185,9 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
     # Signed requests already accepted: (timestamp, signature) -> when the pair stops being valid.
     # ponytail: in this process only (one replica, one worker); move to shared storage (Lakebase) if the app scales out.
     seen: dict[tuple[str, str], float] = {}
+    limiter = agent_controls.RateLimiter()
+    store = SettingsStore.from_env(cfg.data / "settings")
+    disabled = agent_controls.Disabled(store)  # the Settings page switches agents off; read with a short cache
     holding: dict[Path, int] = {}  # token file -> requests in flight that remove it when the last one ends
     app = FastAPI(title="KB service", version="1.0")
 
@@ -178,6 +203,16 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
             r.headers["Content-Security-Policy"] = "frame-ancestors 'none'"
         return r
 
+    def refuse(code: int, message: str, request: Request, event: str, name: str, reason: str, headers=None, **extra):
+        audit.append({"event": event, "decision": "deny", "agent": name, "path": request.url.path, "reason": reason, **extra})
+        raise HTTPException(code, message, headers=headers)
+
+    def limited(request: Request, name: str, scope: str, key: tuple, limit: int, **extra) -> None:
+        wait = limiter.check(key, limit)
+        if wait:
+            refuse(429, "too many requests, retry later", request, "kb_service_rate_limit", name,
+                   f"{scope} limit of {limit} per minute", headers={"Retry-After": str(wait)}, scope=scope, **extra)
+
     def agent_of(request: Request, body: bytes) -> str:
         who = request.headers.get("x-forwarded-email") or request.headers.get("x-forwarded-user") or ""
         name = cfg.principals.get(who)
@@ -185,16 +220,20 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
         nonce = request.headers.get("x-kb-nonce", "")  # optional; part of the signature, so each attempt is distinct
         fresh = ts.isdigit() and abs(time.time() - int(ts)) <= MAX_SKEW and (not nonce or NONCE.fullmatch(nonce))
         reason = ("unknown caller" if not name else
-                  "bad or stale signature" if not fresh or not hmac.compare_digest(sign(cfg.key, ts, body, nonce).encode(), sig.encode()) else
+                  "bad or stale signature" if not fresh or not hmac.compare_digest(sign(cfg.key_for(name), ts, body, nonce).encode(), sig.encode()) else
                   "replayed request" if (ts, sig) in seen else None)
         if reason:
             audit.append({"event": "kb_service_call", "decision": "deny", "path": request.url.path,
-                          "caller": hashlib.sha256(who.encode()).hexdigest()[:16], "reason": reason})
+                          "caller": hashlib.sha256(who.encode()).hexdigest()[:16], "reason": reason,
+                          **({"agent": name} if name else {})})
             raise HTTPException(403, "caller not recognised or request not signed")
         now = time.time()
         for k in [k for k, until in seen.items() if until < now]:  # pruned by age: bounded by one window of traffic
             del seen[k]
         seen[(ts, sig)] = int(ts) + MAX_SKEW
+        if name in disabled.names():  # same message as an unknown caller: the caller learns nothing
+            refuse(403, "caller not recognised or request not signed", request, "kb_service_call", name, "agent disabled by an admin")
+        limited(request, name, "agent", ("agent", name), cfg.rate_agent)
         return name
 
     def cert(name: str):
@@ -230,7 +269,7 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
             path.unlink(missing_ok=True)
 
     def context_sig(ctx: dict) -> str:
-        return hmac.new(cfg.key, json.dumps(ctx, sort_keys=True).encode(), hashlib.sha256).hexdigest()
+        return hmac.new(cfg.ctx_key, json.dumps(ctx, sort_keys=True).encode(), hashlib.sha256).hexdigest()
 
     @app.get("/api/health")
     def health():
@@ -253,6 +292,8 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
             files = [(f["name"], base64.b64decode(f["data_b64"])) for f in req.get("files", [])]
         except (ValueError, KeyError, TypeError, AttributeError):
             raise HTTPException(400, "send {user, question} as JSON (files: [{name, data_b64}])")
+        user_hash = hashlib.sha256(req["user"].encode()).hexdigest()[:16]
+        limited(request, name, "user", ("user", name, user_hash), cfg.rate_user, user_hash=user_hash)
         token = hold_token(req["user"], req.get("atlassian_token"))
         extra: dict = {}  # only when the request asked for agentic search: the default response is unchanged
         try:
@@ -283,7 +324,7 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
             return JSONResponse({"error": "sign_in_required"}, status_code=401)
         finally:
             drop_token(token)
-        out = asdict(ctx)
+        out = {**asdict(ctx), "issued_to": name, "issued_at": int(agent_controls.now())}  # the seal covers both
         return {"context": out, "context_sig": context_sig(out), **extra}
 
     @app.post("/api/guard")
@@ -301,6 +342,13 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
         if not hmac.compare_digest(context_sig(context).encode(), str(req.get("context_sig", "")).encode()):
             raise HTTPException(400, "context was altered or not issued by this service")
         c = dict(context)
+        issued_to, issued_at = c.pop("issued_to", None), c.pop("issued_at", None)
+        if not isinstance(issued_to, str) or not isinstance(issued_at, int):
+            raise HTTPException(400, "context was altered or not issued by this service")
+        if not hmac.compare_digest(issued_to.encode(), name.encode()):
+            refuse(403, "this context was not issued to the calling agent", request, "kb_service_context", name, "context issued to another agent")
+        if cfg.ctx_max_age > 0 and agent_controls.now() - issued_at > cfg.ctx_max_age:
+            refuse(400, "this context is too old; read again", request, "kb_service_context", name, "context expired")
         c["sources"] = [Source(**s) for s in c["sources"]]
         try:
             result = layer.guard(cert(name), answer, KBContext(**c))
@@ -318,7 +366,7 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
     register_map(app, graph)
     console_layer = AgentKBLayer(KBGateway([ca], audit), audit, cfg.data / "console-tokens", fetch=fetch)
     register_console(app, cfg, console_layer, audit, lambda: cert("requirement-agent"), graph)
-    register_settings(app, cfg, audit)
+    register_settings(app, cfg, audit, store=store, agents=disabled)
     if cfg.volume:
         _start_refresher(cfg, audit_path)
     return app

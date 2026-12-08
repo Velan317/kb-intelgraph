@@ -8,6 +8,9 @@ service uses, so the passage text - and therefore the vector key - is identical;
 other way would be embedded but never found. Read identity: KB_PREEMBED_TOKEN, an Atlassian OAuth
 token JSON for a read-only service account (decision D-21 is open: it reads more than any one user),
 read from --secret-scope unless already in the environment.
+No KB_PREEMBED_TOKEN (not in the environment, not in the scope) = this task ends successfully with "skipped: no KB_PREEMBED_TOKEN",
+so a graph that was published is not reported as a failed refresh. Any other error still fails the task.
+Before vectors.db is overwritten the previous one is kept in history/ (newest --keep, default 10).
 Vectors only leave this job; page text is not stored.
 """
 import argparse
@@ -21,7 +24,7 @@ from pathlib import Path
 # Databricks runs this file with exec() and sets no __file__; its runner leaves the path in `filename`.
 _here = globals().get("__file__") or globals().get("filename") or sys.argv[0]
 sys.path.insert(0, str(Path(_here).resolve().parents[1]))  # bundle root: kb/ and intelgraph/ sit beside jobs/
-from kb import assets  # noqa: E402
+from kb import assets, ops_checks  # noqa: E402
 
 BATCH = 20
 
@@ -45,9 +48,13 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--volume", required=True)
     ap.add_argument("--secret-scope", default="")
+    ap.add_argument("--keep", type=int, default=ops_checks.keep_default())
     a = ap.parse_args()
     if a.secret_scope:
-        assets.load_secrets(a.secret_scope, "KB_PREEMBED_TOKEN")
+        assets.load_secrets(a.secret_scope, "KB_PREEMBED_TOKEN", optional=True)
+    if not os.environ.get("KB_PREEMBED_TOKEN"):
+        print("skipped: no KB_PREEMBED_TOKEN (the graph is published; vectors are not refreshed)")
+        return 0
     work = Path(tempfile.mkdtemp(prefix="kb-preembed-"))
     os.environ.setdefault("KB_EMBEDDING_BACKEND", "local")
     os.environ.setdefault("KB_NONINTERACTIVE", "1")
@@ -78,6 +85,11 @@ def main() -> int:
     if db is not None:
         db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
         db.commit()
+    try:
+        ops_checks.snapshot(Path(a.volume), "vectors.db", a.keep)  # the volume as a path: /Volumes/... on job compute
+    except OSError as exc:
+        print(f"could not keep the previous vectors.db ({type(exc).__name__}): left unchanged", file=sys.stderr)
+        return 1
     assets.push(work / "vectors.db", a.volume, "vectors.db")
     state.write_text(json.dumps({"since": started, "pages": len(ids), "passages": n}))
     assets.push(state, a.volume, "precompute_state.json")
