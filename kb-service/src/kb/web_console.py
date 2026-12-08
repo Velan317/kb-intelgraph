@@ -50,6 +50,7 @@ class Pending:
 
 
 def register_console(app: FastAPI, cfg, layer, audit, cert, handle) -> None:
+    from intelgraph import query
     from intelgraph.locate import locate
     tokens = cfg.data / "console-tokens"
     tokens.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -173,7 +174,12 @@ def register_console(app: FastAPI, cfg, layer, audit, cert, handle) -> None:
         t1 = time.perf_counter()
         graph_pages = []
         if (cfg.data / "graph.db").exists():
-            graph_pages = [{"title": p["label"], "why": p["why"][:2]} for p in locate(handle.get(), question, pages=3)["pages"]]
+            store = handle.get()
+            token = query.ALLOW.set(app.state.graph_allow(store))  # display only: the same visibility rule as /map
+            try:
+                graph_pages = [{"title": p["label"], "why": p["why"][:2]} for p in locate(store, question, pages=3)["pages"]]
+            finally:
+                query.ALLOW.reset(token)
         draft, final, note = "", None, None
         if ctx.status == "ok" and not os.environ.get("KB_LLM"):
             note = "No answer model is connected on this deployment, so no answer was written. The evidence found is shown."

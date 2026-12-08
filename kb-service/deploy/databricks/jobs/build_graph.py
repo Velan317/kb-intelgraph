@@ -10,17 +10,22 @@ environment. --guard builds into a copy and refuses
 to publish if any source shrank badly, so a broken sync never replaces a good graph.
 --sources-scope reads what an admin saved on the KB service's Settings page (config + tokens, from that
 secret scope) and writes the config itself, so no --config is needed.
-Before graph.db is overwritten the previous published one is copied to <volume>/history/graph-<UTC stamp>.db and only the
-newest --keep (default 10, env KB_HISTORY_KEEP) are kept; if that copy fails the task fails and nothing is overwritten.
-Roll back with: python -m kb.ops_checks --volume <volume> --restore <file name>.
+graph.state.db (reviewers' verdicts, drafts, the snapshot the change history is computed against) is pulled from the volume
+next to the graph before the build and published after it, so neither is lost between builds.
+Before graph.db / graph.state.db are overwritten the previous published ones are copied to <volume>/history/graph-<UTC stamp>.db and
+graph.state-<same stamp>.db and only the newest --keep (default 10, env KB_HISTORY_KEEP) are kept; if a copy fails the task
+fails and nothing is overwritten.
+Roll back with: python -m kb.ops_checks --volume <volume> --restore <graph file name> (restores the state file of that build too).
 Keep page bodies out of the graph where data residency requires it: `index_body = false` in the config.
 """
 import argparse
 import os
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
 
 # Databricks runs this file with exec() and sets no __file__; its runner leaves the path in `filename`.
@@ -63,23 +68,27 @@ def main() -> int:
     elif a.secret_scope:  # the intelgraph subprocess below inherits them
         assets.load_secrets(a.secret_scope, "ATLASSIAN_EMAIL", "ATLASSIAN_API_TOKEN")
     db = work / "graph.db"
-    if not assets.pull(a.volume, "graph.db", db):  # start from the published graph: verdicts, history, incremental sync
+    state = db.with_name(Path(ops_checks.STATE).name)  # intelgraph's state_path(db): it finds the pulled file next to the graph
+    if not assets.pull(a.volume, "graph.db", db):  # start from the published graph: incremental sync
         print("no published graph yet: full build")
+    if not assets.pull(a.volume, ops_checks.STATE, state):  # verdicts and the history baseline
+        print("no published state file yet: no verdicts, and this build is the history baseline")
     cmd = [shutil.which("intelgraph") or "intelgraph", "--db", str(db), "--config", a.config, "build", "--guard", "--incremental"]
     if subprocess.run(cmd).returncode != 0:
         print("build failed or guard tripped: the published graph is unchanged", file=sys.stderr)
         return 1
-    # One self-contained file: fold the WAL in before upload.
-    import sqlite3
-    con = sqlite3.connect(db)
-    con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-    con.close()
+    # One self-contained file each: fold the WALs in before upload (the state file has its own).
+    files = [p for p in (db, state) if p.exists()]
     try:
-        ops_checks.snapshot(Path(a.volume), "graph.db", a.keep)  # the volume as a path: /Volumes/... on job compute
-    except OSError as exc:
+        ops_checks.fold_wal(*files)
+        now = datetime.now(timezone.utc)  # one stamp: the pair of copies of the previous build
+        for p in files:
+            ops_checks.snapshot(Path(a.volume), p.name, a.keep, now)  # the volume as a path: /Volumes/... on job compute
+    except (OSError, sqlite3.Error) as exc:
         print(f"could not keep the previous graph ({type(exc).__name__}): the published graph is unchanged", file=sys.stderr)
         return 1
-    assets.push(db, a.volume, "graph.db")
+    for p in files:
+        assets.push(p, a.volume, p.name)
     print("published", db.stat().st_size, "bytes")
     return 0
 

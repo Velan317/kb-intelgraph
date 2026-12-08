@@ -3,6 +3,7 @@
     python -m kb.ops_checks --volume <dir> --max-age-hours 3 [--sources-scope <scope>]   stale/missing graph or token near expiry: exit 1
     python -m kb.ops_checks --volume <dir> --restore ""                                   list kept versions
     python -m kb.ops_checks --volume <dir> --restore graph-20261208T091500Z.db            publish that version as graph.db
+                                                                                          (and graph.state.db of the same build, if kept)
     python -m kb.ops_checks --archive-audit <audit dir> [--retention-days 365]            move old, verified audit files to archive/
     python -m kb.ops_checks --audit-alerts <audit dir> [kb.audit_alerts options]          the alert check over the volume's audit files
 
@@ -26,7 +27,9 @@ from pathlib import Path
 HISTORY = "history"
 STAMP = "%Y%m%dT%H%M%SZ"
 VERSION = re.compile(r"(.+)-(\d{8}T\d{6}Z)(\.[A-Za-z]+)")
-AUDIT = re.compile(r".*audit-(\d{8})\.jsonl")
+# <app>-audit-YYYYMMDD.jsonl (old) or <app>-audit-YYYYMMDD-HHMMSS-<id>.jsonl (one file per app start)
+AUDIT = re.compile(r".*audit-(\d{8})(?:-[0-9A-Za-z-]+)?\.jsonl")
+STATE = "graph.state.db"  # intelgraph's side file: reviewer verdicts, drafts, the snapshot the change history diffs against
 MIN_RETENTION_DAYS = 30
 TOKEN_META_KEY = "atlassian-token-meta"
 WARN_DAYS = 14
@@ -63,18 +66,43 @@ def snapshot(volume: Path, name: str, keep: int | None = None, now: datetime | N
     return dest
 
 
+def fold_wal(*paths: Path) -> None:
+    """Fold each SQLite file's write-ahead log into the file itself, so uploading the one file is complete and consistent.
+    The state file is a database of its own (attached by intelgraph, with its own WAL), so it needs this as much as the graph."""
+    import sqlite3
+    for p in paths:
+        con = sqlite3.connect(p)
+        try:
+            busy = con.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0]
+        finally:
+            con.close()
+        if busy:
+            raise OSError(f"{Path(p).name} is in use: its log could not be folded in")
+
+
+def paired_state(version: str) -> str:
+    """The state file kept for the same build as this graph version ('' for anything but a graph version)."""
+    m = VERSION.fullmatch(version)
+    return f"{Path(STATE).stem}-{m[2]}{m[3]}" if m and m[1] + m[3] == "graph.db" else ""
+
+
 def restore(volume: Path, version: str) -> Path:
-    """Publish a kept version (file name from `versions`) as its original name; the file it replaces is kept first."""
+    """Publish a kept version (file name from `versions`) as its original name; the file it replaces is kept first.
+    A graph version also restores the state file kept for the same build, when there is one (the pair shares the stamp)."""
     volume = Path(volume)
     m = VERSION.fullmatch(version)
     if not m or not (volume / HISTORY / version).is_file():
         raise ValueError(f"no such kept version: {version!r}")
-    name = m[1] + m[3]
-    snapshot(volume, name)
-    tmp = volume / (name + ".part")
-    shutil.copyfile(volume / HISTORY / version, tmp)
-    os.replace(tmp, volume / name)  # one rename: the app sees the old file or the new one
-    return volume / name
+    pair = paired_state(version)
+    names = [(m[1] + m[3], version)] + ([(STATE, pair)] if pair and (volume / HISTORY / pair).is_file() else [])
+    now = datetime.now(timezone.utc)  # one stamp: the files this restore replaces are kept as a pair too
+    for name, _ in names:
+        snapshot(volume, name, now=now)
+    for name, src in names:
+        tmp = volume / (name + ".part")
+        shutil.copyfile(volume / HISTORY / src, tmp)
+        os.replace(tmp, volume / name)  # one rename: the app sees the old file or the new one
+    return volume / names[0][0]
 
 
 # -- 3. freshness
@@ -152,16 +180,16 @@ def archive_audit(live: Path, days: int = 365, now: datetime | None = None) -> d
 
 
 def audit_alerts(audit_dir: Path, rest: list[str]) -> int:
-    """The app uploads <app>-audit-YYYYMMDD.jsonl; kb.audit_alerts reads audit-YYYYMMDD.jsonl in one folder.
-    Link the first into a temp folder under the second name and run the check there."""
+    """The app uploads <app>-audit-YYYYMMDD[-<start id>].jsonl; kb.audit_alerts reads audit-*.jsonl in one folder.
+    Link each uploaded file into a temp folder under a unique audit-<date>-<n>.jsonl name and run the check there."""
     from kb import audit_alerts as aa
     files = [p for p in Path(audit_dir).glob("*audit-*.jsonl") if AUDIT.fullmatch(p.name)]
     if not files:
         print(json.dumps({"error": "no audit files found", "dir": str(audit_dir)}))
         return 1  # fail closed: a running app always has today's file
     with tempfile.TemporaryDirectory() as tmp:
-        for p in files:
-            (Path(tmp) / ("audit-" + AUDIT.fullmatch(p.name)[1] + ".jsonl")).symlink_to(p.resolve())
+        for i, p in enumerate(sorted(files)):  # several files per day (one per app start, plus old-style names)
+            (Path(tmp) / f"audit-{AUDIT.fullmatch(p.name)[1]}-{i:04d}.jsonl").symlink_to(p.resolve())
         return aa.main(["--data", tmp, *rest])
 
 
@@ -190,8 +218,11 @@ def main(argv=None) -> int:
     if a.restore is not None:
         if a.restore:
             print("published", restore(a.volume, a.restore).name, "from", a.restore)
+            if (pair := paired_state(a.restore)):
+                kept = (a.volume / HISTORY / pair).is_file()
+                print(f"published {STATE} from {pair}" if kept else f"graph only: no {pair} was kept, so {STATE} is unchanged")
         else:
-            print(json.dumps({n: [p.name for p in versions(a.volume, n)] for n in ("graph.db", "vectors.db")}, indent=2))
+            print(json.dumps({n: [p.name for p in versions(a.volume, n)] for n in ("graph.db", STATE, "vectors.db")}, indent=2))
         return 0
     problems = stale(a.volume, a.max_age_hours)
     token = {}
