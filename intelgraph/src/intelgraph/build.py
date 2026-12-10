@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
-from . import audit, calls, cards, code, confluence, gitlog, history, imports, jira, link, owners, remote, stale, versions
+from . import audit, calls, cards, code, confluence, embed, gitlog, history, imports, jira, link, owners, remote, stale, versions
 from .store import Store, state_path
 
 OVERLAP = timedelta(days=1)  # ponytail: re-fetch a day of updates each run; Jira reads times in the user's timezone
@@ -221,6 +221,7 @@ def run(store: Store, a, cfg: dict | None = None, record: bool = True) -> dict:
     report["link"] = link.run(store, projects)
     report["stale"] = stale.run(store)
     report["cards"] = cards.build_all(store)
+    report["vectors"] = embed.build_vectors(store)
     if repos:
         acc = audit.run(store)
         acc["at"] = started

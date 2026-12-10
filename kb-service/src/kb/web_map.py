@@ -102,7 +102,7 @@ def register_map(app: FastAPI, handle, settings=None) -> None:
     @app.get("/map/")
     def page(request: Request):
         identity(request)
-        html = (STATIC / "index.html").read_text()
+        html = (STATIC / "index.html").read_text(encoding="utf-8")
         html = re.sub(r'(href|src)="/(app\.css|force-graph\.min\.js|panel\.js|app\.js)"', r'\1="/map/static/\2"', html)
         html = html.replace('<link rel="icon"', '<link rel="stylesheet" href="/map/static/override.css">\n<link rel="icon"', 1)
         html = html.replace('<div class="top-actions">', '<div class="top-actions"><a href="/">Console</a><a href="/settings">Settings</a>', 1)

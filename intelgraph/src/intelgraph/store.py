@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS edges (
 CREATE INDEX IF NOT EXISTS edges_dst ON edges (dst);
 CREATE INDEX IF NOT EXISTS edges_rel ON edges (rel);
 CREATE INDEX IF NOT EXISTS nodes_kind ON nodes (kind);
+CREATE TABLE IF NOT EXISTS vectors (id TEXT PRIMARY KEY, h TEXT NOT NULL, vec BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS cards (feature_id TEXT PRIMARY KEY, body TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 """
@@ -173,6 +174,18 @@ class Store:
             (label_weight, match, limit),
         )
         return [_row(r) for r in rows]
+
+    def vector_hashes(self) -> dict[str, str]:
+        return {r["id"]: r["h"] for r in self.db.execute("SELECT id, h FROM vectors")}
+
+    def put_vectors(self, rows: list[tuple[str, str, bytes]]) -> None:
+        self.db.executemany("INSERT OR REPLACE INTO vectors VALUES (?,?,?)", rows)
+
+    def drop_vectors(self, ids: list[str]) -> None:
+        self.db.executemany("DELETE FROM vectors WHERE id=?", [(i,) for i in ids])
+
+    def all_vectors(self) -> list[tuple[str, bytes]]:
+        return [(r["id"], r["vec"]) for r in self.db.execute("SELECT id, vec FROM vectors")]
 
     def set_card(self, feature_id: str, body: str) -> None:
         self.db.execute("INSERT OR REPLACE INTO cards VALUES (?,?)", (feature_id, body))

@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import threading
 import sqlite3
 from array import array
 from collections import OrderedDict
@@ -80,6 +81,11 @@ def _vector_db() -> sqlite3.Connection | None:
     return db
 
 
+# One lock for the shared vector file connection, the passage cache and the page index: requests run in worker threads.
+# ponytail: embedding runs under it too (one batch at a time); split the compute out if embedding becomes the bottleneck.
+_LOCK = threading.RLock()
+
+
 def _key(text: str) -> bytes:
     return hashlib.sha256(text.encode()).digest()
 
@@ -90,16 +96,22 @@ def map_passages(page_texts: dict[str, list[str]]) -> None:
     db = _vector_db()
     if db is None:
         return
-    for page, texts in page_texts.items():
-        db.execute("DELETE FROM passage WHERE page = ?", (page,))
-        db.executemany("INSERT OR IGNORE INTO passage VALUES (?, ?)", [(_key(t), page) for t in texts])
-    db.commit()
+    with _LOCK:
+        for page, texts in page_texts.items():
+            db.execute("DELETE FROM passage WHERE page = ?", (page,))
+            db.executemany("INSERT OR IGNORE INTO passage VALUES (?, ?)", [(_key(t), page) for t in texts])
+        db.commit()
 
 
 _page_index: list = [None, None]  # [stamp of the passage table, (matrix, page means, page starts, page ids)]
 
 
 def _pages_by_vector():
+    with _LOCK:
+        return _pages_by_vector_locked()
+
+
+def _pages_by_vector_locked():
     db = _vector_db()
     if db is None:
         return None
@@ -138,6 +150,11 @@ def nearest_pages(question: str, n: int = 30) -> list[str]:
 
 
 def embed_passages(texts: list[str]) -> list[list[float]]:
+    with _LOCK:
+        return _embed_passages(texts)
+
+
+def _embed_passages(texts: list[str]) -> list[list[float]]:
     keys = [_key(t) for t in texts]
     todo = {k: t for k, t in zip(keys, texts) if k not in _vectors}
     db = _vector_db()

@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import os
 import re
+from functools import lru_cache
 
 import httpx
 
@@ -52,10 +53,15 @@ def chat(system: str, user: str, max_tokens: int = 400) -> str:
     return _ollama_chat(system, user, max_tokens)
 
 
-def _databricks_chat(endpoint: str, system: str, user: str, max_tokens: int) -> str:
+@lru_cache(maxsize=1)
+def _workspace():  # one client: building one per call re-reads the profile and re-authenticates every time
     from databricks.sdk import WorkspaceClient
+    return WorkspaceClient()
+
+
+def _databricks_chat(endpoint: str, system: str, user: str, max_tokens: int) -> str:
     from databricks.sdk.service.serving import ChatMessage, ChatMessageRole
-    r = WorkspaceClient().serving_endpoints.query(
+    r = _workspace().serving_endpoints.query(
         name=endpoint, temperature=0, max_tokens=max_tokens,
         messages=[ChatMessage(role=ChatMessageRole.SYSTEM, content=system), ChatMessage(role=ChatMessageRole.USER, content=user)])
     if r.usage:

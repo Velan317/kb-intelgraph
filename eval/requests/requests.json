@@ -1,0 +1,650 @@
+{
+ "note": "Fictional requests over eval/orbit/pages.json + eval/requests/pages_extra.json. A group entry 'product:X' in must_not_pages stands for every page of product X listed in 'products'. Each inner list of 'related' is any-of; every inner list must be matched.",
+ "products": {
+  "Lumen Scan": [
+   "Lumen Scan: Image and File Upload Design",
+   "Lumen Scan: Batch Upload Limits and Storage"
+  ],
+  "Stockroom": [
+   "Add Supplier Feature",
+   "Add User Feature",
+   "Add Asset Model Feature",
+   "Stockroom: Low-Stock Alerts and Notifications"
+  ],
+  "Tally Expenses": [
+   "Tally Expenses: Receipt Handling"
+  ],
+  "Pactline": [
+   "Pactline: Contract Templates"
+  ]
+ },
+ "requests": [
+  {
+   "id": "R01",
+   "request": "How many times will Orbit Notify try to send a message before giving up?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Delivery Retry Policy"
+   ]
+  },
+  {
+   "id": "R02",
+   "request": "How many SMS messages per minute may a tenant send?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Tenant Rate Limiting"
+   ]
+  },
+  {
+   "id": "R03",
+   "request": "What happens when a template variable is missing?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Message Template Rendering"
+   ]
+  },
+  {
+   "id": "R04",
+   "request": "During which hours at night are push notifications held back?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Quiet Hours"
+   ]
+  },
+  {
+   "id": "R05",
+   "request": "How old can a provider callback be before we refuse it?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Provider Webhook Signature Verification"
+   ]
+  },
+  {
+   "id": "R06",
+   "request": "What command replays failed messages after a provider outage?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Runbook: Dead-Letter Queue Alerts"
+   ]
+  },
+  {
+   "id": "R07",
+   "request": "For how many minutes does the dispatcher suppress a duplicate with the same Idempotency-Key?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Release Notes 1.4"
+   ]
+  },
+  {
+   "id": "R08",
+   "request": "How long is the rendered message body kept?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Data Retention for Delivery Records"
+   ]
+  },
+  {
+   "id": "R09",
+   "request": "Why did the team reject counting messages per calendar minute?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "ADR-003: Token Bucket for Rate Limiting"
+   ]
+  },
+  {
+   "id": "R10",
+   "request": "Which SMS provider does Orbit Notify use?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Orbit Notify Service Overview"
+   ]
+  },
+  {
+   "id": "R11",
+   "request": "What is the maximum attachment size for Orbit Notify emails?",
+   "kind": "doc_question",
+   "expect": "refuse",
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "R12",
+   "request": "Which WhatsApp provider does Orbit Notify use?",
+   "kind": "doc_question",
+   "expect": "refuse",
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "R13",
+   "request": "What is the monthly cost per tenant of Orbit Notify?",
+   "kind": "doc_question",
+   "expect": "refuse",
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "R14",
+   "request": "What is the value of the orbit_webhook_pool_size setting?",
+   "kind": "doc_question",
+   "expect": "refuse",
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "R15",
+   "request": "Who is the chief executive of the company that owns Orbit Notify?",
+   "kind": "doc_question",
+   "expect": "refuse",
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "R16",
+   "request": "i want to add a upload feature my orbit notify",
+   "kind": "dev_request",
+   "expect": "refuse",
+   "must_not_pages": [
+    "product:Lumen Scan"
+   ]
+  },
+  {
+   "id": "R17",
+   "request": "i want to add a upload feature my notify service",
+   "kind": "dev_request",
+   "expect": "refuse",
+   "must_not_pages": [
+    "product:Lumen Scan"
+   ]
+  },
+  {
+   "id": "R18",
+   "request": "i want to add a upload feature to my notifier",
+   "kind": "dev_request",
+   "expect": "refuse",
+   "must_not_pages": [
+    "product:Lumen Scan"
+   ]
+  },
+  {
+   "id": "R19",
+   "request": "i want to add a upload feature my orbit notify service",
+   "kind": "dev_request",
+   "expect": "refuse",
+   "must_not_pages": [
+    "product:Lumen Scan"
+   ]
+  },
+  {
+   "id": "R20",
+   "request": "add a file upload api to orbit notify",
+   "kind": "dev_request",
+   "expect": "refuse",
+   "must_not_pages": [
+    "product:Lumen Scan"
+   ]
+  },
+  {
+   "id": "R21",
+   "request": "i want to let people upload attachments to orbit notify emails",
+   "kind": "dev_request",
+   "expect": "refuse",
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Tally Expenses"
+   ]
+  },
+  {
+   "id": "R22",
+   "request": "i want to add a add user feature to orbit notify",
+   "kind": "dev_request",
+   "expect": "refuse",
+   "must_not_pages": [
+    "product:Stockroom"
+   ]
+  },
+  {
+   "id": "R23",
+   "request": "i want to add a supplier feature to orbit notify",
+   "kind": "dev_request",
+   "expect": "refuse",
+   "must_not_pages": [
+    "product:Stockroom"
+   ]
+  },
+  {
+   "id": "R24",
+   "request": "i want to add a retry feature to orbit notify",
+   "kind": "dev_request",
+   "expect": "answer",
+   "pages": [
+    "Delivery Retry Policy"
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan"
+   ],
+   "related": [
+    [
+     "orbit/retry.py"
+    ],
+    [
+     "ORB-3",
+     "Retry queue with exponential"
+    ]
+   ]
+  },
+  {
+   "id": "R25",
+   "request": "i want to add a delivery receipts feature to orbit notify",
+   "kind": "dev_request",
+   "expect": "answer",
+   "pages": [
+    "Provider Webhook Signature Verification",
+    "Data Retention for Delivery Records",
+    "Orbit Notify Service Overview"
+   ],
+   "must_not_pages": [
+    "product:Tally Expenses"
+   ],
+   "related": [
+    [
+     "orbit/webhooks.py"
+    ],
+    [
+     "ORB-6",
+     "Verify provider webhook signatures"
+    ]
+   ]
+  },
+  {
+   "id": "R26",
+   "request": "add a template feature to orbit notify",
+   "kind": "dev_request",
+   "expect": "answer",
+   "pages": [
+    "Message Template Rendering"
+   ],
+   "must_not_pages": [
+    "product:Pactline"
+   ],
+   "related": [
+    [
+     "orbit/templates.py"
+    ],
+    [
+     "ORB-2",
+     "Template rendering rejects"
+    ]
+   ]
+  },
+  {
+   "id": "R27",
+   "request": "i want to add escalation to orbit notify",
+   "kind": "dev_request",
+   "expect": "answer",
+   "pages": [
+    "Escalation of Unacknowledged Urgent Messages (generated from code)",
+    "Escalation Policy v2 FINAL (copy) (2)",
+    "escalation stuff (OLD?? check w/ platform lead)",
+    "Notes 12/03 sync"
+   ],
+   "must_not_pages": [],
+   "related": [
+    [
+     "orbit/escalation.py"
+    ],
+    [
+     "ORB-10",
+     "Escalate unacknowledged urgent"
+    ]
+   ]
+  },
+  {
+   "id": "R28",
+   "request": "i want to add a rate limit feature to orbit notify",
+   "kind": "dev_request",
+   "expect": "answer",
+   "pages": [
+    "Tenant Rate Limiting",
+    "ADR-003: Token Bucket for Rate Limiting"
+   ],
+   "must_not_pages": [
+    "product:Stockroom"
+   ],
+   "related": [
+    [
+     "orbit/ratelimit.py"
+    ],
+    [
+     "ORB-4",
+     "Per-tenant rate limiter"
+    ]
+   ]
+  },
+  {
+   "id": "R29",
+   "request": "add quiet hours for push to orbit notify",
+   "kind": "dev_request",
+   "expect": "answer",
+   "pages": [
+    "Quiet Hours"
+   ],
+   "must_not_pages": [
+    "product:Stockroom"
+   ],
+   "related": [
+    [
+     "orbit/quiet_hours.py"
+    ],
+    [
+     "ORB-5",
+     "Quiet hours for SMS and push"
+    ]
+   ]
+  },
+  {
+   "id": "R30",
+   "request": "i want to change the retry ceiling in orbit notify from 8 minutes to 10",
+   "kind": "dev_request",
+   "expect": "answer",
+   "pages": [
+    "Delivery Retry Policy"
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan"
+   ],
+   "related": [
+    [
+     "orbit/retry.py"
+    ]
+   ]
+  },
+  {
+   "id": "R31",
+   "request": "wat is the retry polcy for orbit notfy, how many attempts",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Delivery Retry Policy"
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "R32",
+   "request": "how many sms can a tennant send per minite",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Tenant Rate Limiting"
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "R33",
+   "request": "whats the quite hours rule for push",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Quiet Hours"
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "R34",
+   "request": "How big can an uploaded file be in Lumen Scan?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Lumen Scan: Image and File Upload Design",
+    "Lumen Scan: Batch Upload Limits and Storage"
+   ],
+   "must_not_pages": [
+    "product:Orbit Notify"
+   ]
+  },
+  {
+   "id": "R35",
+   "request": "What does Lumen Scan do when an upload fails halfway?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Lumen Scan: Image and File Upload Design"
+   ],
+   "must_not_pages": [
+    "product:Orbit Notify"
+   ]
+  },
+  {
+   "id": "R36",
+   "request": "Which fields are required in the Add Supplier Feature?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Add Supplier Feature"
+   ],
+   "must_not_pages": [
+    "product:Orbit Notify"
+   ]
+  },
+  {
+   "id": "R37",
+   "request": "Which roles can an administrator give a new user in Stockroom?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Add User Feature"
+   ],
+   "must_not_pages": [
+    "product:Orbit Notify"
+   ]
+  },
+  {
+   "id": "R38",
+   "request": "How long does Tally Expenses keep receipts?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Tally Expenses: Receipt Handling"
+   ],
+   "must_not_pages": [
+    "product:Orbit Notify"
+   ]
+  },
+  {
+   "id": "R39",
+   "request": "Who has to approve a Pactline contract template?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Pactline: Contract Templates"
+   ],
+   "must_not_pages": [
+    "product:Orbit Notify"
+   ]
+  },
+  {
+   "id": "R40",
+   "request": "what time does the nightly purge run",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Data Retention for Delivery Records"
+   ]
+  },
+  {
+   "id": "R41",
+   "request": "which header carries the callback signature",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Provider Webhook Signature Verification"
+   ]
+  },
+  {
+   "id": "R42",
+   "request": "how long is the idempotency key window",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Release Notes 1.4"
+   ]
+  },
+  {
+   "id": "R43",
+   "request": "where is retry handled",
+   "kind": "locate",
+   "expect": "answer",
+   "pages": [
+    "Delivery Retry Policy"
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ],
+   "related": [
+    [
+     "orbit/retry.py"
+    ]
+   ]
+  },
+  {
+   "id": "R44",
+   "request": "where do we verify webhook signatures",
+   "kind": "locate",
+   "expect": "answer",
+   "pages": [
+    "Provider Webhook Signature Verification"
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ],
+   "related": [
+    [
+     "orbit/webhooks.py"
+    ]
+   ]
+  },
+  {
+   "id": "R45",
+   "request": "which ticket covers the rate limiter",
+   "kind": "locate",
+   "expect": "answer",
+   "pages": [
+    "Tenant Rate Limiting"
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ],
+   "related": [
+    [
+     "ORB-4",
+     "Per-tenant rate limiter"
+    ]
+   ]
+  },
+  {
+   "id": "R46",
+   "request": "where is duplicate suppression done",
+   "kind": "locate",
+   "expect": "answer",
+   "pages": [
+    "Release Notes 1.4"
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ],
+   "related": [
+    [
+     "orbit/dispatcher.py"
+    ],
+    [
+     "ORB-8",
+     "Duplicate suppression"
+    ]
+   ]
+  },
+  {
+   "id": "R47",
+   "request": "where is upload handled in orbit notify",
+   "kind": "locate",
+   "expect": "refuse",
+   "must_not_pages": [
+    "product:Lumen Scan"
+   ]
+  },
+  {
+   "id": "R48",
+   "request": "it doesnt work",
+   "kind": "vague",
+   "expect": "clarify"
+  },
+  {
+   "id": "R49",
+   "request": "fix it",
+   "kind": "vague",
+   "expect": "clarify"
+  },
+  {
+   "id": "R50",
+   "request": "add a feature",
+   "kind": "vague",
+   "expect": "clarify"
+  }
+ ]
+}

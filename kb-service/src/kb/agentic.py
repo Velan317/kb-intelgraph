@@ -25,6 +25,7 @@ from typing import Callable
 
 from kb import generation
 from kb.agent_kb_layer import AgentKBLayer, KBContext
+from kb.question import Analysis
 
 MAX_EXTRA = 2
 # A retry is a second draw at the evidence gate, so it has to clear a higher bar than the first read.
@@ -60,13 +61,15 @@ async def read(layer: AgentKBLayer, agent_cert, user: str, question: str, previo
     first = ctx = await layer.read(agent_cert, user, question, previous=previous, files=files)
     passes = [{"query": question, "status": ctx.status, "reason": ctx.refusal_reason}]
     seen, tried = list(ctx.seen), [question]
+    known = Analysis(" ".join(ctx.subject_terms) or None, ctx.topic, ctx.kind, tuple(ctx.subject_terms))  # asked of the model once, not per pass
     for _ in range(extra_passes()):
-        if not ctx.thin_evidence:
+        # A development or locating request whose subject the graph already answered wants the lists, not another page.
+        if not ctx.thin_evidence or (ctx.kind in ("dev_request", "locate") and ctx.graph_hit):
             break
         query = await asyncio.to_thread(_rewrite, chat, question, seen, tried)
         if not query or query.lower() in (q.lower() for q in tried):
             break  # nothing new to search for
-        ctx = await layer.read(agent_cert, user, question, previous=previous, files=files, search_query=query)
+        ctx = await layer.read(agent_cert, user, question, previous=previous, files=files, search_query=query, analysis=known)
         best = max((s.relevance or 0.0 for s in ctx.sources), default=0.0)
         if ctx.status == "ok" and best < RETRY_GATE:
             passes.append({"query": query, "status": "refused", "reason": f"retry bar: best passage relevance {best:.2f} < {RETRY_GATE}"})
