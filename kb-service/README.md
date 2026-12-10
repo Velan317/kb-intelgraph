@@ -32,7 +32,7 @@ Nine pipeline stages (M1–M9, numbered after the architecture diagram this was 
 
 **Accuracy:** no figures are quoted in this README. Results are in `eval/` in this repository (open observations in `eval/orbit/OBSERVATIONS.md`).
 
-**Test suite:** run `cd kb-service && pytest` (the suite grows; 273 passed on 2026-11-30 and the run on a fresh checkout is the authority). If ClamAV is installed its daemon `clamd` must be running, or the run stops with a message; the model tests download about 150 MB of local models once unless `KB_EMBEDDING_BACKEND=hash` is set. Every module has a runnable self-check in addition to its test file.
+**Test suite:** run `cd kb-service && pytest` (the suite grows; 592 passed and 2 skipped on 2026-12-10, and the run on a fresh checkout is the authority). If ClamAV is installed its daemon `clamd` must be running, or the run stops with a message; the model tests download about 150 MB of local models once unless `KB_EMBEDDING_BACKEND=hash` is set. Every module has a runnable self-check in addition to its test file.
 
 **What would make a manager nervous, said plainly:** the Databricks side has run only as an app in a dev workspace; a console question answered end to end there, a graph build started from the Settings page with real tokens, and a run of the refresh job have not been seen. Accuracy has been measured only on a lab knowledge base, not on real company content. "Runs on a laptop and in a dev workspace" and "runs in production against real documents" are two different claims, and only the first is true today.
 
@@ -129,6 +129,8 @@ src/kb/
 │   dlp_scan.py, prompt_injection_scan.py       M2's individual threat checks
 ├── understanding.py, organization.py,
 │   embedding_storage.py, retrieval.py          M4-M7
+├── question.py, request_kinds.py                What a request is about; one answer shape per kind
+├── agentic.py                                   Opt-in retry of a thin-evidence refusal
 ├── dependency_cascade.py, response_cache.py    M9 governance pieces
 ├── audit_log.py                                Tamper-evident logging, used everywhere
 ├── zerotrust/                                   The security gateway (§5)
@@ -202,6 +204,14 @@ agent's answer against that same context. Requests are HMAC-signed and accepted 
 an `X-KB-Nonce` header. Full request/response contract, settings and deploy steps:
 [`deploy/databricks/README.md`](deploy/databricks/README.md). Tests: `tests/test_service.py`.
 
+## What a request is about, and the answer shape
+
+`src/kb/question.py` analyses every request into a subject (the product, system or agent it concerns, or none), a topic and a kind: `doc_question`, `dev_request`, `locate` or `vague`. Rules run first and need no model. Only when `KB_LLM` is set, one short call may refine the result, inside limits: it cannot add a subject the request does not say, and only the rules can call a request vague. When a subject is named, pages that are not about it are set aside before ranking, and one page can supply at most 3 of the passages when another page also has strong ones. Code, commits, pull requests and ticket titles from the graph join the pages as short evidence passages (`intelgraph_fetch.py`); on a deployed app a source closed on the Settings page contributes no ticket, and code and commits are always visible, as on the map.
+
+`src/kb/request_kinds.py` gives each kind its own answer shape, built from the graph by code, never by a model. A development request leads with the existing code, commits and tickets, then what a change would touch and who worked on it; a locating question lists files and functions; a vague request gets a clarifying question with choices. `/api/read` returns these beside the sealed context, not inside it: `related` (code, changes, issues), `touches` and `owners` (development requests), and `clarify`. The seal and `/api/guard` do not cover them. Field detail: `deploy/databricks/README.md`. Tests: `tests/test_question.py`, `tests/test_request_kinds.py` (and the scored set in `eval/requests/`).
+
+Known limit: a question that names no product, when two products cover the topic, can be answered from the wrong product's page.
+
 ## Agentic search (opt-in)
 
 `src/kb/agentic.py`: a capped retry loop around `layer.read`. If the first read finds enough evidence it is returned
@@ -217,7 +227,8 @@ ctx, passes = await agentic.read(layer, agent_cert, user, question)   # passes: 
 ```
 
 Turn it on: set `KB_LLM=databricks:<serving endpoint>` and, through the service, send `"agentic": true` on
-`/api/read`. Without a model the service does one pass and says so. Tests: `tests/test_agentic.py`.
+`/api/read`, or tick "Retry search on thin evidence" in the console. It is never on by default. A development or
+locating request whose subject the graph already answered is not retried. Without a model the service does one pass and says so. Tests: `tests/test_agentic.py`.
 
 ## Documentation from code (on demand)
 

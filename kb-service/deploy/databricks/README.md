@@ -58,10 +58,15 @@ settings folder. Each instance re-reads it every 10 seconds. This part has only 
 
 | Response field | |
 |---|---|
-| `context` | `status` (`ok` or `refused`), `sources` (`label` S1..Sn, `title`, `url`, `text`, `relevance`), `refusal_reason`, `withheld`, `masked`, `page_versions`, `question`, `seen`, `thin_evidence`, `set_aside` (outdated-looking pages passed over because a better page also answered: `title`, `reasons`, `in_favour_of`), `trust_note` (set when the only evidence is a page that looks outdated). Each source also carries `trust` (`trusted`, `normal`, `doubtful`) |
+| `context` | `status` (`ok` or `refused`), `sources` (`label` S1..Sn, `title`, `url`, `text`, `relevance`), `refusal_reason`, `withheld`, `masked`, `page_versions`, `question`, `seen`, `thin_evidence`, `set_aside` (outdated-looking pages passed over because a better page also answered: `title`, `reasons`, `in_favour_of`), `trust_note` (set when the only evidence is a page that looks outdated), `subject_terms`, `topic` and `kind` (what the request is about: `doc_question`, `dev_request`, `locate` or `vague`), `graph_hit` (code, commits or tickets from the graph were among the passages). Each source also carries `trust` (`trusted`, `normal`, `doubtful`) and `on_subject`. A source can be a code excerpt, a commit or pull request, or a ticket from the graph (no `url`) as well as a page |
 | `context_sig` | HMAC over exactly the `context` returned. Pass both back to `/api/guard` unchanged |
+| `related` | outside the seal, only when a graph file exists: `code`, `changes` (commits and pull requests) and `issues` (tickets) that match the request, each with a few fields (`label`, `repo`, `file`, `line`, `kind`, `date`, `author`, `tickets`, `files`, `key`, `status`, `type`, `why`, `reasons`, and an https `url`). Under the same visibility rule as the map: on a deployed app a closed Jira or Confluence source shows no ticket |
+| `touches`, `owners` | outside the seal, development requests only: what a change would reach (`dependents`, `files`, `features`, with the rest counted) and up to 5 people recorded on the matching files |
+| `clarify` | outside the seal, when a request is too broad to answer or names no product and the passages come from two or more products: `question` and up to 5 `choices` (`subject`, `label`, `detail`). To act on one, read again with ` (subject: <subject>)` added to the question |
 | `agentic` | only when the request asked for it: `true`, or `"unavailable: no model configured"` / `"unavailable: model call failed"` (the read still succeeds, as one pass) |
 | `passes` | only when the request asked for it: one `{"query", "status", "reason"}` per read, the first with the request itself |
+
+`context_sig` covers `context` only. `related`, `touches`, `owners`, `clarify`, `agentic` and `passes` are not signed, `/api/guard` does not read them, and an agent that ignores them behaves as before.
 
 Errors: 403 (caller, signature, replay, or the agent's policy denies the read), 401 `{"error": "sign_in_required"}`
 (the user's Atlassian token is missing or expired).
@@ -81,7 +86,7 @@ the evidence gate and the answer guard still judge the request as the user wrote
 must clear a higher relevance bar than the first read.
 
 **Never retried:** an access denial; a read where a scan withheld any page or attached file; a refusal because the
-setting the request names is on no cleared passage; any refusal that is not thin evidence (for example an agent
+setting the request names is on no cleared passage; a development or locating request whose subject the graph already answered with code, commits or tickets; any refusal that is not thin evidence (for example an agent
 whose profile needs a page title to match); a rewrite that is empty or repeats an earlier query.
 
 **Cost:** nothing on a read that succeeds first time. Each retry is one short model call (a query of at most
@@ -96,7 +101,7 @@ With `KB_RERANKER=llm:<endpoint>` every pass also pays the model re-rank. Every 
    resource grants the app `CAN_QUERY` on that serving endpoint. In the dev target deployed on 2026-12-02 both
    are active. `GET /api/health` shows `"agentic": true` when `KB_LLM` is set. To run without a model, remove the
    `KB_LLM` and `KB_RERANKER` entries and the `kb-llm` resource, then deploy.
-2. Caller: send `"agentic": true` on the reads that should retry.
+2. Caller: send `"agentic": true` on the reads that should retry (in the console: the checkbox "Retry search on thin evidence"). It is never on by default.
 
 `KB_RERANKER=llm:<endpoint>` is a separate switch on the same resource: the model scores passages on every read
 (the local re-ranker stays as fallback and tie-break). It is not needed for agentic search.
@@ -263,8 +268,9 @@ Checked on 2026-11-30 with the installed CLI: `databricks bundle validate -t dev
 
 | Check | Result |
 |---|---|
-| KB tests (`pytest tests`, hash embeddings), 2026-11-30, on Python 3.12 and on Python 3.11 | 273 pass on each (the suite has grown since; run it for the current count) |
-| intelgraph tests on Python 3.11, installed from the wheel | 45 pass |
+| KB tests (`pytest`, in `kb-service`), 2026-12-10, Python 3.12, developer machine | 592 passed, 2 skipped (on 2026-11-30 the suite had 273 tests and passed on Python 3.12 and 3.11; it has grown since) |
+| intelgraph tests (`pytest`, in `intelgraph`), 2026-12-10, Python 3.12, developer machine | 76 passed (45 on 2026-11-30, Python 3.11, installed from the wheel) |
+| Answer regression (`eval/regression/test_answers.py`), 2026-12-10 | 15 passed |
 | App run as Apps runs it (bundle folder, `app.yaml` command, platform env vars) | health OK; unknown caller / bad signature → 403; user without Atlassian token → 401 `sign_in_required` in 2.8 s (no hang) |
 | Retrieval, latency, memory, fallback (verify suite) | 11/11 |
 
