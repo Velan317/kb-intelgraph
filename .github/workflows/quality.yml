@@ -2,7 +2,7 @@ name: quality
 # Weekly check of answer quality with the REAL local re-ranking model, on the fictional sample requests in eval/requests.
 # Not on every push: it downloads a model and is slower than the unit tests. Run it by hand from the Actions tab too.
 # It cannot use the hosted model (no Databricks credentials in CI), so the hosted-model mode is run by hand; see eval/requests/README.md.
-# Threshold: the pass rate of the real model on the working tree when this was written was 36/50 (72%); 66% leaves a little margin. Not yet run in GitHub Actions.
+# Threshold: 90%. The real model scored 47/50 (94%) on 2026-12-10. Not yet run in GitHub Actions.
 on:
   schedule:
     - cron: "17 5 * * 1"  # Mondays 05:17 UTC

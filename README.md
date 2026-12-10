@@ -1,13 +1,13 @@
 # kb-intelgraph
 
-kb-intelgraph answers questions from a team's Confluence pages for people and for AI agents. It does not copy the pages into a search index: it uses a graph of code, tickets and pages to pick a few pages, reads them live under the asking person's own Confluence sign-in, and shows the passages it used. It checks every sentence of the answer against those passages, and it refuses when the pages do not hold the answer.
+kb-intelgraph answers questions from a team's Confluence pages for people and for AI agents. It does not copy the pages into a search index: it uses a graph of code, tickets and pages to pick a few pages, reads them live under the asking person's own Confluence sign-in, and shows the passages it used. It works out what each request is about (a documentation question, a development request, a "where is it" question, or too vague) and shows matching code, commits and tickets from the graph beside the pages. It checks every sentence of the answer against those passages, and it refuses when the pages do not hold the answer.
 
 ```
  build time (hourly job, or "Build" on the Settings page)
    GitHub  Jira  Confluence --> intelgraph build --> graph.db  --+
                     pages  --> pre-embed (passages) -> vectors.db +--> read by the service
  question time                                                   |
-   question --> authorise --> pick pages (graph + meaning + keywords)
+   question --> authorise --> what is it about (subject, kind) --> pick pages (graph + meaning + keywords)
             --> fetch live from Confluence as the user --> scan --> rank + evidence gate
             --> page trust --> model writes an answer --> answer guard --> audit log
             --> checked answer with sources, or a refusal with the reason
@@ -33,7 +33,7 @@ Two recordings, both without sound:
 | `kb-service/` | The service: a FastAPI app with the question console (`/`), the graph map (`/map`), the Settings page (`/settings`) and the signed agent API (`/api/read`, `/api/guard`, `/api/health`). Deploys as a Databricks App from `kb-service/deploy/databricks/`. |
 | `intelgraph/` | Builds one SQLite graph of code, Jira tickets and Confluence pages, and serves its own map with one window per repository. |
 | `orbit-notify/` | A small fictional repository used as sample data. |
-| `eval/` | Question sets, checkers, recorded results and `eval/orbit/OBSERVATIONS.md` (what was measured and what is open). |
+| `eval/` | Question sets, checkers, recorded results and `eval/orbit/OBSERVATIONS.md` (what was measured and what is open). `eval/requests/` is a scored set of 50 fictional requests (see its README). |
 | `docs/` | `HOW_TO_USE.md` (task guide) and `solution.html` (the full solution document, functional and technical). |
 | `demo.sh` | The one-command local demo. |
 
@@ -51,7 +51,7 @@ cd .. && python3.12 -m venv .venv/graph && .venv/graph/bin/pip install -e "./int
 cd intelgraph && ../.venv/graph/bin/python -m pytest
 ```
 
-In an activated environment these are `cd kb-service && pytest` and `cd intelgraph && pytest`. If ClamAV is installed on your machine its daemon must be running for the service tests, or the run stops with a message that says how to start it or how to run without it. `.github/workflows/tests.yml` runs the same two commands in CI; it skips `tests/test_reranking.py` because that test downloads models.
+In an activated environment these are `cd kb-service && pytest` and `cd intelgraph && pytest`. If ClamAV is installed on your machine its daemon must be running for the service tests, or the run stops with a message that says how to start it or how to run without it. `.github/workflows/tests.yml` runs the same two commands in CI; it skips `tests/test_reranking.py` because that test downloads models. `.github/workflows/quality.yml` scores the 50 requests in `eval/requests/` weekly with the local re-ranker and fails below 90% (or on any answer from another product's page); it has not been run in GitHub Actions yet.
 
 ## Guides
 
@@ -70,18 +70,21 @@ Proven (seen working):
 - On the same workspace (2026-12-07), from the Settings page of the deployed app with a real Atlassian API token: the sources were saved, "Test connection" passed for Confluence and Jira, and "Build" ran the job `kb-refresh`. Its graph step read one Confluence space and one Jira query live and the app then served the new graph. Its second step (`pre_embed`) failed; see below.
 - On the same workspace (2026-12-08): a real build removed 14 pages that no longer existed on the site; the map hid every page and ticket title by default; the `kb-refresh` run ended in success with the vector step skipped (no `KB_PREEMBED_TOKEN`); dated copies of the graph and its state file were kept on the volume; the hourly checks job `kb-ops` ran once and passed; each app start wrote its own audit file; the agent off-switch worked through Settings.
 - In GitHub Actions (2026-12-08): the tests with the answer regression check, and the dependency and code scans.
+- Tests on a developer machine (2026-12-10): service 592 passed, 2 skipped; graph builder 76 passed; answer regression 15 passed.
+- The scored request set `eval/requests/` (2026-12-10, 50 fictional requests, run through the real service code): word-overlap stand-in 49/50, local re-ranker 47/50, hosted re-ranker through the signed `/api/read` 49/50, hosted model that also writes and guards the answer 50/50. The rules were tuned on this same set, so these figures are optimistic; they show the mechanisms work, not what another knowledge base will score. Before the changes the same set scored 32/50, 29/50 and 33/50 on the first three modes.
 - A local Locust load test (2026-12-08, one process, sample pages, no model): no errors at 1 to 100 concurrent agents, about 4 reads a second. See `eval/load/README.md` for the conditions.
 - The agent flow end to end on a local instance with a hosted model (2026-12-07, sample pages from a file): a signed `/api/read`, the caller's model writing an answer from the returned sources, then a signed `/api/guard`. Three answerable questions kept their answers, a sentence invented and added to each was removed, and an unanswerable question was refused.
 - Measured on a lab knowledge base of 914 pages, on a blind set scored once: the right evidence reached the answer step for 39 of 40 answerable questions, 33 of 40 final answers were correct, and all 10 unanswerable questions were refused. See `docs/solution.html` for the conditions and limits.
 
 Not yet proven:
 
-- A console question answered end to end on Databricks. The one attempt (2026-12-07) stopped at Atlassian: the organisation's admin restricts which domains may receive a Confluence sign-in, and the app's domain was not on the list. An admin of the Atlassian organisation must allow it.
+- A console question answered end to end on Databricks, so a hosted-model answer from a deployed app has not been verified (the 50/50 above was run from a developer machine against a hosted endpoint). The one attempt (2026-12-07) stopped at Atlassian: the organisation's admin restricts which domains may receive a Confluence sign-in, and the app's domain was not on the list. An admin of the Atlassian organisation must allow it.
 - Search vectors refreshed on Databricks. The `pre_embed` step needs the secret `KB_PREEMBED_TOKEN` (a Confluence sign-in); without it the step skips, so pages added by a build have no search vectors yet. In a development target the job's schedule is paused.
 - On the workspace: opening a source's titles on the map, a rollback with `kb-rollback`, per-agent keys, and the request limits under a real agent. These are tested locally only.
 - A signed agent call on Databricks from a real agent's service principal, and a graph build that includes a GitHub repository started from the Settings page.
 - Accuracy on real company content. Nothing has been measured on any.
 - Telling apart two pages that both look clean but disagree.
+- A question that names no product, when two products cover the topic: it can be answered from the wrong product's page. The scored set has one such case with the stand-in ranker.
 - Mapping of pull requests: no GitHub repository with pull requests has been built into a graph.
 
 Client documents, credentials, logs, databases and model files are not part of this repository.
