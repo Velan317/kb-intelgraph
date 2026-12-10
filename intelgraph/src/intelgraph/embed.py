@@ -95,7 +95,7 @@ def build_vectors(store, embed: Callable | None = None, batch: int = 128) -> dic
         if (t := findable_text(n)):
             want[n["id"]] = t
     have = store.vector_hashes()
-    h = lambda t: hashlib.sha1(f"{MODEL}\0{t}".encode()).hexdigest()[:16]  # noqa: E731
+    h = lambda t: hashlib.sha256(f"{MODEL}\0{t}".encode()).hexdigest()[:16]  # noqa: E731
     todo = [i for i, t in want.items() if have.get(i) != h(t)]
     gone = [i for i in have if i not in want]
     dim = 0
