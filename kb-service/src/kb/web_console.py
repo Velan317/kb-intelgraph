@@ -23,11 +23,12 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from mcp.shared.auth import AuthorizationCodeResult
 
-from kb import agentic, generation
+from kb import agentic, generation, request_kinds as rk
 from kb.confluence_connector import SIGN_IN, narrow_scope
+from kb.question import fields_problem, on_subject
 from kb.web_map import identity
 
 log = logging.getLogger("kb.console")
@@ -50,8 +51,6 @@ class Pending:
 
 
 def register_console(app: FastAPI, cfg, layer, audit, cert, handle) -> None:
-    from intelgraph import query
-    from intelgraph.locate import locate
     tokens = cfg.data / "console-tokens"
     tokens.mkdir(mode=0o700, parents=True, exist_ok=True)
     tokens.chmod(0o700)
@@ -114,6 +113,10 @@ def register_console(app: FastAPI, cfg, layer, audit, cert, handle) -> None:
         if not task.cancelled() and task.exception():
             log.info("read behind a sign-in ended: %s", type(task.exception()).__name__)  # type only: never the message
 
+    @app.get("/favicon.ico", include_in_schema=False)
+    def favicon():  # no icon: an empty answer keeps every page's browser console clean
+        return Response(status_code=204)
+
     @app.get("/")
     @app.get("/console")
     def page():
@@ -136,11 +139,12 @@ def register_console(app: FastAPI, cfg, layer, audit, cert, handle) -> None:
         who = posted(request)
         try:
             req = await request.json()
-            question, agentic_on = str(req["question"]).strip(), bool(req.get("agentic"))
-        except (ValueError, KeyError, TypeError):
+            assert isinstance(req, dict)
+        except (ValueError, AssertionError):
             raise HTTPException(400, "send {question, agentic}")
-        if not 0 < len(question) <= 2000:
-            raise HTTPException(400, "question must be 1-2000 characters")
+        if problem := fields_problem(req, 2000, words=True):
+            raise HTTPException(400, problem)
+        question, previous, agentic_on = req["question"].strip(), req.get("previous"), req.get("agentic", False)
         from kb.zerotrust.gateway import AccessDenied
         caller, answer_id = hashlib.sha256(who.encode()).hexdigest()[:16], secrets.token_hex(8)
         audit.append({"event": "kb_console_ask", "decision": "allow", "caller": caller, "chars": len(question), "answer": answer_id})
@@ -151,8 +155,8 @@ def register_console(app: FastAPI, cfg, layer, audit, cert, handle) -> None:
 
         async def read():
             if agentic_on and os.environ.get("KB_LLM"):
-                return await agentic.read(layer, c, who, question)
-            ctx = await layer.read(c, who, question)
+                return await agentic.read(layer, c, who, question, previous=previous)
+            ctx = await layer.read(c, who, question, previous=previous)
             return ctx, [{"query": question, "status": ctx.status, "reason": ctx.refusal_reason}]
         marker = SIGN_IN.set(hooks(who, uri, url_fut))
         try:
@@ -172,16 +176,24 @@ def register_console(app: FastAPI, cfg, layer, audit, cert, handle) -> None:
             log.warning("console read failed: %s", type(exc).__name__)
             raise HTTPException(502, "the read failed; try again")
         t1 = time.perf_counter()
-        graph_pages = []
-        if (cfg.data / "graph.db").exists():
-            store = handle.get()
-            token = query.ALLOW.set(app.state.graph_allow(store))  # display only: the same visibility rule as /map
-            try:
-                graph_pages = [{"title": p["label"], "why": p["why"][:2]} for p in locate(store, question, pages=3)["pages"]]
-            finally:
-                query.ALLOW.reset(token)
+        view = {"graph_pages": [], "related": {"code": [], "changes": [], "issues": []}}
+        subject = " ".join(ctx.subject_terms)
+
+        def look():  # in a worker thread with its own connection: the graph lookups never wait on the event loop
+            store = handle.get() if (cfg.data / "graph.db").exists() else None
+            allow = app.state.graph_allow(store) if store else None  # display only: the map's visibility rule
+            seen = rk.gather(store, allow, question, ctx.kind, ctx.topic, subject) if store else view
+            return seen, rk.clarify(store, allow, ctx)  # a vague request that reads fine as asked, about one subject, is answered
+        view, clarify = await asyncio.to_thread(look)
+        if ctx.subject_terms:  # "picked" means used: a page of another product was set aside as evidence, so it is not listed as picked
+            used = {s.title for s in ctx.sources}
+            view["graph_pages"] = [p for p in view["graph_pages"] if p["title"] in used or on_subject(ctx.subject_terms, p["title"])]
         draft, final, note = "", None, None
-        if ctx.status == "ok" and not os.environ.get("KB_LLM"):
+        # a development or locating request: the model writes only from a page about the subject, never from the lists
+        no_page = ctx.kind in ("dev_request", "locate") and not any(s.url for s in ctx.sources)
+        if clarify or (ctx.status == "ok" and no_page):
+            pass
+        elif ctx.status == "ok" and not os.environ.get("KB_LLM"):
             note = "No answer model is connected on this deployment, so no answer was written. The evidence found is shown."
         else:
             try:
@@ -200,7 +212,14 @@ def register_console(app: FastAPI, cfg, layer, audit, cert, handle) -> None:
         answers[answer_id] = {"caller": caller, "sources": list(dict.fromkeys(s.title for s in ctx.sources)), "done": False}
         while len(answers) > OPEN_ANSWERS:
             answers.popitem(last=False)
-        return {"answer_id": answer_id, "graph_pages": graph_pages, "withheld": [{"title": w["title"], "verdict": w["verdict"]} for w in ctx.withheld],
+        shape = {k: view[k] for k in ("touches", "owners", "nothing") if view.get(k)}
+        if ctx.kind in ("dev_request", "locate"):
+            shape["doc_line"] = rk.doc_line(subject, ctx.topic)
+        if clarify:
+            shape["clarify"] = clarify
+        shape["outcome"] = rk.outcome(ctx.kind, final and final["status"], view["related"], clarify)
+        return {**shape, "kind": ctx.kind, "subject": subject, "topic": ctx.topic,
+                "answer_id": answer_id, "graph_pages": view["graph_pages"], "related": view["related"], "withheld": [{"title": w["title"], "verdict": w["verdict"]} for w in ctx.withheld],
                 "set_aside": ctx.set_aside, "trust_note": ctx.trust_note,
                 "retrieval": {"status": ctx.status, "refusal": ctx.refusal_reason,
                               "sources": [{"label": s.label, "title": s.title, "url": s.url, "relevance": s.relevance, "trust": s.trust, "text": s.text}

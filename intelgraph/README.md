@@ -158,6 +158,31 @@ drafts/decide, sync, traces}`; admin `GET /api/{jobs, export}`.
 - **One repository:** `/map?repo=<name>` (the per-repository tab) also shows the Jira issues that belong to that repository's features. Fitting the view keeps nodes clear of the side panels. A commit is tied to a ticket by the ticket key in its commit message, so a repository with no git history shows no commits. Pull requests need a GitHub repository and `GITHUB_TOKEN` in the central config.
 - The page loads nothing from the internet (force-graph 1.51.4, MIT, is bundled).
 
+## Search by meaning
+
+`locate` matches words (BM25 over titles, names, text). A request worded differently from the code or commit it needs ("upload
+feature" vs `ingest_attachment`, or "read files sent with a conversation") finds nothing that way. Optionally the build also keeps
+one vector per findable thing in the graph file (table `vectors`; `meta` keys `vec_model`, `vec_dim`, `vec_stamp`), and `locate`
+adds the nearest ones as extra seeds, with the reason "close in meaning (0.74)". Link-following, access-list checks and
+bucketing apply to them unchanged: a hidden page or ticket is never returned, named, or used as a stepping stone.
+
+- **What is embedded** (short, never page text): code symbols and files (kind + name split into words), commits (subject and the first
+  line of the body), pull requests, tickets and pages (title only, whatever `index_body` says).
+- **Incremental:** a hash of each text is kept; a build re-embeds only changed nodes and deletes vectors of nodes that are gone.
+  The build report has `vectors: {embedded, kept, removed, total}`, or `skipped` with the reason when there is no embedder (not an error).
+- **At lookup:** the request (filler words removed) is embedded once; cosine against the vectors, floor 0.68 (tuned on a small sample:
+  right answers 0.69-0.80, unrelated nearest 0.52-0.65, so re-tune on real data). The matrix is loaded once per graph version.
+  No vectors, vectors from another model, no embedder, or no cached model: exactly the word-only lookup.
+- **It needs, on both sides:** `fastembed` installed (`pip install 'intelgraph[embed]'`; the `[all]` extra does not include it),
+  and `INTELGRAPH_EMBED=local` or `KB_EMBEDDING_BACKEND=local` set, with model `BAAI/bge-small-en-v1.5` in `KB_MODEL_CACHE`
+  (default `~/.cache/kb-models`, the KB service's cache). The build may download the model once; a lookup never downloads.
+- **Locally (`./demo.sh`):** the graph build there has no `fastembed` (`[all]`). Install `intelgraph[embed]` in `.venv/graph` and rebuild with
+  `INTELGRAPH_EMBED=local`; the service (`KB_EMBEDDING_BACKEND=local`, cache reused by `demo.sh`) then searches by meaning.
+- **Databricks:** the job installs the wheel; vectors are built only if its environment has the `embed` extra, the variable, and
+  network or a cache for the model (not verified). The app copies `embed.py` and has `fastembed` in `requirements.txt` and
+  `KB_EMBEDDING_BACKEND=local`, but a lookup needs the model files in `KB_MODEL_CACHE`; with none synced it stays word-only
+  even though the graph carries vectors. An operator must place the `BAAI/bge-small-en-v1.5` files there (the volume sync).
+
 ## Accuracy, measured
 
 `intelgraph accuracy`, `/api/accuracy` and the **Accuracy** button report several independent

@@ -24,6 +24,7 @@ here directly, so there is no app-to-app call. No graph file (yet) = keyword sea
 """
 from __future__ import annotations
 
+import asyncio
 import atexit
 import hashlib
 import hmac
@@ -41,6 +42,8 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from kb import agent_controls
+from kb import request_kinds as rk
+from kb.question import fields_problem, text_problem
 from kb.settings_store import SettingsStore
 
 log = logging.getLogger("kb.service")
@@ -88,20 +91,21 @@ def sign(key: bytes, ts: str, body: bytes, nonce: str = "") -> str:
 
 
 class GraphHandle:
-    """intelgraph's graph file, reopened when the build job publishes a new one."""
+    """intelgraph's graph file, reopened when the build job publishes a new one.
+
+    One SQLite connection per thread: a connection shared by the event loop and the worker threads corrupted
+    cursors under concurrent requests (InterfaceError, rows of one query read by another). A thread whose
+    store is outdated drops it (closed when collected) and opens the new file; requests holding the old one finish on it."""
 
     def __init__(self, path: Path):
-        self.path, self._store, self._mtime, self._lock = path, None, None, threading.Lock()
+        self.path, self._local = path, threading.local()
 
     def get(self):
         from intelgraph.store import Store
         m = self.path.stat().st_mtime
-        with self._lock:
-            if self._store is None or m != self._mtime:
-                old, self._store, self._mtime = self._store, Store(self.path), m
-                if old is not None:
-                    old.close()
-            return self._store
+        if getattr(self._local, "store", None) is None or m != self._local.mtime:
+            self._local.store, self._local.mtime = Store(self.path), m
+        return self._local.store
 
 
 def _demo_pages(path: str):
@@ -120,9 +124,9 @@ def _demo_pages(path: str):
     return by_ids, search
 
 
-def _fetch(graph: Path):
+def _fetch(graph: Path, allow_for=lambda store: None):
     from kb.confluence_connector import fetch_by_ids, fetch_pages
-    from kb.intelgraph_fetch import LOCATE_PAGES, graph_first
+    from kb.intelgraph_fetch import graph_first, local_graph
 
     async def search(q: str, n: int, tok: Path) -> dict:
         return await fetch_pages(q, max_pages=n, token_file=tok)
@@ -134,10 +138,8 @@ def _fetch(graph: Path):
         nearest = {"nearest": lambda q: []}  # no stored vectors in the demo: the graph and the word overlap pick
     handle = GraphHandle(graph)
 
-    async def loc(q: str) -> dict:
-        from intelgraph.locate import locate
-        return locate(handle.get(), q, pages=LOCATE_PAGES)  # enough graph candidates for the merge with the vector pick
-    first = graph_first(loc, fetch_by_ids, search, **nearest)
+    loc, code_source = local_graph(handle, allow_for)  # pages, code, commits and tickets; the visibility rule applies to the last three
+    first = graph_first(loc, fetch_by_ids, search, code_source, **nearest)
 
     async def fetch(q: str, n: int, tok: Path) -> dict:
         # Chosen per request: the refresher can publish the first graph long after the app started.
@@ -182,7 +184,7 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
         audit, audit_path = LakebaseAuditLog(build_connection_pool()), None
     else:  # local chain, copied to the volume by the refresher (local disk is lost on restart)
         audit = HashChainLogger(audit_path)
-    fetch = fetch or _fetch(cfg.data / "graph.db")
+    fetch = fetch or _fetch(cfg.data / "graph.db", lambda store: app.state.graph_allow(store))  # app: defined below, read per request
     layer = AgentKBLayer(KBGateway([ca], audit), audit, cfg.data / "tokens", fetch=fetch)
     certs: dict[str, object] = {}
     # Signed requests already accepted: (timestamp, signature) -> when the pair stops being valid.
@@ -290,7 +292,9 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
         import base64
         try:  # a signed but malformed body is the caller's mistake: 400, not a 500
             req = json.loads(body)
-            if not isinstance(req["user"], str) or not isinstance(req["question"], str) or not req["user"]:
+            if not isinstance(req["user"], str) or not req["user"] or fields_problem(req) or text_problem(req["user"]):
+                raise ValueError
+            if not isinstance(req.get("files", []), list) or not all(isinstance(f["name"], str) and isinstance(f["data_b64"], str) for f in req.get("files", [])):
                 raise ValueError
             files = [(f["name"], base64.b64decode(f["data_b64"])) for f in req.get("files", [])]
         except (ValueError, KeyError, TypeError, AttributeError):
@@ -328,6 +332,14 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
         finally:
             drop_token(token)
         out = {**asdict(ctx), "issued_to": name, "issued_at": int(agent_controls.now())}  # the seal covers both
+        if (cfg.data / "graph.db").exists():  # beside the seal, never in it: an agent that ignores these behaves as before
+            try:
+                def lists():  # a worker thread's own connection
+                    store = graph.get()
+                    return rk.api_extras(store, app.state.graph_allow(store), ctx)
+                extra |= await asyncio.to_thread(lists)
+            except Exception as exc:  # the lists are a courtesy: the read itself stands
+                log.warning("related lists unavailable: %s", type(exc).__name__)
         return {"context": out, "context_sig": context_sig(out), **extra}
 
     @app.post("/api/guard")

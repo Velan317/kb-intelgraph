@@ -24,6 +24,8 @@ def rerank(
     candidates: list[tuple[str, float, dict]],
     text_by_id: dict[str, str],
     top_k: int,
+    subject: str | None = None,
+    topic: str = "",
 ) -> list[tuple[str, float, dict]]:
     """Returns (chunk_id, relevance 0-1, payload + retrieval_rank/retrieval_score)."""
     scored = [(cid, s, p) for cid, s, p in candidates if cid in text_by_id]
@@ -35,7 +37,8 @@ def rerank(
     if mode.startswith("llm:"):  # hosted LLM scores the shortlist (kb.llm_rerank); local model if it fails
         from kb import llm_rerank
         try:
-            relevance = llm_rerank.scores(mode[4:], query, texts)
+            # subject/topic only when the request has one: scores() stays callable as before otherwise
+            relevance = llm_rerank.scores(mode[4:], query, texts, **({"subject": subject, "topic": topic} if subject else {}))
         except Exception as exc:
             logging.getLogger(__name__).warning("LLM re-rank failed, using the local cross-encoder: %s", exc)
     local = [1 / (1 + math.exp(-logit)) for logit in local_models.cross_encode(query, texts)]

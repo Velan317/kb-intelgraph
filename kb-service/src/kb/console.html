@@ -10,7 +10,8 @@
   @media (prefers-color-scheme: dark) { :root { --bg: #111418; --panel: #1a1e24; --ink: #e8eaed; --muted: #9aa3ad; --line: #2b3038;
     --accent: #7ea2ff; --ok: #6fd3a0; --okbg: #15291f; --warn: #f0b860; --warnbg: #2d2414; --bad: #ff8a80; --badbg: #2e1816; } }
   * { box-sizing: border-box; } [hidden] { display: none !important; }
-  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--ink); }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--ink); overflow-wrap: anywhere; }
+  main, .card, .grid > *, li, .src { min-width: 0; }
   header { padding: 16px 28px; border-bottom: 1px solid var(--line); background: var(--panel); display: flex; gap: 16px; align-items: baseline; flex-wrap: wrap; }
   header h1 { margin: 0; font-size: 18px; } header a, .link { color: var(--accent); cursor: pointer; font-size: 14px; background: none; border: 0; padding: 0; font-family: inherit; }
   header .sp { flex: 1; } header a[aria-current] { color: var(--ink); font-weight: 700; text-decoration: none; }
@@ -30,11 +31,12 @@
   ul.plain { list-style: none; padding: 0; margin: 0; } ul.plain li { padding: 5px 0; border-bottom: 1px dashed var(--line); font-size: 14px; }
   .why { color: var(--muted); font-size: 12px; font-family: var(--mono); }
   .src { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; } .src.hl { outline: 2px solid var(--accent); }
-  .src .top { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+  .src .top { display: flex; gap: 4px 8px; align-items: center; flex-wrap: wrap; font-size: 14px; } .src .top > span:nth-child(2) { flex: 1 1 10em; min-width: 0; } .score, .src .top b { white-space: nowrap; flex: none; }
   .bar { flex: 0 0 90px; height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; } .bar i { display: block; height: 100%; background: var(--accent); }
-  .src pre { white-space: pre-wrap; font: 13px/1.45 var(--mono); color: var(--muted); margin: 8px 0 0; max-height: 9.5em; overflow: auto; }
+  .src pre { overflow-wrap: anywhere; white-space: pre-wrap; font: 13px/1.45 var(--mono); color: var(--muted); margin: 8px 0 0; max-height: 9.5em; overflow: auto; }
   .no { color: var(--bad); text-decoration: line-through; }
   .chip { font: inherit; font-size: 13px; color: var(--accent); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; cursor: pointer; text-align: left; }
+  .err { color: var(--bad); }
   .note { background: var(--warnbg); color: var(--warn); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; }
   @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } main { padding: 16px; } }
 </style>
@@ -67,7 +69,9 @@
     <div class="row"><a class="btn" id="signin-link" target="_blank" rel="noopener noreferrer">Sign in to Confluence</a></div>
   </div>
   <div id="out" hidden>
+    <div class="card" id="lead" hidden></div>
     <div class="card answer">
+      <h2 id="dochead" hidden>What the documentation says</h2>
       <div id="note" class="note" hidden></div>
       <div id="trustnote" class="note" hidden></div>
       <span class="pill" id="pill"></span>
@@ -81,14 +85,16 @@
         <span class="hint" id="fbs"></span>
       </div>
     </div>
+    <div class="card" id="after" hidden></div>
     <div class="grid">
       <div>
-        <div class="card"><h2>Graph pages picked</h2><ul class="plain" id="gpages"></ul>
+        <div class="card"><h2>Graph pages used</h2><ul class="plain" id="gpages"></ul>
           <h2 style="margin-top:12px">Withheld by security scans</h2><ul class="plain" id="withheld"></ul>
           <h2 style="margin-top:12px">Set aside as outdated-looking</h2><ul class="plain" id="setaside"></ul></div>
-        <div class="card"><h2>Answer check</h2><div id="claims"></div></div>
+        <div class="card" id="relcard"><h2>Related code, changes and tickets</h2><div id="related"></div></div>
+        <div class="card" id="claimcard"><h2>Answer check</h2><div id="claims"></div></div>
       </div>
-      <div class="card"><h2>Evidence the model saw</h2><div id="sources"></div></div>
+      <div class="card"><h2 id="evhead">Evidence the model saw</h2><div id="sources"></div></div>
     </div>
     <footer class="muted" id="foot"></footer>
   </div>
@@ -99,20 +105,99 @@ const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&
 const H = {"Content-Type": "application/json", "X-KB-Console": "1"};  // the custom header blocks cross-site posts
 const withCites = t => esc(t).replace(/\[(S\d+)\]/g, '<a class="cite" data-s="$1">[$1]</a>');
 
+// The server's own sentence when it sent one (a 400 says what is wrong with the question), else a plain line for the status.
+const PLAIN = {403: "You are not allowed to ask this.", 429: "Too many questions at once; wait a minute and ask again.",
+  502: "The read failed; try again.", 503: "The service is busy; try again in a moment."};
+async function problem(r) {
+  const d = await r.json().catch(() => ({}));
+  return typeof d.detail === "string" && d.detail ? d.detail : PLAIN[r.status] || `Something went wrong (${r.status}); try again.`;
+}
 let retry = false;  // set when a sign-in is pending: asking again once on return
 async function ask() {
   retry = false;
-  const q = $("q").value.trim(); if (!q) return;
-  $("go").disabled = true; $("status").textContent = "Working…"; $("signin").hidden = true;
+  const q = $("q").value.trim();
+  $("go").disabled = true; $("status").className = "hint"; $("status").textContent = "Working…"; $("signin").hidden = true;
   try {
     const r = await fetch("/console/api/ask", {method: "POST", headers: H, body: JSON.stringify({question: q, agentic: $("agentic").checked})});
-    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.status);
+    if (!r.ok) throw new Error(await problem(r));
     const d = await r.json();
     if (d.sign_in) { $("signin-link").href = d.sign_in; $("signin").hidden = false; retry = true; $("out").hidden = true; $("status").textContent = ""; }
     else { show(d); $("status").textContent = ""; }
-  } catch (e) { $("status").textContent = "Error: " + e.message; }
+  } catch (e) { $("status").className = "hint err"; $("status").textContent = e instanceof TypeError ? "Could not reach the server; check the connection and try again." : e.message; }
   finally { $("go").disabled = false; }
 }
+
+// Graph data goes in with textContent only; a link is made only for an https: address.
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+const LINE = {
+  code: c => {  // repo/path, the symbol only when it is not the path itself, the line only for a symbol or past the first line
+    const tail = s => String(s || "").split("/").pop(), sym = c.label && tail(c.label) !== tail(c.file) ? " · " + c.label : "";
+    return `${c.repo}/${c.file || ""}${c.line && (sym || c.line > 1) ? ":" + c.line : ""}${sym}`;
+  },
+  changes: c => [c.kind, c.label, c.date && c.date.slice(0, 10), c.author].filter(Boolean).join(" · ")
+    + (c.tickets ? " · " + c.tickets.join(", ") : "") + (c.files ? " · " + c.files.join(", ") : ""),
+  issues: i => [i.key, i.label, i.status].filter(Boolean).join(" · ")};
+const NAME = {code: "Code", changes: "Commits and pull requests", issues: "Tickets"};
+
+function addList(box, name, list, line) {
+  if (!list || !list.length) return false;
+  box.append(Object.assign(el("h2", name), {style: "margin-top:8px"}));
+  const ul = el("ul", null, "plain"); box.append(ul);
+  for (const x of list) {
+    const li = el("li"), t = el("span", line(x)), w = el("div", (x.reasons || []).join(" · "), "why");
+    if (typeof x.url === "string" && x.url.startsWith("https:")) {
+      const a = el("a"); a.href = x.url; a.target = "_blank"; a.rel = "noopener"; a.append(t); li.append(a);
+    } else li.append(t);
+    li.append(w); ul.append(li);
+  }
+  return true;
+}
+function showRelated(r) {
+  const box = $("related"); box.textContent = "";
+  const any = ["code", "changes", "issues"].map(k => addList(box, NAME[k], r[k], LINE[k])).some(Boolean);
+  if (!any) box.append(el("p", "Nothing in the graph matches this request.", "muted"));
+}
+const plain = (box, text, cls) => box.append(el("p", text, cls || "muted"));
+
+// The shapes that are not a documentation question. Each fills #lead (before the answer) and #after (below it).
+function showShape(d) {
+  const lead = $("lead"), after = $("after"), r = d.related || {};
+  lead.textContent = ""; after.textContent = "";
+  $("dochead").hidden = d.kind === "doc_question" || d.kind === "vague";
+  if (d.clarify) {
+    lead.append(el("h2", d.clarify.question));
+    const row = el("div", null, "row"); lead.append(row);
+    const base = $("q").value.replace(/\s*\(subject:[^)]*\)\s*$/i, "");
+    for (const c of d.clarify.choices) {
+      const b = el("button", c.label + " (" + c.detail + ")", "chip");
+      b.onclick = () => { $("q").value = base + " (subject: " + c.subject + ")"; ask(); };
+      row.append(b);
+    }
+    if (!d.clarify.choices.length) plain(lead, "Name it in your question, for example “… in my <name>”.");
+  } else if (d.kind === "dev_request") {
+    lead.append(el("h2", "Already in the code"));
+    const found = addList(lead, "Code", r.code, LINE.code) | addList(lead, NAME.changes, r.changes, LINE.changes);
+    if (!found) plain(lead, d.nothing);
+    addList(lead, NAME.issues, r.issues, LINE.issues);
+    const t = d.touches;
+    if (t) {
+      after.append(el("h2", "What a change would touch"));
+      plain(after, `${t.dependents} other pieces of code depend on it.`);
+      if (t.files.length) plain(after, "Files: " + t.files.join(", ") + (t.more_files ? ` and ${t.more_files} more` : ""));
+      if (t.features.length) plain(after, "Features: " + t.features.join(", ") + (t.more_features ? ` and ${t.more_features} more` : ""));
+    }
+    if (d.owners && d.owners.length) { after.append(el("h2", "Who has worked on it")); plain(after, d.owners.join(", ")); }
+  } else if (d.kind === "locate") {
+    lead.append(el("h2", "Where it is"));
+    if (!addList(lead, "Files and functions", r.code, LINE.code)) plain(lead, "No file or function matches this request.");
+    addList(after, "Recent changes", r.changes, LINE.changes);
+    addList(after, NAME.issues, r.issues, LINE.issues);
+  }
+  lead.hidden = !lead.childNodes.length; after.hidden = !after.childNodes.length;
+  $("relcard").hidden = !d.clarify && (d.kind === "dev_request" || d.kind === "locate");  // the lead section already lists them
+}
+const PILL = {existing_work_found: ["ok", "EXISTING WORK FOUND"], located: ["ok", "LOCATED"], nothing_found: ["partial", "NOTHING FOUND"],
+  needs_clarification: ["partial", "NEEDS ONE MORE DETAIL"]};
 
 let answerId = null;
 function show(d) {
@@ -120,21 +205,28 @@ function show(d) {
   answerId = d.answer_id; $("fb").hidden = !answerId; $("fbs").textContent = ""; $("fbc").value = "";
   document.querySelectorAll("#fb .chip").forEach(b => b.disabled = false);
   $("note").hidden = !d.note; $("note").textContent = d.note || "";
-  const f = d.final, pill = $("pill");
-  pill.hidden = !f;
-  if (f) {
+  const f = d.final, pill = $("pill"), alt = PILL[d.outcome];
+  const answered = f && (f.status === "answered" || f.status === "partial");
+  showShape(d);
+  pill.hidden = !f && !alt;
+  if (alt && !answered) { pill.className = "pill " + alt[0]; pill.textContent = alt[1]; }
+  else if (f) {
     pill.className = "pill " + (f.status === "answered" ? "ok" : f.status === "partial" ? "partial" : "refused");
     pill.textContent = f.status === "answered" ? "ANSWERED" : f.status === "partial" ? "PARTLY ANSWERED (unsupported sentences removed)" : "REFUSED";
   }
-  $("final").innerHTML = f && f.answer ? withCites(f.answer) : '<span class="muted">No answer shipped.</span>';
-  $("reason").textContent = f && f.status === "refused" ? "Why: " + (f.refusal || d.retrieval.refusal || "") : "";
-  $("gpages").innerHTML = d.graph_pages.map(p => `<li>${esc(p.title)}<div class="why">${esc(p.why.join(" · "))}</div></li>`).join("") || '<li class="muted">No graph match</li>';
+  const lines = d.kind === "doc_question" || answered || !d.doc_line;  // for a development request "no page covers it" is a result, not a failure
+  $("final").innerHTML = f && f.answer ? withCites(f.answer) : lines ? '<span class="muted">No answer shipped.</span>' : "";
+  $("reason").textContent = !lines ? d.doc_line : f && f.status === "refused" ? "Why: " + (f.refusal || d.retrieval.refusal || "") : "";
+  $("gpages").innerHTML = d.graph_pages.map(p => `<li>${esc(p.title)}<div class="why">${esc((p.reasons || []).join(" · "))}</div></li>`).join("") || '<li class="muted">No graph page matches</li>';
+  showRelated(d.related || {});
   $("withheld").innerHTML = d.withheld.map(w => `<li>${esc(w.title)} <span class="muted">(${esc(w.verdict)})</span></li>`).join("") || '<li class="muted">None</li>';
   $("setaside").innerHTML = (d.set_aside || []).map(a => `<li>${esc(a.title)}<div class="why">${esc(a.reasons.join("; "))} · instead: ${esc(a.in_favour_of.join(", "))}</div></li>`).join("") || '<li class="muted">None</li>';
   $("trustnote").hidden = !d.trust_note; $("trustnote").textContent = d.trust_note ? "Check this answer: " + d.trust_note : "";
-  $("sources").innerHTML = d.retrieval.sources.map(s => `<div class="src" id="src-${esc(s.label)}"><div class="top"><b>${esc(s.label)}</b><span>${esc(s.title)}${s.trust && s.trust !== "normal" ? ` <span class="muted">(${esc(s.trust)})</span>` : ""}</span>
-    <span class="bar"><i style="width:${Math.round((s.relevance || 0) * 100)}%"></i></span><span class="why">${(s.relevance ?? 0).toFixed(2)}</span></div>
+  $("sources").innerHTML = d.retrieval.sources.map(s => `<div class="src" id="src-${esc(s.label)}"><div class="top"><b>${esc(s.label)}</b><span>${esc(s.title)}${s.url ? "" : ' <span class="muted">(from the graph)</span>'}${s.trust && s.trust !== "normal" ? ` <span class="muted">(${esc(s.trust)})</span>` : ""}</span>
+    <span class="bar"><i style="width:${Math.round((s.relevance || 0) * 100)}%"></i></span><span class="why score">${(s.relevance ?? 0).toFixed(2)}</span></div>
     <pre>${esc(s.text)}</pre></div>`).join("") || `<p class="muted">No evidence passed: ${esc(d.retrieval.refusal || "")}</p>`;
+  $("claimcard").hidden = !f;  // no answer was written: nothing was checked
+  $("evhead").textContent = f || d.draft ? "Evidence the model saw" : "Evidence found";
   $("claims").innerHTML = f ? f.claims.map(c => `<div>${c.ok ? "✓" : "✗"} <span class="${c.ok ? "" : "no"}">${withCites(c.text)}</span>${c.ok ? "" : `<div class="why">${esc(c.why.join("; "))}</div>`}</div>`).join("")
     || '<p class="muted">Nothing to check.</p>' : '<p class="muted">No answer was written.</p>';
   $("foot").textContent = `${d.ms.retrieve} ms to retrieve, ${d.ms.answer} ms to answer and check · ${d.tokens.calls} model calls, ${d.tokens.in} tokens in, ${d.tokens.out} out`
@@ -164,7 +256,7 @@ fetch("/console/api/state").then(r => r.json()).then(s => {
     s.graph ? "" : 'No graph yet: <a href="/settings">build one in Settings</a>'].filter(Boolean).join(" · ");
   $("examples").hidden = !s.examples.length;
   $("examples").innerHTML = s.examples.map(e => `<button class="chip">${esc(e)}</button>`).join("");
-  document.querySelectorAll(".chip").forEach(b => b.onclick = () => { $("q").value = b.textContent; ask(); });
+  document.querySelectorAll("#examples .chip").forEach(b => b.onclick = () => { $("q").value = b.textContent; ask(); });
 }).catch(() => {});
 const qs = new URLSearchParams(location.search);  // shareable: /?q=...
 if (qs.get("q")) { $("q").value = qs.get("q"); ask(); }

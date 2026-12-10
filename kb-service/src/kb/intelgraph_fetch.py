@@ -43,8 +43,15 @@ CodeSource = Callable[[dict], Awaitable[str]]
 # held-out set (40/40); more graph pages only pushed out search pages the lab set needed.
 GRAPH_PAGES = int(os.environ.get("KB_GRAPH_PAGES", "3"))
 CODE = 3
+CHANGES = 3  # commits / pull requests added as passages; like the code they come after the pages, never in place of them
+ISSUES = 2   # ticket titles added as passages
 LOCATE_PAGES = 30  # graph candidates asked for when they are merged with the vector pick (10 lost 2 answer pages of 40)
 Nearest = Callable[[str], list[str]]
+# Code, commits and tickets scoring under this are not shown and not read as passages when the request names no subject
+# (with a subject, the on-subject check decides). locate() scores 0-1 per signal, text matches normalised to the best
+# hit: a ticket matching one common word of a retry question scored 0.36 and the commit that merely names that ticket
+# 0.15; real matches score 0.7 and up, and a ticket one hop from a strong commit 0.4. ponytail: tuned on the fictional fixtures.
+FLOOR = 0.4
 
 
 def merge(*ranked: list[str], k: int = 10) -> list[str]:
@@ -92,13 +99,29 @@ def graph_first(locate: Locate, fetch_by_ids: FetchByIds, search: Search, code_s
         pages = [p | {"graph_stale": True} if p["id"] in stale else p for p in pages]
         seen = {p["id"] for p in pages}
         pages += [p for p in rest["pages"] if p["id"] not in seen][:max_pages - len(pages)]
-        for c in found.get("code", [])[:code] if code_source else []:
+        found = {**found, **{k: [i for i in found.get(k, []) if i.get("score", 1) >= FLOOR] for k in ("code", "changes", "issues")}}
+        for c in found["code"][:code] if code_source else []:
             text = await code_source(c)
             if text.strip():
                 pages.append({"id": "code-" + hashlib.sha256(c["id"].encode()).hexdigest()[:12],
                               "title": f"{c['repo']}/{c['file']} {c['label']}", "url": None, "body": text, "code": True})
+        for c in found["changes"][:CHANGES]:
+            pages.append(_change_page(c))
+        for i in found["issues"][:ISSUES]:
+            pages.append({"id": "issue-" + hashlib.sha256(i["id"].encode()).hexdigest()[:12], "title": f"{i['key']} {i['label']}", "url": None,
+                          "body": "\n".join([f"Ticket {i['key']}: {i['label']}"] + [f"{k}: {i[k]}" for k in ("type", "status") if i.get(k)]),
+                          "graph": "issue"})
         return {**rest, "pages": pages, "located": found}
     return fetch
+
+
+def _change_page(c: dict) -> dict:
+    """One short citable passage for a commit or pull request: what it is, when, by whom, which tickets, which files."""
+    lines = [f"{c['kind']} in {c['repo']}: {c['label']}"] + [f"{k}: {v}" for k, v in (
+        ("date", c.get("date")), ("author", c.get("author")), ("state", c.get("state")),
+        ("tickets", ", ".join(c.get("tickets", []))), ("files", ", ".join(c.get("files", [])))) if v]
+    return {"id": "change-" + hashlib.sha256(c["id"].encode()).hexdigest()[:12], "title": f"{c['kind']} {c['label']}", "url": None,
+            "body": "\n".join(lines), "graph": "change"}
 
 
 async def _get(base: str, token: str, path: str, **params) -> dict:
@@ -122,6 +145,42 @@ def http_source(base: str, token: str, lines: int = 60) -> CodeSource:
             log.warning("intelgraph source %s unreadable: %s", item["id"], exc)
             return ""
     return source
+
+
+def local_graph(handle, allow_for, lines: int = 60) -> tuple[Locate, CodeSource]:
+    """locate and code source for a graph file on this machine. Pages are chosen as before (the live fetch is the
+    permission check); code, commits and tickets, which are shown to people, come from a lookup under the map's
+    visibility rule (allow_for(store): None = everything, else the access list)."""
+    from intelgraph import query
+    from intelgraph.locate import locate as find
+
+    async def loc(question: str) -> dict:
+        def look() -> dict:  # in a worker thread, with that thread's own connection (the lookup embeds the request)
+            store = handle.get()
+            found = find(store, question, pages=LOCATE_PAGES)
+            allow = allow_for(store)
+            if allow is None:
+                return found
+            token = query.ALLOW.set(allow)
+            try:
+                return found | {k: v for k, v in find(store, question, pages=LOCATE_PAGES).items() if k in ("issues", "changes", "code")}
+            finally:
+                query.ALLOW.reset(token)
+        return await asyncio.to_thread(look)
+
+    async def source(item: dict) -> str:
+        def read() -> str:  # the store is fetched here: a connection belongs to the thread that uses it
+            store = handle.get()
+            allow = allow_for(store)
+            token = query.ALLOW.set(allow)
+            try:
+                return query.source(store, item["id"], lines)
+            except ImportError:  # a repo read through the API: its lines are not fetched from inside this app
+                return ""
+            finally:
+                query.ALLOW.reset(token)
+        return await asyncio.to_thread(read)
+    return loc, source
 
 
 def from_env(search: Search, fetch_by_ids: FetchByIds):

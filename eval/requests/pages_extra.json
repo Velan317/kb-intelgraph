@@ -1,0 +1,106 @@
+[
+ {
+  "id": "71000001",
+  "title": "Lumen Scan: Image and File Upload Design",
+  "spaceKey": "LUMEN",
+  "body": {
+   "storage": {
+    "value": "## Purpose\n\nLumen Scan is the document scanner for field staff. A person photographs a paper form with the phone or picks files from the device, and Lumen Scan uploads them for text recognition. This page describes how uploading works, because uploading images and files is the most used feature of the product.\n\n## What can be uploaded\n\nUsers can select which images to upload from the camera roll or from the Image Capture screen on the handheld computer. Supported file types are JPEG, PNG, TIFF and PDF. A single upload may be at most 25 MB. A batch may hold up to 50 files, and the upload screen shows one progress bar per file.\n\n## How an upload works\n\nThe app cuts each file into chunks of 2 MB and uploads the chunks one at a time. The upload service puts the chunks together, checks the file type against its first bytes instead of its name, and then queues the file for text recognition. The user sees the upload as done only after the service has confirmed the last chunk.\n\n## Failed uploads\n\nIf the network drops halfway, the app keeps the chunks that arrived and resumes from the next chunk when the connection returns. An upload that fails three times in a row is marked as failed and stays in the upload list so the user can try it again. Uploaded files that are never opened are deleted after 30 days.\n\n## Permissions\n\nOnly users with the Scanner role can upload. Uploading a file on behalf of another user is not possible.\n"
+   }
+  },
+  "_links": {
+   "webui": "/spaces/LUMEN/pages/71000001"
+  }
+ },
+ {
+  "id": "71000018",
+  "title": "Lumen Scan: Batch Upload Limits and Storage",
+  "spaceKey": "LUMEN",
+  "body": {
+   "storage": {
+    "value": "## Overview\n\nThis page lists the limits that apply when many images and files are uploaded to Lumen Scan at the same time, and where the uploaded files are stored.\n\n## Limits\n\n| Limit | Value |\n| --- | --- |\n| File size for one upload | 25 MB |\n| Files in one upload batch | 50 |\n| Uploads in progress per user | 3 batches |\n| Upload speed cap on mobile data | 4 MB per second |\n\nWhen a user starts a fourth batch the upload screen asks them to wait for one of the others to finish. A file over the size limit is rejected before any chunk is sent, with the message \"File too large\".\n\n## Storage\n\nEvery uploaded file is stored in the document bucket under the user's own folder. The original image is kept untouched; the text recognition result is stored next to it. Uploaded images are kept for 90 days, then moved to cold storage.\n\n## Image quality\n\nBefore an upload starts, the app warns about blurry or dark images. The user can still choose to upload them. Uploaded images are never resized by the app, only by the recognition service.\n"
+   }
+  },
+  "_links": {
+   "webui": "/spaces/LUMEN/pages/71000018"
+  }
+ },
+ {
+  "id": "71000035",
+  "title": "Add Supplier Feature",
+  "spaceKey": "STOCK",
+  "body": {
+   "storage": {
+    "value": "## Summary\n\nThis feature adds suppliers to Stockroom, the inventory product. A purchasing clerk can add a new supplier, and the supplier can then be chosen when a purchase order is created. This is a small feature and follows the same pattern as the other add features in the product.\n\n## Behaviour\n\nThe feature adds an Add Supplier button to the Suppliers screen. The button opens a form with the supplier name, the tax number, a contact email and a payment term in days. The name and the tax number are required. When the form is saved the feature adds the supplier to the list and shows a confirmation message.\n\n## Rules\n\nA supplier name must be unique. The tax number is checked for format but not looked up anywhere. A supplier can be deactivated but never deleted, because old purchase orders refer to it.\n\n## Open points\n\nThe team has not decided whether the feature should also let the clerk add a supplier address. For now there is no address field.\n"
+   }
+  },
+  "_links": {
+   "webui": "/spaces/STOCK/pages/71000035"
+  }
+ },
+ {
+  "id": "71000052",
+  "title": "Add User Feature",
+  "spaceKey": "STOCK",
+  "body": {
+   "storage": {
+    "value": "## Summary\n\nThis feature adds users to Stockroom. An administrator can add a new user so that the person can sign in and work with stock. It is the second of the add features, after Add Supplier.\n\n## Behaviour\n\nThe feature adds an Add User button to the Users screen of the administrator. The form asks for the name, the work email and a role. The roles are Clerk, Supervisor and Administrator. The new user gets an email with a link to set a password. The link works for 48 hours.\n\n## Rules\n\nAn email address can belong to only one user. An administrator cannot add a user with a higher role than their own. When a user is added the feature records who added them and when.\n\n## Not included\n\nRemoving a user is a separate feature. This feature does not import users from a file.\n"
+   }
+  },
+  "_links": {
+   "webui": "/spaces/STOCK/pages/71000052"
+  }
+ },
+ {
+  "id": "71000069",
+  "title": "Add Asset Model Feature",
+  "spaceKey": "STOCK",
+  "body": {
+   "storage": {
+    "value": "## Summary\n\nThis feature adds asset models to Stockroom. An asset model describes a kind of equipment, such as a barcode scanner or a pallet truck, so that every single asset of that kind can refer to it.\n\n## Behaviour\n\nThe feature adds an Add Asset Model button to the Models screen. The form asks for the model name, the manufacturer, the category and the expected lifetime in years. The name and the category are required. When the model is saved the feature adds it to the catalogue and it becomes available when a new asset is registered.\n\n## Rules\n\nA model name must be unique within its manufacturer. A model that has assets cannot be removed. Changing the lifetime of a model does not change assets that already exist.\n\n## Notes\n\nThis feature follows the pattern of Add Supplier and Add User. The three screens share the same form component.\n"
+   }
+  },
+  "_links": {
+   "webui": "/spaces/STOCK/pages/71000069"
+  }
+ },
+ {
+  "id": "71000086",
+  "title": "Tally Expenses: Receipt Handling",
+  "spaceKey": "TALLY",
+  "body": {
+   "storage": {
+    "value": "## Purpose\n\nTally Expenses lets employees claim back what they spent for work. Every claim line needs a receipt. This page describes how receipts are captured, matched and kept.\n\n## Capturing a receipt\n\nAn employee takes a photo of the receipt in the app, or forwards the emailed receipt to the claims address. A receipt photo may be at most 10 MB. The app reads the date, the amount and the shop name from the receipt and fills in the claim line. The employee checks the values before sending the claim.\n\n## Delivery receipts\n\nReceipts for couriers and delivery services are treated like any other receipt, but the claim line must also name the project that the delivery was for. A delivery receipt without a project is returned to the employee.\n\n## Matching\n\nEach receipt is matched with the card statement of the company. A receipt with no matching card line is marked as unmatched and is reviewed by the finance team once a week.\n\n## Keeping receipts\n\nReceipts are kept for 7 years, because that is what the tax rules require. After 7 years a nightly job deletes them.\n"
+   }
+  },
+  "_links": {
+   "webui": "/spaces/TALLY/pages/71000086"
+  }
+ },
+ {
+  "id": "71000103",
+  "title": "Pactline: Contract Templates",
+  "spaceKey": "PACT",
+  "body": {
+   "storage": {
+    "value": "## Purpose\n\nPactline is the contract tool of the legal team. A contract template is a prepared contract with blanks that a lawyer or a sales person fills in. This page describes how templates are made, approved and used.\n\n## Parts of a template\n\nA template is made of clauses from the clause library. The blanks are written in square brackets, for example [Customer Name]. A template may have up to 40 blanks. Blanks that are left empty block the contract from being sent.\n\n## Approval\n\nEvery new template, and every change to a template, must be approved by a member of the legal team before it can be used. The approver is chosen from the Legal group. The approval and the version of the template are stored with every contract made from it.\n\n## Using a template\n\nA sales person picks a template, fills in the blanks and sends the contract for signing. Sales people cannot change the clauses of a template, only the blanks.\n\n## Retired templates\n\nA template that is no longer used is retired. A retired template cannot be chosen for new contracts but contracts made from it stay readable.\n"
+   }
+  },
+  "_links": {
+   "webui": "/spaces/PACT/pages/71000103"
+  }
+ },
+ {
+  "id": "71000120",
+  "title": "Stockroom: Low-Stock Alerts and Notifications",
+  "spaceKey": "STOCK",
+  "body": {
+   "storage": {
+    "value": "## Purpose\n\nStockroom warns the purchasing team when an item is about to run out. This page describes the alert and how the team is notified.\n\n## When an alert is raised\n\nAn alert is raised when the quantity on hand falls below the reorder level of the item. The reorder level is set for each item by the supervisor. Items without a reorder level never raise an alert.\n\n## Notifications\n\nThe purchasing team gets one email a day at 08:00 with all the new alerts. An alert that is not handled is mentioned again after 3 days. The email is sent by the mail service of the company; Stockroom does not send mail on its own, and when the mail service is down the email is skipped for that day and the alerts are included in the next one.\n\n## Handling an alert\n\nA clerk opens the alert and either creates a purchase order or marks the alert as ignored with a reason. Ignored alerts are not repeated for 30 days.\n"
+   }
+  },
+  "_links": {
+   "webui": "/spaces/STOCK/pages/71000120"
+  }
+ }
+]

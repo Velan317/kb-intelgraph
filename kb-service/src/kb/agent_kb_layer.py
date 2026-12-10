@@ -23,18 +23,21 @@ let through only once its BRD confirms Confluence as a source.
 """
 from __future__ import annotations
 
+import asyncio
 import difflib
 import hashlib
+import math
 import os
 import re
 import time
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Awaitable, Callable
 
 from cryptography import x509
 
+from kb import generation, local_models
 from kb.audit_log import HashChainLogger
 from kb.embedding_storage import LocalVectorStore, build_payload, embed_many
 from kb.confluence_search import named_titles, quotes, requirement_to_terms, title_hits
@@ -45,6 +48,7 @@ from kb.ocr import OCR, available as ocr_available, image_text, with_figure_text
 from kb.grounding import EVIDENCE_GATE, GroundingResult, enforce, evidence_gate
 from kb.organization import BM25Index, route_chunks
 from kb.page_trust import arbitrate
+from kb.question import Analysis, analyse, on_subject
 from kb.reranking import rerank
 from kb.security_validation import IngestionArtifact, Verdict, validate_artifact
 from kb.understanding import chunk_document, classify_document
@@ -59,6 +63,9 @@ LEAD_CAP = 60  # bound on those passages (re-ranker prompt size)
 # the shortlist for 25/34 questions at 10 and 30/34 at 20 (40/40 on held-out 3 either way).
 KEYWORD_EXTRA = 20
 PER_PAGE = 2
+# A page may supply at most this many passages once the request has a subject and another on-subject page also has
+# passages above the evidence gate. 3 of the default 6: always room for a second page, and a page rarely needs more.
+SUBJECT_PAGE_CAP = 3
 SCAN_TTL = 24 * 3600  # an unchanged page is not re-scanned for a day; then again, so new signatures apply
 _ZERO_WIDTH = re.compile("[\u200b\u200c\u200d\ufeff]")  # same set the injection scan flags
 # A setting/identifier the request asks about ("shared_buffers", "maxClientConn", "GOMEMLIMIT") must
@@ -118,6 +125,14 @@ PROFILES: dict[str, AgentProfile] = {
 }
 
 
+def _local_rank(query: str, candidates: list, text_by_id: dict, top_k: int, **_) -> list:
+    """kb.reranking.rerank with the local cross-encoder alone (never the hosted model); same result shape."""
+    scored = [c for c in candidates if c[0] in text_by_id]
+    rel = [1 / (1 + math.exp(-x)) for x in local_models.cross_encode(query, [text_by_id[c[0]] for c in scored])] if scored else []
+    out = [(cid, r, {**p, "retrieval_rank": n, "retrieval_score": round(s, 4)}) for n, ((cid, s, p), r) in enumerate(zip(scored, rel), 1)]
+    return sorted(out, key=lambda x: (-x[1], x[0]))[:top_k]
+
+
 @dataclass
 class Source:
     label: str  # S1, S2, ... - what the agent's LLM cites
@@ -126,6 +141,7 @@ class Source:
     text: str
     relevance: float | None = None  # re-ranker score, retrieval agents only
     trust: str = "normal"  # kb.page_trust level of its page: trusted | normal | doubtful
+    on_subject: bool = True  # False: its page is not about the request's subject; the guard drops sentences resting on it
 
 
 @dataclass
@@ -143,6 +159,10 @@ class KBContext:
     thin_evidence: bool = False  # refused at the evidence gate: the only refusal kb.agentic may retry
     set_aside: list[dict] = field(default_factory=list)  # {title, reasons, in_favour_of}: outdated-looking pages passed over for a better one
     trust_note: str = ""  # the only evidence comes from a page that looks outdated, and why
+    subject_terms: list[str] = field(default_factory=list)  # kb.question: words of what the request is about; [] = names none
+    topic: str = ""  # kb.question: what is asked about the subject
+    kind: str = "doc_question"  # kb.question: doc_question | dev_request | locate | vague
+    graph_hit: bool = False  # the graph supplied on-subject code, commits or tickets among the passages read (kb.agentic does not retry for a documentation page then)
 
     def as_sources(self) -> dict[str, str]:
         return {s.label: s.text for s in self.sources}
@@ -260,13 +280,25 @@ class AgentKBLayer:
             pages.append({"id": file_id, "title": got.name, "url": None, "body": got.text, "attached": True})
         return pages, refused
 
+    async def _analyse(self, question: str, previous: str | None, cleared: list[dict]) -> Analysis:
+        """What the request is about (kb.question). Rules always; one short model call only when KB_LLM is set.
+        A follow-up with no subject of its own takes the subject of the earlier request."""
+        chat = generation.chat if os.environ.get("KB_LLM") else None
+        ask = lambda q: analyse(_spellfix(q, cleared), chat)  # noqa: E731  (a misspelt subject is fixed against the pages' own words)
+        an = await asyncio.to_thread(ask, question) if chat else ask(question)
+        if not an.subject_terms and previous:
+            before = await asyncio.to_thread(ask, previous)
+            an = replace(an, subject=before.subject, subject_terms=before.subject_terms)
+        return an
+
     async def read(self, agent_cert: x509.Certificate, user: str, question: str, previous: str | None = None,
-                   files: list[tuple[str, bytes]] = (), search_query: str | None = None) -> KBContext:
+                   files: list[tuple[str, bytes]] = (), search_query: str | None = None, analysis: Analysis | None = None) -> KBContext:
         """previous: the earlier request in the same conversation. A follow-up
         ("now add negative test cases for it") carries no topic of its own.
         files: (name, bytes) the user attached to this request; needs the kb.upload/write grant.
         search_query: other words to find pages with (kb.agentic). It reaches the fetch and nothing else:
-        naming, ranking, the evidence gate and the answer guard all judge the request as the user wrote it."""
+        naming, ranking, the evidence gate and the answer guard all judge the request as the user wrote it.
+        analysis: the request's analysis from an earlier read of the same request (kb.agentic): not asked of the model again."""
         name, profile = self._profile(agent_cert)
         if files:
             self._agent(agent_cert, "kb.upload", "write")  # before any intake work
@@ -275,24 +307,41 @@ class AgentKBLayer:
         attached, withheld = self._attach(list(files))
 
         cleared, masked = [], []
-        for page in [*attached, *fetched["pages"]]:
-            if self._ocr and page.get("images"):  # figure text joins the page before it is scanned
-                page = page | {"body": with_figure_text(page["body"], page["images"], self._ocr)}
-            verdict, page, findings, was_masked = self._scan(page)
-            if verdict == Verdict.CLEARED:
-                cleared.append(page)
-                if was_masked:
-                    masked.append(page["id"])
-            else:
-                withheld.append({"id": page["id"], "title": page["title"], "verdict": verdict.value, "findings": findings})
+
+        def scan_all() -> None:  # CPU and subprocess work: off the event loop, so other requests keep moving
+            for page in [*attached, *fetched["pages"]]:
+                if self._ocr and page.get("images"):  # figure text joins the page before it is scanned
+                    page = page | {"body": with_figure_text(page["body"], page["images"], self._ocr)}
+                verdict, page, findings, was_masked = self._scan(page)
+                if verdict == Verdict.CLEARED:
+                    cleared.append(page)
+                    if was_masked:
+                        masked.append(page["id"])
+                else:
+                    withheld.append({"id": page["id"], "title": page["title"], "verdict": verdict.value, "findings": findings})
+        await asyncio.to_thread(scan_all)
 
         ctx = KBContext(agent=name, user=user, status="ok", withheld=withheld, masked=masked, question=question,
                         seen=[p["title"] for p in cleared], page_versions={
             source_key(p["title"], p.get("url")): hashlib.sha256(p["body"].encode()).hexdigest() for p in cleared})
         if self._memory is not None:
             self._memory.drop_stale(name, user, ctx.page_versions)  # a changed page invalidates its facts
+        an = analysis or (await self._analyse(question, previous, cleared) if profile.retrieval else Analysis())
+        ctx.subject_terms, ctx.topic, ctx.kind = list(an.subject_terms), an.topic, an.kind
         # Files the user attached to this request are named by that act.
-        named = set(named_titles(query, [p["title"] for p in cleared])) | {p["title"] for p in cleared if p.get("attached")}
+        named = set(named_titles(query, [p["title"] for p in cleared]))
+        if an.subject_terms and an.kind in ("dev_request", "locate"):  # a page whose title the request's words merely fill ("Add User Feature") is named only if it is about the subject
+            named = {p["title"] for p in cleared if p["title"] in named and on_subject(an.subject_terms, p["title"], p["body"])}
+        named |= {p["title"] for p in cleared if p.get("attached")}  # files the user attached to this request are named by that act
+        # Evidence must be about what was asked. Pages the request names and files the user attached are exempt.
+        pool = cleared
+        if an.subject_terms and not named:
+            pool = [p for p in cleared if p.get("attached") or on_subject(an.subject_terms, p["title"], p["body"])]
+        from_graph = lambda p: bool(p.get("code") or p.get("graph"))  # noqa: E731  (code, commit or ticket passage, not a page)
+        ctx.graph_hit = any(from_graph(p) for p in pool)
+        # Development and locating requests are answered with the lists, never with prose written from these passages, so
+        # when only graph passages are left they are ranked by the local model: no hosted re-rank call for them.
+        graph_only = an.kind in ("dev_request", "locate") and bool(pool) and all(from_graph(p) for p in pool)
         if profile.retrieval and named and _WHOLE.search(question):
             ctx.sources = [Source(f"S{i}", p["title"], p.get("url"), p["body"])
                            for i, p in enumerate((p for p in cleared if p["title"] in named), 1)]
@@ -300,9 +349,16 @@ class AgentKBLayer:
             # No page read mentions it: other search words will not either, so kb.agentic does not retry.
             ctx.status = "refused"
             ctx.refusal_reason = f"the request names {', '.join(unknown)}, which no page read mentions"
+        elif profile.retrieval and cleared and not pool:
+            # Retryable (thin_evidence, unless a scan withheld something): the search words, not the request, may
+            # have fetched the wrong pages, and kb.agentic proposes other words; a retry still has to clear RETRY_GATE.
+            ctx.status, ctx.thin_evidence = "refused", not withheld
+            ctx.refusal_reason = f'no page read is about "{an.subject or " ".join(an.subject_terms)}"'
         elif profile.retrieval:
             lead_pages = [p["page_id"] for p in (fetched.get("located") or {}).get("pages", [])[:GRAPH_LEAD]]
-            ctx.sources = self._retrieve(agent_cert, _spellfix(query, cleared), cleared, profile.top_k, named, lead_pages)
+            ctx.sources = await asyncio.to_thread(  # embedding and the hosted re-rank call block: never on the event loop
+                self._retrieve, agent_cert, _spellfix(query, cleared), pool, profile.top_k, named, lead_pages,
+                an if an.subject_terms and not named else None, graph_only)
             best = max((s.relevance for s in ctx.sources), default=0.0)
             # A page the request names is the evidence the user asked for, even when its
             # wording shares little with the request ("HA CI DB" vs "PostgreSQL HA").
@@ -350,7 +406,8 @@ class AgentKBLayer:
         return ctx
 
     def _retrieve(self, agent_cert, question: str, cleared: list, top_k: int, named: set[str] = frozenset(),
-                  lead_pages: list[str] = ()) -> list[Source]:
+                  lead_pages: list[str] = (), subject: Analysis | None = None, local: bool = False) -> list[Source]:
+        """subject: the request's analysis when it names one (cleared is then already only the pages about it)."""
         store, bm25 = LocalVectorStore(), BM25Index()
         page_of = {f"confluence-{p['id']}": p for p in cleared}
         routed = passages(cleared)
@@ -383,13 +440,15 @@ class AgentKBLayer:
         # passage deep in "Application resiliency patterns" rarely repeats the page's name.
         titled = {c.chunk_id: f"{page_of[a.artifact_id]['title']}\n\n{c.text}" for a, c, _ in routed}
         out = []
-        ranked = rerank(question, shortlist, titled, len(shortlist))
+        scope = {"subject": subject.subject, "topic": subject.topic} if subject else {}  # the re-ranker scores for THIS subject
+        rank = _local_rank if local else rerank
+        ranked = rank(question, shortlist, titled, len(shortlist), **scope)
         if max((r for _, r, _ in ranked), default=0.0) < EVIDENCE_GATE:
             # An instruction-worded request ("Fix needed: ... Create the fix design from
             # the rate limiting runbook") can score near 0 on the right page; retry on its
             # topic words alone. Only as a fallback: topic-only ranking picked worse
             # passages for requests the full wording already handled (external lab replay).
-            ranked = rerank(" ".join(requirement_to_terms(question, max_terms=30)), shortlist, titled, len(shortlist))
+            ranked = rank(" ".join(requirement_to_terms(question, max_terms=30)), shortlist, titled, len(shortlist), **scope)
         # A named page's opening passage says what the page is; a design built "from" it needs it.
         lead: dict[str, str] = {}  # artifact -> its first passage with more than the bare title line
         for a, c, _ in routed:
@@ -413,6 +472,15 @@ class AgentKBLayer:
             strong = lambda r: r[1] >= EVIDENCE_GATE
             ranked = ([r for r in kept if strong(r)] + [r for r in over if strong(r)]
                       + [r for r in kept if not strong(r)])
+        if subject and len({r[2]["artifact_id"] for r in ranked if r[1] >= EVIDENCE_GATE}) > 1:
+            # Another page has passages above the gate too: no page fills every slot. Best-ranked kept, order unchanged.
+            used: Counter[str] = Counter()
+            capped = []
+            for r in ranked:
+                used[r[2]["artifact_id"]] += 1
+                if used[r[2]["artifact_id"]] <= SUBJECT_PAGE_CAP:
+                    capped.append(r)
+            ranked = capped
         ranked = ranked[:top_k]
         for i, (chunk_id, relevance, payload) in enumerate(ranked, 1):
             page = page_of[payload["artifact_id"]]
@@ -428,7 +496,8 @@ class AgentKBLayer:
         elif not profile.answer_guard:
             result = GroundingResult("answered", answer, [])
         else:
-            result = enforce(answer, context.as_sources(), context.question, {s.label: s.title for s in context.sources})
+            result = enforce(answer, context.as_sources(), context.question, {s.label: s.title for s in context.sources},
+                             tuple(context.subject_terms), {s.label for s in context.sources if not s.on_subject})
         self._audit.append({"event": "kb_layer_guard", "agent": name, "status": result.status,
                             "claims": len(result.claims), "removed": sum(not c.supported for c in result.claims),
                             "reason": result.refusal_reason})

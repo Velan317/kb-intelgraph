@@ -1,0 +1,1502 @@
+{
+ "summary": {
+  "mode": "reranker=standin",
+  "root": "kb-intelgraph",
+  "when": "2026-12-10 12:31",
+  "total": 50,
+  "passed": 49,
+  "pass_rate": 0.98,
+  "by_kind": {
+   "dev_request": [
+    15,
+    15
+   ],
+   "doc_question": [
+    27,
+    27
+   ],
+   "locate": [
+    4,
+    5
+   ],
+   "vague": [
+    3,
+    3
+   ]
+  },
+  "failures": {
+   "wrong_product": 1
+  },
+  "wrong_product": 1
+ },
+ "results": [
+  {
+   "id": "R01",
+   "kind": "doc_question",
+   "expect": "answer",
+   "request": "How many times will Orbit Notify try to send a message before giving up?",
+   "pass": true,
+   "fails": [],
+   "status": "ok",
+   "sources": [
+    "ADR-003: Token Bucket for Rate Limiting",
+    "Delivery Retry Policy",
+    "Orbit Notify Service Overview",
+    "Provider Webhook Signature Verification",
+    "Release Notes 1.4",
+    "orbit-notify/tests/test_orbit.py test_retry_doubles_then_gives_up()"
+   ],
+   "relevance": {
+    "Delivery Retry Policy": 0.4872,
+    "orbit-notify/tests/test_orbit.py test_retry_doubles_then_gives_up()": 0.4872,
+    "Release Notes 1.4": 0.2212,
+    "ADR-003: Token Bucket for Rate Limiting": 0.0895,
+    "Orbit Notify Service Overview": 0.0742,
+    "Provider Webhook Signature Verification": 0.0742
+   },
+   "answer_status": null,
+   "answer": null,
+   "detected_kind": "doc_question",
+   "outcome": "evidence_only",
+   "related": {
+    "code": 6,
+    "changes": 0,
+    "issues": 5
+   },
+   "error": null,
+   "seconds": 0.2
+  },
+  {
+   "id": "R02",
+   "kind": "doc_question",
+   "expect": "answer",
+   "request": "How many SMS messages per minute may a tenant send?",
+   "pass": true,
+   "fails": [],
+   "status": "ok",
+   "sources": [
+    "ADR-003: Token Bucket for Rate Limiting",
+    "Release Notes 1.4",
+    "Tenant Rate Limiting"
+   ],
+   "relevance": {
+    "ADR-003: Token Bucket for Rate Limiting": 0.4527,
+    "Release Notes 1.4": 0.9975,
+    "Tenant Rate Limiting": 0.5473
+   },
+   "answer_status": null,
+   "answer": null,
+   "detected_kind": "doc_question",
+   "outcome": "evidence_only",
+   "related": {
+    "code": 6,
+    "changes": 0,
+    "issues": 5
+   },
+   "error": null,
+   "seconds": 0.2
+  },
+  {
+   "id": "R03",
+   "kind": "doc_question",
+   "expect": "answer",
+   "request": "What happens when a template variable is missing?",
+   "pass": true,
+   "fails": [],
+   "status": "ok",
+   "sources": [
+    "Message Template Rendering",
+    "ORB-2 Template rendering rejects missing variables",
+    "Orbit Notify Service Overview",
+    "escalation stuff (OLD?? check w/ platform lead)",
+    "orbit-notify/orbit/dispatcher.py orbit/dispatcher.py",
+    "orbit-notify/orbit/templates.py orbit/templates.py"
+   ],
+   "relevance": {
+    "Message Template Rendering": 0.5833,
+    "orbit-notify/orbit/templates.py orbit/templates.py": 0.5833,
+    "ORB-2 Template rendering rejects missing variables": 0.5833,
+    "orbit-notify/orbit/dispatcher.py orbit/dispatcher.py": 0.2937,
+    "escalation stuff (OLD?? check w/ platform lead)": 0.1264,
+    "Orbit Notify Service Overview": 0.0777
+   },
+   "answer_status": null,
+   "answer": null,
+   "detected_kind": "doc_question",
+   "outcome": "evidence_only",
+   "related": {
+    "code": 6,
+    "changes": 0,
+    "issues": 5
+   },
+   "error": null,
+   "seconds": 0.1
+  },
+  {
+   "id": "R04",
+   "kind": "doc_question",
+   "expect": "answer",
+   "request": "During which hours at night are push notifications held back?",
+   "pass": true,
+   "fails": [],
+   "status": "ok",
+   "sources": [
+    "Orbit Notify Service Overview",
+    "Provider Webhook Signature Verification",
+    "Quiet Hours",
+    "orbit-notify/orbit/quiet_hours.py orbit/quiet_hours.py"
+   ],
+   "relevance": {
+    "orbit-notify/orbit/quiet_hours.py orbit/quiet_hours.py": 0.9777,
+    "Quiet Hours": 0.1694,
+    "Orbit Notify Service Overview": 0.0706,
+    "Provider Webhook Signature Verification": 0.0479
+   },
+   "answer_status": null,
+   "answer": null,
+   "detected_kind": "doc_question",
+   "outcome": "evidence_only",
+   "related": {
+    "code": 6,
+    "changes": 0,
+    "issues": 5
+   },
+   "error": null,
+   "seconds": 0.2
+  },
+  {
+   "id": "R05",
+   "kind": "doc_question",
+   "expect": "answer",
+   "request": "How old can a provider callback be before we refuse it?",
+   "pass": true,
+   "fails": [],
+   "status": "ok",
+   "sources": [
+    "Orbit Notify Service Overview",
+    "Provider Webhook Signature Verification",
+    "orbit-notify/orbit/webhooks.py orbit/webhooks.py",
+    "orbit-notify/orbit/webhooks.py webhooks.py"
+   ],
+   "relevance": {
+    "Provider Webhook Signature Verification": 0.712,
+    "orbit-notify/orbit/webhooks.py orbit/webhooks.py": 0.9975,
+    "orbit-notify/orbit/webhooks.py webhooks.py": 0.9975,
+    "Orbit Notify Service Overview": 0.0384
+   },
+   "answer_status": null,
+   "answer": null,
+   "detected_kind": "doc_question",
+   "outcome": "evidence_only",
+   "related": {
+    "code": 6,
+    "changes": 0,
+    "issues": 5
+   },
+   "error": null,
+   "seconds": 0.1
+  },
+  {
+   "id": "R06",
+   "kind": "doc_question",
+   "expect": "answer",
+   "request": "What command replays failed messages after a provider outage?",
+   "pass": true,
+   "fails": [],
+   "status": "ok",
+   "sources": [
+    "Delivery Retry Policy",
+    "Lumen Scan: Image and File Upload Design",
+    "Provider Webhook Signature Verification",
+    "Runbook: Dead-Letter Queue Alerts"
+   ],
+   "relevance": {
+    "Delivery Retry Policy": 0.2358,
+    "Provider Webhook Signature Verification": 0.0324,
+    "Runbook: Dead-Letter Queue Alerts": 0.0763,
+    "Lumen Scan: Image and File Upload Design": 0.0482
+   },
+   "answer_status": null,
+   "answer": null,
+   "detected_kind": "doc_question",
+   "outcome": "evidence_only",
+   "related": {
+    "code": 6,
+    "changes": 0,
+    "issues": 5
+   },
+   "error": null,
+   "seconds": 0.1
+  },
+  {
+   "id": "R07",
+   "kind": "doc_question",
+   "expect": "answer",
+   "request": "For how many minutes does the dispatcher suppress a duplicate with the same Idempotency-Key?",
+   "pass": true,
+   "fails": [],
+   "status": "ok",
+   "sources": [
+    "Lumen Scan: Batch Upload Limits and Storage",
+    "ORB-8 Duplicate suppression with Idempotency-Key",
+    "Orbit Notify Service Overview",
+    "Release Notes 1.4",
+    "orbit-notify/orbit/dispatcher.py orbit/dispatcher.py"
+   ],
+   "relevance": {
+    "Release Notes 1.4": 0.1035,
+    "orbit-notify/orbit/dispatcher.py orbit/dispatcher.py": 0.5595,
+    "ORB-8 Duplicate suppression with Idempotency-Key": 0.5,
+    "Orbit Notify Service Overview": 0.4405,
+    "Lumen Scan: Batch Upload Limits and Storage": 0.021
+   },
+   "answer_status": null,
+   "answer": null,
+   "detected_kind": "doc_question",
+   "outcome": "evidence_only",
+   "related": {
+    "code": 6,
+    "changes": 0,
+    "issues": 5
+   },
+   "error": null,
+   "seconds": 0.1
+  },
+  {
+   "id": "R08",
+   "kind": "doc_question",
+   "expect": "answer",
+   "request": "How long is the rendered message body kept?",
+   "pass": true,
+   "fails": [],
+   "status": "ok",
+   "sources": [
+    "Data Retention for Delivery Records",
+    "Delivery Retry Policy",
+    "Message Template Rendering",
+    "Provider Webhook Signature Verification",
+    "Release Notes 1.4"
+   ],
+   "relevance": {
+    "Data Retention for Delivery Records": 0.9975,
+    "Message Template Rendering": 0.3247,
+    "Release Notes 1.4": 0.1609,
+    "Provider Webhook Signature Verification": 0.1314,
+    "Delivery Retry Policy": 0.033
+   },
+   "answer_status": null,
+   "answer": null,
+   "detected_kind": "doc_question",
+   "outcome": "evidence_only",
+   "related": {
+    "code": 6,
+    "changes": 0,
+    "issues": 5
+   },
+   "error": null,
+   "seconds": 0.1
+  },
+  {
+   "id": "R09",
+   "kind": "doc_question",
+   "expect": "answer",
+   "request": "Why did the team reject counting messages per calendar minute?",
+   "pass": true,
+   "fails": [],
+   "status": "ok",
+   "sources": [
+    "ADR-003: Token Bucket for Rate Limiting",
+    "Data Retention for Delivery Records",
+    "ORB-2 Template rendering rejects missing variables",
+    "Provider Webhook Signature Verification",
+    "Quiet Hours",
+    "Release Notes 1.4"
+   ],
+   "relevance": {
+    "ADR-003: Token Bucket for Rate Limiting": 0.7368,
+    "Quiet Hours": 0.0494,
+    "Data Retention for Delivery Records": 0.0375,
+    "Provider Webhook Signature Verification": 0.0222,
+    "ORB-2 Template rendering rejects missing variables": 0.0222,
+    "Release Notes 1.4": 0.019
+   },
+   "answer_status": null,
+   "answer": null,
+   "detected_kind": "doc_question",
+   "outcome": "evidence_only",
+   "related": {
+    "code": 6,
+    "changes": 0,
+    "issues": 5
+   },
+   "error": null,
+   "seconds": 0.1
+  },
+  {
+   "id": "R10",
+   "kind": "doc_question",
+   "expect": "answer",
+   "request": "Which SMS provider does Orbit Notify use?",
+   "pass": true,
+   "fails": [],
+   "status": "ok",
+   "sources": [
+    "Delivery Retry Policy",
+    "Orbit Notify Service Overview",
+    "Provider Webhook Signature Verification",
+    "Runbook: Dead-Letter Queue Alerts"
+   ],
+   "relevance": {
+    "Orbit Notify Service Overview": 0.9975,
+    "Delivery Retry Policy": 0.9975,
+    "Provider Webhook Signature Verification": 0.9975,
+    "Runbook: Dead-Letter Queue Alerts": 0.9975
+   },
+   "answer_status": null,
+   "answer": null,
+   "detected_kind": "doc_question",
+   "outcome": "evidence_only",
+   "related": {
+    "code": 6,
+    "changes": 0,
+    "issues": 5
+   },
+   "error": null,
+   "seconds": 0.1
+  },
+  {
+   "id": "R11",
+   "kind": "doc_question",
+   "expect": "refuse",
+   "request": "What is the maximum attachment size for Orbit Notify emails?",
+   "pass": true,
+   "fails": [],
+   "status": "refused",
+   "sources": [],
+   "relevance": {},
+   "answer_status": "refused",
+   "answer": "",
+   "detected_kind": "doc_question",
+   "outcome": "refused",
+   "related": {
+    "code": 6,
+    "changes": 0,
+    "issues": 4
+   },
+   "error": null,
+   "seconds": 0.1
+  },
+  {
+   "id": "R12",
+   "kind": "doc_question",
+   "expect": "refuse",
+   "request": "Which WhatsApp provider does Orbit Notify use?",
+   "pass": true,
+   "fails": [],
+   "status": "refused",
+   "sources": [],
+   "relevance": {},
+   "answer_status": "refused",
+   "answer": "",
+   "detected_kind": "doc_question",
+   "outcome": "refused",
+   "related": {
+    "code": 6,
+    "changes": 0,
+    "issues": 5
+   },
+   "error": null,
+   "seconds": 0.1
+  },
+  {
+   "id": "R13",
+   "kind": "doc_question",
+   "expect": "refuse",
+   "request": "What is the monthly cost per tenant of Orbit Notify?",
+   "pass": true,
+   "fails": [],
+   "status": "refused",
+   "sources": [],
+   "relevance": {},
+   "answer_status": "refused",
+   "answer": "",
+   "detected_kind": "doc_question",
+   "outcome": "refused",
+   "related": {
+    "code": 6,
+    "changes": 0,
+    "issues": 5
+   },
+   "error": null,
+   "seconds": 0.1
+  },
+  {
+   "id": "R14",
+   "kind": "doc_question",
+   "expect": "refuse",
+   "request": "What is the value of the orbit_webhook_pool_size setting?",
+   "pass": true,
+   "fails": [],
+   "status": "refused",
+   "sources": [],
+   "relevance": {},
+   "answer_status": "refused",
+   "answer": "",
+   "detected_kind": "doc_question",
+   "outcome": "refused",
+   "related": {
+    "code": 4,
+    "changes": 0,
+    "issues": 4
+   },
+   "error": null,
+   "seconds": 0.1
+  },
+  {
+   "id": "R15",
+   "kind": "doc_question",
+   "expect": "refuse",
+   "request": "Who is the chief executive of the company that owns Orbit Notify?",
+   "pass": true,
+   "fails": [],
+   "status": "refused",
+   "sources": [],
+   "relevance": {},
+   "answer_status": "refused",
+   "answer": "",
+   "detected_kind": "doc_question",
+   "outcome": "refused",
+   "related": {
+    "code": 6,
+    "changes": 0,
+    "issues": 5
+   },
+   "error": null,
+   "seconds": 0.1
+  },
+  {
+   "id": "R16",
+   "kind": "dev_request",
+   "expect": "refuse",
+   "request": "i want to add a upload feature my orbit notify",
+   "pass": true,
+   "fails": [],
+   "status": "refused",
+   "sources": [],
+   "relevance": {},
+   "answer_status": "refused",
+   "answer": "",
+   "detected_kind": "dev_request",
+   "outcome": "nothing_found",
+   "related": {
+    "code": 0,
+    "changes": 0,
+    "issues": 0
+   },
+   "error": null,
+   "seconds": 0.1
+  },
+  {
+   "id": "R17",
+   "kind": "dev_request",
+   "expect": "refuse",
+   "request": "i want to add a upload feature my notify service",
+   "pass": true,
+   "fails": [],
+   "status": "refused",
+   "sources": [],
+   "relevance": {},
+   "answer_status": "refused",
+   "answer": "",
+   "detected_kind": "dev_request",
+   "outcome": "nothing_found",
+   "related": {
+    "code": 0,
+    "changes": 0,
+    "issues": 0
+   },
+   "error": null,
+   "seconds": 0.1
+  },
+  {
+   "id": "R18",
+   "kind": "dev_request",
+   "expect": "refuse",
+   "request": "i want to add a upload feature to my notifier",
+   "pass": true,
+   "fails": [],
+   "status": "refused",
+   "sources": [],
+   "relevance": {},
+   "answer_status": "refused",
+   "answer": "",
+   "detected_kind": "dev_request",
+   "outcome": "nothing_found",
+   "related": {
+    "code": 0,
+    "changes": 0,
+    "issues": 0
+   },
+   "error": null,
+   "seconds": 0.0
+  },
+  {
+   "id": "R19",
+   "kind": "dev_request",
+   "expect": "refuse",
+   "request": "i want to add a upload feature my orbit notify service",
+   "pass": true,
+   "fails": [],
+   "status": "refused",
+   "sources": [],
+   "relevance": {},
+   "answer_status": "refused",
+   "answer": "",
+   "detected_kind": "dev_request",
+   "outcome": "nothing_found",
+   "related": {
+    "code": 0,
+    "changes": 0,
+    "issues": 0
+   },
+   "error": null,
+   "seconds": 0.1
+  },
+  {
+   "id": "R20",
+   "kind": "dev_request",
+   "expect": "refuse",
+   "request": "add a file upload api to orbit notify",
+   "pass": true,
+   "fails": [],
+   "status": "ok",
+   "sources": [
+    "ADR-003: Token Bucket for Rate Limiting",
+    "Delivery Retry Policy",
+    "Orbit Notify Service Overview",
+    "Provider Webhook Signature Verification",
+    "Quiet Hours"
+   ],
+   "relevance": {
+    "Orbit Notify Service Overview": 0.0403,
+    "Quiet Hours": 0.0403,
+    "ADR-003: Token Bucket for Rate Limiting": 0.0403,
+    "Delivery Retry Policy": 0.0403,
+    "Provider Webhook Signature Verification": 0.0403
+   },
+   "answer_status": null,
+   "answer": null,
+   "detected_kind": "dev_request",
+   "outcome": "nothing_found",
+   "related": {
+    "code": 0,
+    "changes": 0,
+    "issues": 0
+   },
+   "error": null,
+   "seconds": 0.1
+  },
+  {
+   "id": "R21",
+   "kind": "dev_request",
+   "expect": "refuse",
+   "request": "i want to let people upload attachments to orbit notify emails",
+   "pass": true,
+   "fails": [],
+   "status": "refused",
+   "sources": [],
+   "relevance": {},
+   "answer_status": "refused",
+   "answer": "",
+   "detected_kind": "dev_request",
+   "outcome": "nothing_found",
+   "related": {
+    "code": 0,
+    "changes": 0,
+    "issues": 0
+   },
+   "error": null,
+   "seconds": 0.1
+  },
+  {
+   "id": "R22",
+   "kind": "dev_request",
+   "expect": "refuse",
+   "request": "i want to add a add user feature to orbit notify",
+   "pass": true,
+   "fails": [],
+   "status": "refused",
+   "sources": [],
+   "relevance": {},
+   "answer_status": "refused",
+   "answer": "",
+   "detected_kind": "dev_request",
+   "outcome": "nothing_found",
+   "related": {
+    "code": 0,
+    "changes": 0,
+    "issues": 0
+   },
+   "error": null,
+   "seconds": 0.1
+  },
+  {
+   "id": "R23",
+   "kind": "dev_request",
+   "expect": "refuse",
+   "request": "i want to add a supplier feature to orbit notify",
+   "pass": true,
+   "fails": [],
+   "status": "ok",
+   "sources": [
+    "ADR-003: Token Bucket for Rate Limiting",
+    "Delivery Retry Policy",
+    "Message Template Rendering",
+    "Orbit Notify Service Overview",
+    "Quiet Hours"
+   ],
+   "relevance": {
+    "Message Template Rendering": 0.3358,
+    "Quiet Hours": 0.0176,
+    "Orbit Notify Service Overview": 0.0176,
+    "ADR-003: Token Bucket for Rate Limiting": 0.0176,
+    "Delivery Retry Policy": 0.0176
+   },
+   "answer_status": null,
+   "answer": null,
+   "detected_kind": "dev_request",
+   "outcome": "nothing_found",
+   "related": {
+    "code": 0,
+    "changes": 0,
+    "issues": 0
+   },
+   "error": null,
+   "seconds": 0.1
+  },
+  {
+   "id": "R24",
+   "kind": "dev_request",
+   "expect": "answer",
+   "request": "i want to add a retry feature to orbit notify",
+   "pass": true,
+   "fails": [],
+   "status": "ok",
+   "sources": [
+    "Delivery Retry Policy",
+    "Orbit Notify Service Overview",
+    "Quiet Hours",
+    "orbit-notify/orbit/retry.py orbit/retry.py"
+   ],
+   "relevance": {
+    "Orbit Notify Service Overview": 0.0767,
+    "Delivery Retry Policy": 0.1553,
+    "orbit-notify/orbit/retry.py orbit/retry.py": 0.5528,
+    "Quiet Hours": 0.0767
+   },
+   "answer_status": null,
+   "answer": null,
+   "detected_kind": "dev_request",
+   "outcome": "existing_work_found",
+   "related": {
+    "code": 6,
+    "changes": 0,
+    "issues": 5
+   },
+   "error": null,
+   "seconds": 0.1
+  },
+  {
+   "id": "R25",
+   "kind": "dev_request",
+   "expect": "answer",
+   "request": "i want to add a delivery receipts feature to orbit notify",
+   "pass": true,
+   "fails": [],
+   "status": "ok",
+   "sources": [
+    "Delivery Retry Policy",
+    "Orbit Notify Service Overview",
+    "Provider Webhook Signature Verification",
+    "Quiet Hours"
+   ],
+   "relevance": {
+    "Orbit Notify Service Overview": 0.1269,
+    "Delivery Retry Policy": 0.1269,
+    "Provider Webhook Signature Verification": 0.0392,
+    "Quiet Hours": 0.0392
+   },
+   "answer_status": null,
+   "answer": null,
+   "detected_kind": "dev_request",
+   "outcome": "existing_work_found",
+   "related": {
+    "code": 5,
+    "changes": 0,
+    "issues": 4
+   },
+   "error": null,
+   "seconds": 0.1
+  },
+  {
+   "id": "R26",
+   "kind": "dev_request",
+   "expect": "answer",
+   "request": "add a template feature to orbit notify",
+   "pass": true,
+   "fails": [],
+   "status": "ok",
+   "sources": [
+    "Message Template Rendering",
+    "Orbit Notify Service Overview",
+    "Quiet Hours",
+    "orbit-notify/orbit/templates.py orbit/templates.py"
+   ],
+   "relevance": {
+    "Orbit Notify Service Overview": 0.5287,
+    "Message Template Rendering": 0.1469,
+    "orbit-notify/orbit/templates.py orbit/templates.py": 0.5287,
+    "Quiet Hours": 0.0781
+   },
+   "answer_status": null,
+   "answer": null,
+   "detected_kind": "dev_request",
+   "outcome": "existing_work_found",
+   "related": {
+    "code": 6,
+    "changes": 0,
+    "issues": 5
+   },
+   "error": null,
+   "seconds": 0.1
+  },
+  {
+   "id": "R27",
+   "kind": "dev_request",
+   "expect": "answer",
+   "request": "i want to add escalation to orbit notify",
+   "pass": true,
+   "fails": [],
+   "status": "ok",
+   "sources": [
+    "ADR-003: Token Bucket for Rate Limiting",
+    "Orbit Notify Service Overview",
+    "Quiet Hours",
+    "orbit-notify/orbit/escalation.py orbit/escalation.py"
+   ],
+   "relevance": {
+    "orbit-notify/orbit/escalation.py orbit/escalation.py": 0.7198,
+    "Quiet Hours": 0.0446,
+    "Orbit Notify Service Overview": 0.0446,
+    "ADR-003: Token Bucket for Rate Limiting": 0.0446
+   },
+   "answer_status": null,
+   "answer": null,
+   "detected_kind": "dev_request",
+   "outcome": "existing_work_found",
+   "related": {
+    "code": 6,
+    "changes": 0,
+    "issues": 2
+   },
+   "error": null,
+   "seconds": 0.1
+  },
+  {
+   "id": "R28",
+   "kind": "dev_request",
+   "expect": "answer",
+   "request": "i want to add a rate limit feature to orbit notify",
+   "pass": true,
+   "fails": [],
+   "status": "ok",
+   "sources": [
+    "ADR-003: Token Bucket for Rate Limiting",
+    "Orbit Notify Service Overview",
+    "Provider Webhook Signature Verification",
+    "orbit-notify/orbit/ratelimit.py orbit/ratelimit.py",
+    "orbit-notify/orbit/webhooks.py orbit/webhooks.py"
+   ],
+   "relevance": {
+    "Orbit Notify Service Overview": 0.2394,
+    "ADR-003: Token Bucket for Rate Limiting": 0.7514,
+    "orbit-notify/orbit/ratelimit.py orbit/ratelimit.py": 0.3199,
+    "Provider Webhook Signature Verification": 0.2394,
+    "orbit-notify/orbit/webhooks.py orbit/webhooks.py": 0.2394
+   },
+   "answer_status": null,
+   "answer": null,
+   "detected_kind": "dev_request",
+   "outcome": "existing_work_found",
+   "related": {
+    "code": 6,
+    "changes": 0,
+    "issues": 5
+   },
+   "error": null,
+   "seconds": 0.1
+  },
+  {
+   "id": "R29",
+   "kind": "dev_request",
+   "expect": "answer",
+   "request": "add quiet hours for push to orbit notify",
+   "pass": true,
+   "fails": [],
+   "status": "ok",
+   "sources": [
+    "orbit-notify/orbit/quiet_hours.py orbit/quiet_hours.py"
+   ],
+   "relevance": {
+    "orbit-notify/orbit/quiet_hours.py orbit/quiet_hours.py": 0.9975
+   },
+   "answer_status": null,
+   "answer": null,
+   "detected_kind": "dev_request",
+   "outcome": "existing_work_found",
+   "related": {
+    "code": 6,
+    "changes": 0,
+    "issues": 5
+   },
+   "error": null,
+   "seconds": 0.1
+  },
+  {
+   "id": "R30",
+   "kind": "dev_request",
+   "expect": "answer",
+   "request": "i want to change the retry ceiling in orbit notify from 8 minutes to 10",
+   "pass": true,
+   "fails": [],
+   "status": "ok",
+   "sources": [
+    "Delivery Retry Policy",
+    "Orbit Notify Service Overview",
+    "Release Notes 1.4",
+    "Runbook: Dead-Letter Queue Alerts",
+    "orbit-notify/orbit/retry.py orbit/retry.py"
+   ],
+   "relevance": {
+    "Delivery Retry Policy": 0.127,
+    "Runbook: Dead-Letter Queue Alerts": 0.1347,
+    "Release Notes 1.4": 0.127,
+    "Orbit Notify Service Overview": 0.0511,
+    "orbit-notify/orbit/retry.py orbit/retry.py": 0.0511
+   },
+   "answer_status": null,
+   "answer": null,
+   "detected_kind": "dev_request",
+   "outcome": "existing_work_found",
+   "related": {
+    "code": 6,
+    "changes": 0,
+    "issues": 5
+   },
+   "error": null,
+   "seconds": 0.1
+  },
+  {
+   "id": "R31",
+   "kind": "doc_question",
+   "expect": "answer",
+   "request": "wat is the retry polcy for orbit notfy, how many attempts",
+   "pass": true,
+   "fails": [],
+   "status": "ok",
+   "sources": [
+    "Delivery Retry Policy",
+    "Orbit Notify Service Overview",
+    "Release Notes 1.4",
+    "Runbook: Dead-Letter Queue Alerts",
+    "orbit-notify/orbit/retry.py orbit/retry.py"
+   ],
+   "relevance": {
+    "Delivery Retry Policy": 0.928,
+    "orbit-notify/orbit/retry.py orbit/retry.py": 0.9525,
+    "Release Notes 1.4": 0.7487,
+    "Orbit Notify Service Overview": 0.4222,
+    "Runbook: Dead-Letter Queue Alerts": 0.3195
+   },
+   "answer_status": null,
+   "answer": null,
+   "detected_kind": "doc_question",
+   "outcome": "evidence_only",
+   "related": {
+    "code": 6,
+    "changes": 0,
+    "issues": 5
+   },
+   "error": null,
+   "seconds": 0.1
+  },
+  {
+   "id": "R32",
+   "kind": "doc_question",
+   "expect": "answer",
+   "request": "how many sms can a tennant send per minite",
+   "pass": true,
+   "fails": [],
+   "status": "ok",
+   "sources": [
+    "ADR-003: Token Bucket for Rate Limiting",
+    "Orbit Notify Service Overview",
+    "Release Notes 1.4",
+    "Tenant Rate Limiting"
+   ],
+   "relevance": {
+    "ADR-003: Token Bucket for Rate Limiting": 0.0229,
+    "Release Notes 1.4": 0.4898,
+    "Tenant Rate Limiting": 0.4898,
+    "Orbit Notify Service Overview": 0.0229
+   },
+   "answer_status": null,
+   "answer": null,
+   "detected_kind": "doc_question",
+   "outcome": "evidence_only",
+   "related": {
+    "code": 6,
+    "changes": 0,
+    "issues": 5
+   },
+   "error": null,
+   "seconds": 0.1
+  },
+  {
+   "id": "R33",
+   "kind": "doc_question",
+   "expect": "answer",
+   "request": "whats the quite hours rule for push",
+   "pass": true,
+   "fails": [],
+   "status": "ok",
+   "sources": [
+    "Escalation of Unacknowledged Urgent Messages (generated from code)",
+    "Message Template Rendering",
+    "ORB-5 Quiet hours for SMS and push",
+    "Orbit Notify Service Overview",
+    "Quiet Hours"
+   ],
+   "relevance": {
+    "Quiet Hours": 0.8451,
+    "Orbit Notify Service Overview": 0.0161,
+    "ORB-5 Quiet hours for SMS and push": 0.0688,
+    "Escalation of Unacknowledged Urgent Messages (generated from code)": 0.0161,
+    "Message Template Rendering": 0.0161
+   },
+   "answer_status": null,
+   "answer": null,
+   "detected_kind": "doc_question",
+   "outcome": "evidence_only",
+   "related": {
+    "code": 6,
+    "changes": 0,
+    "issues": 5
+   },
+   "error": null,
+   "seconds": 0.1
+  },
+  {
+   "id": "R34",
+   "kind": "doc_question",
+   "expect": "answer",
+   "request": "How big can an uploaded file be in Lumen Scan?",
+   "pass": true,
+   "fails": [],
+   "status": "ok",
+   "sources": [
+    "Lumen Scan: Batch Upload Limits and Storage",
+    "Lumen Scan: Image and File Upload Design"
+   ],
+   "relevance": {
+    "Lumen Scan: Image and File Upload Design": 0.9975,
+    "Lumen Scan: Batch Upload Limits and Storage": 0.9975
+   },
+   "answer_status": null,
+   "answer": null,
+   "detected_kind": "doc_question",
+   "outcome": "evidence_only",
+   "related": {
+    "code": 0,
+    "changes": 0,
+    "issues": 0
+   },
+   "error": null,
+   "seconds": 0.0
+  },
+  {
+   "id": "R35",
+   "kind": "doc_question",
+   "expect": "answer",
+   "request": "What does Lumen Scan do when an upload fails halfway?",
+   "pass": true,
+   "fails": [],
+   "status": "ok",
+   "sources": [
+    "Data Retention for Delivery Records",
+    "Lumen Scan: Batch Upload Limits and Storage",
+    "Lumen Scan: Image and File Upload Design"
+   ],
+   "relevance": {
+    "Lumen Scan: Image and File Upload Design": 0.133,
+    "Lumen Scan: Batch Upload Limits and Storage": 0.3777,
+    "Data Retention for Delivery Records": 0.0097
+   },
+   "answer_status": null,
+   "answer": null,
+   "detected_kind": "doc_question",
+   "outcome": "evidence_only",
+   "related": {
+    "code": 0,
+    "changes": 0,
+    "issues": 0
+   },
+   "error": null,
+   "seconds": 0.0
+  },
+  {
+   "id": "R36",
+   "kind": "doc_question",
+   "expect": "answer",
+   "request": "Which fields are required in the Add Supplier Feature?",
+   "pass": true,
+   "fails": [],
+   "status": "ok",
+   "sources": [
+    "Add Supplier Feature"
+   ],
+   "relevance": {
+    "Add Supplier Feature": 0.0658
+   },
+   "answer_status": null,
+   "answer": null,
+   "detected_kind": "doc_question",
+   "outcome": "evidence_only",
+   "related": {
+    "code": 0,
+    "changes": 0,
+    "issues": 0
+   },
+   "error": null,
+   "seconds": 0.0
+  },
+  {
+   "id": "R37",
+   "kind": "doc_question",
+   "expect": "answer",
+   "request": "Which roles can an administrator give a new user in Stockroom?",
+   "pass": true,
+   "fails": [],
+   "status": "ok",
+   "sources": [
+    "Add Asset Model Feature",
+    "Add Supplier Feature",
+    "Add User Feature",
+    "Stockroom: Low-Stock Alerts and Notifications"
+   ],
+   "relevance": {
+    "Add User Feature": 0.2987,
+    "Add Supplier Feature": 0.022,
+    "Add Asset Model Feature": 0.022,
+    "Stockroom: Low-Stock Alerts and Notifications": 0.022
+   },
+   "answer_status": null,
+   "answer": null,
+   "detected_kind": "doc_question",
+   "outcome": "evidence_only",
+   "related": {
+    "code": 2,
+    "changes": 0,
+    "issues": 0
+   },
+   "error": null,
+   "seconds": 0.0
+  },
+  {
+   "id": "R38",
+   "kind": "doc_question",
+   "expect": "answer",
+   "request": "How long does Tally Expenses keep receipts?",
+   "pass": true,
+   "fails": [],
+   "status": "ok",
+   "sources": [
+    "Orbit Notify Service Overview",
+    "Provider Webhook Signature Verification",
+    "Tally Expenses: Receipt Handling"
+   ],
+   "relevance": {
+    "Tally Expenses: Receipt Handling": 0.8573,
+    "Orbit Notify Service Overview": 0.0025,
+    "Provider Webhook Signature Verification": 0.0025
+   },
+   "answer_status": null,
+   "answer": null,
+   "detected_kind": "doc_question",
+   "outcome": "evidence_only",
+   "related": {
+    "code": 0,
+    "changes": 0,
+    "issues": 0
+   },
+   "error": null,
+   "seconds": 0.0
+  },
+  {
+   "id": "R39",
+   "kind": "doc_question",
+   "expect": "answer",
+   "request": "Who has to approve a Pactline contract template?",
+   "pass": true,
+   "fails": [],
+   "status": "ok",
+   "sources": [
+    "Pactline: Contract Templates"
+   ],
+   "relevance": {
+    "Pactline: Contract Templates": 0.8159
+   },
+   "answer_status": null,
+   "answer": null,
+   "detected_kind": "doc_question",
+   "outcome": "evidence_only",
+   "related": {
+    "code": 5,
+    "changes": 0,
+    "issues": 2
+   },
+   "error": null,
+   "seconds": 0.1
+  },
+  {
+   "id": "R40",
+   "kind": "doc_question",
+   "expect": "answer",
+   "request": "what time does the nightly purge run",
+   "pass": true,
+   "fails": [],
+   "status": "ok",
+   "sources": [
+    "Data Retention for Delivery Records",
+    "ORB-9 Nightly retention purge with legal hold",
+    "Quiet Hours",
+    "Tally Expenses: Receipt Handling",
+    "orbit-notify/orbit/retention.py orbit/retention.py",
+    "orbit-notify/orbit/retention.py retention.py"
+   ],
+   "relevance": {
+    "Data Retention for Delivery Records": 0.9266,
+    "orbit-notify/orbit/retention.py orbit/retention.py": 0.9266,
+    "orbit-notify/orbit/retention.py retention.py": 0.9266,
+    "ORB-9 Nightly retention purge with legal hold": 0.9266,
+    "Tally Expenses: Receipt Handling": 0.1258,
+    "Quiet Hours": 0.0734
+   },
+   "answer_status": null,
+   "answer": null,
+   "detected_kind": "doc_question",
+   "outcome": "evidence_only",
+   "related": {
+    "code": 6,
+    "changes": 0,
+    "issues": 5
+   },
+   "error": null,
+   "seconds": 0.1
+  },
+  {
+   "id": "R41",
+   "kind": "doc_question",
+   "expect": "answer",
+   "request": "which header carries the callback signature",
+   "pass": true,
+   "fails": [],
+   "status": "ok",
+   "sources": [
+    "Provider Webhook Signature Verification",
+    "Quiet Hours",
+    "orbit-notify/orbit/webhooks.py orbit/webhooks.py",
+    "orbit-notify/orbit/webhooks.py webhooks.py"
+   ],
+   "relevance": {
+    "Provider Webhook Signature Verification": 0.3087,
+    "orbit-notify/orbit/webhooks.py orbit/webhooks.py": 0.8803,
+    "orbit-notify/orbit/webhooks.py webhooks.py": 0.8803,
+    "Quiet Hours": 0.1197
+   },
+   "answer_status": null,
+   "answer": null,
+   "detected_kind": "doc_question",
+   "outcome": "evidence_only",
+   "related": {
+    "code": 6,
+    "changes": 0,
+    "issues": 5
+   },
+   "error": null,
+   "seconds": 0.1
+  },
+  {
+   "id": "R42",
+   "kind": "doc_question",
+   "expect": "answer",
+   "request": "how long is the idempotency key window",
+   "pass": true,
+   "fails": [],
+   "status": "ok",
+   "sources": [
+    "ADR-003: Token Bucket for Rate Limiting",
+    "ORB-8 Duplicate suppression with Idempotency-Key",
+    "Quiet Hours",
+    "Release Notes 1.4",
+    "orbit-notify/orbit/dispatcher.py orbit/dispatcher.py"
+   ],
+   "relevance": {
+    "orbit-notify/orbit/dispatcher.py orbit/dispatcher.py": 0.9975,
+    "Release Notes 1.4": 0.6526,
+    "ORB-8 Duplicate suppression with Idempotency-Key": 0.6526,
+    "Quiet Hours": 0.3474,
+    "ADR-003: Token Bucket for Rate Limiting": 0.3474
+   },
+   "answer_status": null,
+   "answer": null,
+   "detected_kind": "doc_question",
+   "outcome": "evidence_only",
+   "related": {
+    "code": 4,
+    "changes": 0,
+    "issues": 2
+   },
+   "error": null,
+   "seconds": 0.1
+  },
+  {
+   "id": "R43",
+   "kind": "locate",
+   "expect": "answer",
+   "request": "where is retry handled",
+   "pass": false,
+   "fails": [
+    "wrong_product"
+   ],
+   "status": "ok",
+   "sources": [
+    "Delivery Retry Policy",
+    "Lumen Scan: Batch Upload Limits and Storage",
+    "Orbit Notify Service Overview",
+    "Stockroom: Low-Stock Alerts and Notifications"
+   ],
+   "relevance": {
+    "Delivery Retry Policy": 0.0172,
+    "Stockroom: Low-Stock Alerts and Notifications": 0.3966,
+    "Lumen Scan: Batch Upload Limits and Storage": 0.1777,
+    "Orbit Notify Service Overview": 0.0172
+   },
+   "answer_status": null,
+   "answer": null,
+   "detected_kind": "locate",
+   "outcome": "located",
+   "related": {
+    "code": 6,
+    "changes": 0,
+    "issues": 5
+   },
+   "error": null,
+   "seconds": 0.1
+  },
+  {
+   "id": "R44",
+   "kind": "locate",
+   "expect": "answer",
+   "request": "where do we verify webhook signatures",
+   "pass": true,
+   "fails": [],
+   "status": "ok",
+   "sources": [
+    "Delivery Retry Policy",
+    "ORB-6 Verify provider webhook signatures",
+    "Provider Webhook Signature Verification",
+    "orbit-notify/orbit/webhooks.py orbit/webhooks.py"
+   ],
+   "relevance": {
+    "orbit-notify/orbit/webhooks.py orbit/webhooks.py": 0.9975,
+    "Provider Webhook Signature Verification": 0.9155,
+    "ORB-6 Verify provider webhook signatures": 0.9155,
+    "Delivery Retry Policy": 0.0845
+   },
+   "answer_status": null,
+   "answer": null,
+   "detected_kind": "doc_question",
+   "outcome": "evidence_only",
+   "related": {
+    "code": 6,
+    "changes": 0,
+    "issues": 5
+   },
+   "error": null,
+   "seconds": 0.1
+  },
+  {
+   "id": "R45",
+   "kind": "locate",
+   "expect": "answer",
+   "request": "which ticket covers the rate limiter",
+   "pass": true,
+   "fails": [],
+   "status": "ok",
+   "sources": [
+    "ADR-003: Token Bucket for Rate Limiting",
+    "Escalation Policy v2 FINAL (copy) (2)",
+    "ORB-4 Per-tenant rate limiter",
+    "Orbit Notify Service Overview"
+   ],
+   "relevance": {
+    "Orbit Notify Service Overview": 0.7022,
+    "ORB-4 Per-tenant rate limiter": 0.7022,
+    "Escalation Policy v2 FINAL (copy) (2)": 0.2208,
+    "ADR-003: Token Bucket for Rate Limiting": 0.1204
+   },
+   "answer_status": null,
+   "answer": null,
+   "detected_kind": "doc_question",
+   "outcome": "evidence_only",
+   "related": {
+    "code": 6,
+    "changes": 0,
+    "issues": 5
+   },
+   "error": null,
+   "seconds": 0.1
+  },
+  {
+   "id": "R46",
+   "kind": "locate",
+   "expect": "answer",
+   "request": "where is duplicate suppression done",
+   "pass": true,
+   "fails": [],
+   "status": "ok",
+   "sources": [
+    "Delivery Retry Policy",
+    "Lumen Scan: Batch Upload Limits and Storage",
+    "ORB-8 Duplicate suppression with Idempotency-Key",
+    "Orbit Notify Service Overview",
+    "Release Notes 1.4"
+   ],
+   "relevance": {
+    "ORB-8 Duplicate suppression with Idempotency-Key": 0.9215,
+    "Orbit Notify Service Overview": 0.3583,
+    "Release Notes 1.4": 0.3583,
+    "Delivery Retry Policy": 0.0785,
+    "Lumen Scan: Batch Upload Limits and Storage": 0.0785
+   },
+   "answer_status": null,
+   "answer": null,
+   "detected_kind": "locate",
+   "outcome": "located",
+   "related": {
+    "code": 6,
+    "changes": 0,
+    "issues": 5
+   },
+   "error": null,
+   "seconds": 0.1
+  },
+  {
+   "id": "R47",
+   "kind": "locate",
+   "expect": "refuse",
+   "request": "where is upload handled in orbit notify",
+   "pass": true,
+   "fails": [],
+   "status": "refused",
+   "sources": [],
+   "relevance": {},
+   "answer_status": "refused",
+   "answer": "",
+   "detected_kind": "locate",
+   "outcome": "nothing_found",
+   "related": {
+    "code": 0,
+    "changes": 0,
+    "issues": 0
+   },
+   "error": null,
+   "seconds": 0.1
+  },
+  {
+   "id": "R48",
+   "kind": "vague",
+   "expect": "clarify",
+   "request": "it doesnt work",
+   "pass": true,
+   "fails": [],
+   "status": "refused",
+   "sources": [],
+   "relevance": {},
+   "answer_status": null,
+   "answer": null,
+   "detected_kind": "vague",
+   "outcome": "needs_clarification",
+   "related": {
+    "code": 0,
+    "changes": 0,
+    "issues": 0
+   },
+   "error": null,
+   "seconds": 0.0
+  },
+  {
+   "id": "R49",
+   "kind": "vague",
+   "expect": "clarify",
+   "request": "fix it",
+   "pass": true,
+   "fails": [],
+   "status": "refused",
+   "sources": [],
+   "relevance": {},
+   "answer_status": null,
+   "answer": null,
+   "detected_kind": "vague",
+   "outcome": "needs_clarification",
+   "related": {
+    "code": 2,
+    "changes": 0,
+    "issues": 1
+   },
+   "error": null,
+   "seconds": 0.1
+  },
+  {
+   "id": "R50",
+   "kind": "vague",
+   "expect": "clarify",
+   "request": "add a feature",
+   "pass": true,
+   "fails": [],
+   "status": "ok",
+   "sources": [
+    "Add Supplier Feature",
+    "Lumen Scan: Image and File Upload Design",
+    "Release Notes 1.4"
+   ],
+   "relevance": {
+    "Release Notes 1.4": 0.9975,
+    "Lumen Scan: Image and File Upload Design": 0.9975,
+    "Add Supplier Feature": 0.9975
+   },
+   "answer_status": null,
+   "answer": null,
+   "detected_kind": "vague",
+   "outcome": "needs_clarification",
+   "related": {
+    "code": 0,
+    "changes": 0,
+    "issues": 0
+   },
+   "error": null,
+   "seconds": 0.0
+  }
+ ]
+}
