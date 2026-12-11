@@ -124,7 +124,8 @@ def _demo_pages(path: str):
     return by_ids, search
 
 
-def _fetch(graph: Path, allow_for=lambda store: None):
+def _fetch(graph: Path, allow_for=lambda store: None, store=None):
+    from kb import shared_read
     from kb.confluence_connector import fetch_by_ids, fetch_pages
     from kb.intelgraph_fetch import graph_first, local_graph
 
@@ -143,6 +144,15 @@ def _fetch(graph: Path, allow_for=lambda store: None):
 
     async def fetch(q: str, n: int, tok: Path) -> dict:
         # Chosen per request: the refresher can publish the first graph long after the app started.
+        if store is not None and shared_read.enabled() and not shared_read.personal_sign_in(tok):
+            # KB_SHARED_READ (dev only): no personal sign-in, so the stored key reads. Any failure falls through
+            # to today's path, which ends as sign-in required. Only the exception type is logged.
+            try:
+                if reader := await asyncio.to_thread(shared_read.Reader.from_store, store):
+                    via = graph_first(loc, reader.by_ids, reader.search, code_source, **nearest) if graph.exists() else reader.search
+                    return {**await via(q, n, tok), "shared_read": True}
+            except Exception as exc:
+                log.warning("shared read failed, asking for sign-in instead: %s", type(exc).__name__)
         return await (first if graph.exists() else search)(q, n, tok)
     return fetch
 
@@ -165,7 +175,7 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
     os.environ.setdefault("KB_VECTOR_DB", str(cfg.data / "vectors.db"))
     synced = _sync_assets(cfg) if fetch is None else {}
 
-    from kb import agentic, generation
+    from kb import agentic, generation, shared_read
     from kb.agent_kb_layer import AgentKBLayer, KBContext, Source
     from kb.audit_log import HashChainLogger
     from kb.confluence_connector import SignInRequired
@@ -184,22 +194,25 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
         audit, audit_path = LakebaseAuditLog(build_connection_pool()), None
     else:  # local chain, copied to the volume by the refresher (local disk is lost on restart)
         audit = HashChainLogger(audit_path)
-    fetch = fetch or _fetch(cfg.data / "graph.db", lambda store: app.state.graph_allow(store))  # app: defined below, read per request
+    store = SettingsStore.from_env(cfg.data / "settings")
+    fetch = fetch or _fetch(cfg.data / "graph.db", lambda store: app.state.graph_allow(store), store)  # app: defined below, read per request
+
     def names(terms):  # None while there is no graph: the layer then keeps the subject as the rules read it
         if not (cfg.data / "graph.db").exists():
             return None
-        store = graph.get()
-        return rk.names(store, app.state.graph_allow(store), terms)
+        g = graph.get()
+        return rk.names(g, app.state.graph_allow(g), terms)
     layer = AgentKBLayer(KBGateway([ca], audit), audit, cfg.data / "tokens", fetch=fetch, names=names)
     certs: dict[str, object] = {}
     # Signed requests already accepted: (timestamp, signature) -> when the pair stops being valid.
     # ponytail: in this process only (one replica, one worker); move to shared storage (Lakebase) if the app scales out.
     seen: dict[tuple[str, str], float] = {}
     limiter = agent_controls.RateLimiter()
-    store = SettingsStore.from_env(cfg.data / "settings")
     disabled = agent_controls.Disabled(store)  # the Settings page switches agents off; read with a short cache
     holding: dict[Path, int] = {}  # token file -> requests in flight that remove it when the last one ends
     app = FastAPI(title="KB service", version="1.0")
+    # For the console banner and /api/health: would the stored key read for this user now?
+    app.state.shared_read = lambda tok=None: shared_read.Reader.from_store(store) is not None and not (tok and shared_read.personal_sign_in(tok))
 
     @app.middleware("http")
     async def safe_headers(request: Request, call_next):
@@ -290,7 +303,7 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
                 "graph_meaning": bool(graph.exists() and GraphHandle(graph).get().get_meta("vec_stamp")),
                 "vectors": Path(os.environ["KB_VECTOR_DB"]).exists(), "agents": len(set(cfg.principals.values())),
                 "agentic": bool(os.environ.get("KB_LLM")), "reranker": os.environ.get("KB_RERANKER") or "local",
-                "assets_synced": synced}
+                "assets_synced": synced, "shared_read": app.state.shared_read()}
 
     @app.post("/api/read")
     async def read(request: Request):

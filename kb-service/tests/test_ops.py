@@ -238,7 +238,8 @@ def test_bundle_is_valid_dev_is_unchanged_and_prod_needs_its_variables():
     assert {"KB_RATE_AGENT_PER_MIN", "KB_RATE_USER_PER_MIN", "KB_CONTEXT_MAX_AGE_SEC"} <= set(env)
     assert "KB_AGENT_KEYS" not in env and "KB_CONTEXT_KEY" not in env  # dev has no secret for them
     # dev must give the prod-only variable a value, or `bundle validate -t dev` fails (seen on a real workspace)
-    assert doc["targets"]["dev"] == {"mode": "development", "default": True, "variables": {"run_as_sp": "not-used-in-dev"}}
+    assert doc["targets"]["dev"] == {"mode": "development", "default": True, "variables": {"run_as_sp": "not-used-in-dev", "shared_read": "1"}}  # the shared-read switch is on in dev only
+    assert doc["variables"]["shared_read"]["default"] == ""  # every other target: off
     assert doc["targets"]["prod"]["mode"] == "production" and "default" not in doc["variables"]["run_as_sp"]
     assert doc["variables"]["alert_emails"]["default"] == []
     ops = doc["resources"]["jobs"]["kb_ops"]

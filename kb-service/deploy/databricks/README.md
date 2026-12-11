@@ -5,7 +5,7 @@ fetch and check evidence (`/api/read`) and to verify their own LLM's answer (`/a
 serves every agent; each agent's rights still come from the zero-trust policy.
 
 ```
-worker agent ──/api/read {user, question, atlassian_token}──▶ KB service app ──▶ Confluence (user's own grant)
+worker agent ──/api/read {user, question, atlassian_token}──▶ KB service app ──▶ Confluence (user's own grant; see "Shared read")
              ◀── context S1..Sn or refusal + context_sig        │  graph-first: intelgraph's graph, read in-process
 worker agent ──/api/guard {context, context_sig, answer}──▶     │  vectors: pre-embedded, looked up
              ◀── verified answer (unsupported sentences removed)
@@ -378,4 +378,20 @@ HMAC-signed (a browser cannot sign): the console's posts carry a custom header i
 
 **Caveat:** the map shows page and ticket titles and code structure to every workspace user who can open the app,
 whatever their Confluence permissions. Console answers are different: they are fetched under the asking user's own
-Confluence sign-in. `KB_DEV_IDENTITY` (local screenshots only) supplies an identity when no header is present; never set it in a deployed app.
+Confluence sign-in (unless `KB_SHARED_READ` is on, below). `KB_DEV_IDENTITY` (local screenshots only) supplies an identity when no header is present; never set it in a deployed app.
+
+## Shared read (dev test only, off by default)
+
+`KB_SHARED_READ=1` lets answers fall back to the read-only Atlassian API token saved on the Settings page when the
+asking user has no personal Confluence sign-in (on the dev app that sign-in is blocked by the Atlassian organisation).
+Order: the switch is on, the Settings page holds the Atlassian site, email and token, at least one Confluence space is
+configured, and the user has no personal sign-in. A personal sign-in always wins. If any condition fails, or the read
+fails, the answer ends as today's sign-in-required outcome. Reads use the Confluence Cloud REST API (search and fetch
+by id) and only the configured spaces.
+
+With `KB_SHARED_READ=1` (off by default; set only in the `dev` target of the bundle, for a dev test) a read by someone with no personal sign-in uses the stored read-only Atlassian API token instead: page text is then read under one shared account, so every user of the app can get answers from every page that account can see in the configured Confluence spaces, whatever their own Confluence rights (`shared_read.py`). Such reads are marked `shared_read` in the audit log.
+
+The bundle sets it through the variable `shared_read`, which is `"1"` in the `dev` target only; every other target
+passes an empty value, which is off. The console shows a banner while it is in use, and `/api/health` reports
+`shared_read: true|false` (true = the switch is on and the stored key and spaces exist). Not run against the real
+site: tested with fake HTTP only. Do not turn it on for real use.
