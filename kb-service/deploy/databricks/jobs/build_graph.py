@@ -33,6 +33,8 @@ _here = globals().get("__file__") or globals().get("filename") or sys.argv[0]
 sys.path.insert(0, str(Path(_here).resolve().parents[1]))  # bundle root: kb/ and intelgraph/ sit beside jobs/
 from kb import assets, ops_checks  # noqa: E402
 
+os.environ.setdefault("INTELGRAPH_EMBED", "local")  # meaning vectors in the graph: without them lookups are word-only
+
 
 def config_from_scope(scope: str, work: Path, workspace=None) -> Path:
     """Write the TOML for the Settings page's saved sources; put their tokens in the environment (never in a file)."""

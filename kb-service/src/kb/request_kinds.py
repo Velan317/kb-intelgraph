@@ -87,6 +87,16 @@ def _files(store, code: list[dict]) -> list[str]:
     return list(dict.fromkeys(i for i in ids if query.allowed(store.node(i))))
 
 
+def names(store, allow, terms: tuple[str, ...]) -> bool:
+    """Does anything the graph holds carry this name: a repository, or the title, file or space of something its words find?
+    "my exisitng code base" names nothing, and a subject that names nothing would set every page and every file aside."""
+    from intelgraph import query
+    with visible(allow):
+        return any(on_subject(terms, n["label"]) for n in store.nodes(kind="repo") if query.allowed(n)) or any(
+            query.allowed(h) and on_subject(terms, h["label"], *(str(h["attrs"].get(k, "")) for k in ("repo", "source_file", "space")))
+            for h in store.search(" ".join(terms), limit=60, label_weight=4.0))
+
+
 def about(terms: tuple[str, ...], item: dict) -> bool:
     """Is this located code, change or ticket about the subject? The evidence's own rule (question.on_subject) over what
     identifies the item: its label, repository, file path, ticket key, and the reasons it was found (they name the code or
@@ -225,8 +235,10 @@ def page_names(sources) -> list[dict]:
     return [{"subject": n, "label": n, "detail": f"documentation, {k} page{'s' * (k > 1)}"} for n, k in names.items()]
 
 
-def clarify(store, allow, ctx) -> dict | None:
-    """The clarifying question for a vague request, or None when it can be answered as asked.
+def clarify(store, allow, ctx, related: dict | None = None) -> dict | None:
+    """The question to ask back, decided AFTER the search from what it returned, or None when the request can be answered
+    (or plainly not found) as asked.
+    Nothing found and the request names a system nothing here is called: ask which one, offering the repositories.
     Refused (no evidence): ask, offering what the graph holds for the topic. Evidence passed the gate: ask only when the
     candidates (those graph choices plus the products of the passing pages) are two or more DISTINCT subjects, since the
     answer would then pick one product for the person. Two names are one subject when either one is about the other
@@ -237,6 +249,9 @@ def clarify(store, allow, ctx) -> dict | None:
         picks = [c for c in page_names(ctx.sources) if not on_subject(_terms(c["subject"]), ctx.question)]
         return _distinct(picks) if len(picks) == len(page_names(ctx.sources)) else None
     if ctx.kind != "vague":
+        if store and ctx.status != "ok" and ctx.subject_terms and not any((related or {}).values()) and not names(store, allow, ctx.subject_terms):
+            repos = choices(store, allow, "")["choices"]
+            return {"question": f"Nothing here is called {' '.join(ctx.subject_terms)}. Which system do you mean?", "choices": repos} if repos else None
         return None
     found = choices(store, allow, ctx.topic) if store else {"question": OPEN_QUESTION, "choices": []}
     if ctx.status != "ok" or no_topic(ctx.topic):  # a request that names no topic has no answer to give: ask
@@ -274,6 +289,6 @@ def api_extras(store, allow, ctx) -> dict:
     """The optional fields /api/read returns beside the sealed context: related lists, and a clarifying question for a vague request."""
     view = gather(store, allow, ctx.question, ctx.kind, ctx.topic, " ".join(ctx.subject_terms))
     out = {"related": view["related"] | {k: view[k] for k in ("touches", "owners") if view.get(k)}}
-    if asked := clarify(store, allow, ctx):
+    if asked := clarify(store, allow, ctx, view["related"]):
         out["clarify"] = asked
     return out
