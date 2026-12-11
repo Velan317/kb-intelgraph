@@ -29,6 +29,7 @@ LABEL_WEIGHT = 4.0  # a match in a page title or symbol name counts four times a
 HOP = {"names_code": 0.6, "specifies": 0.6, "specified_by": 0.6, "implemented_by": 0.5,
        "implemented_in": 0.5, "mentions": 0.4, "rationale_for": 1.0, "touches": 0.5, "includes": 0.5}
 MEANING_FLOOR = 0.68  # ponytail: tuned on 8 requests over a 78-node sample (bge-small): right answers 0.69-0.80, unrelated nearest 0.52-0.65; re-tune on a real set
+MEANING_TOP = 0.80
 NEAREST = 40  # semantic seeds taken per lookup
 FILES = 5  # files shown per commit or pull request
 CODE_KINDS = {"function", "method", "class", "file", "module", "symbol", "doc"}
@@ -149,7 +150,9 @@ def locate(store: Store, question: str, pages: int = 10, issues: int = 5, code: 
         score[h["id"]] += s
         why[h["id"]].append(f"text match {s:.2f}")
     for nid, sim in _near(store, ts):  # same scoring from here on; a word hit and a meaning hit on one node add up
-        score[nid] += (sim - MEANING_FLOOR) / (1 - MEANING_FLOOR)  # just over the floor counts for little, an exact match for as much as a top word hit
+        # At the floor it counts as half a top word hit, at MEANING_TOP and over as a whole one: bge-small puts a real paraphrase
+        # ("pdf attachment" for "read uploaded files") only just over the floor, and scaled from zero it never survived the hop to its files.
+        score[nid] += 0.5 + 0.5 * min(1.0, (sim - MEANING_FLOOR) / (MEANING_TOP - MEANING_FLOOR))
         why[nid].append(f"close in meaning ({sim:.2f})")
     # One hop from the strongest matches; then from the tickets that hop reached, on to the pages that specify them
     # (commit -> ticket it names -> page), at half weight.

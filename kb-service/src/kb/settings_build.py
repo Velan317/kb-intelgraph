@@ -29,7 +29,8 @@ from pathlib import Path
 from kb.settings_store import SettingsStore, to_toml
 
 TIMEOUT = 3600  # seconds a local build may run before it is stopped
-KEEP = ("PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "SYSTEMROOT", "VIRTUAL_ENV", "GITHUB_API_URL")
+KEEP = ("PATH", "HOME", "LANG", "LC_ALL", "TMPDIR", "SYSTEMROOT", "VIRTUAL_ENV", "GITHUB_API_URL",
+        "KB_EMBEDDING_BACKEND", "KB_MODEL_CACHE", "INTELGRAPH_EMBED")  # the last three: without them the build writes no meaning vectors and lookups stay word-only
 
 
 def cli_available() -> bool:

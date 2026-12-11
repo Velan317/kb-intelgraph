@@ -185,7 +185,12 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
     else:  # local chain, copied to the volume by the refresher (local disk is lost on restart)
         audit = HashChainLogger(audit_path)
     fetch = fetch or _fetch(cfg.data / "graph.db", lambda store: app.state.graph_allow(store))  # app: defined below, read per request
-    layer = AgentKBLayer(KBGateway([ca], audit), audit, cfg.data / "tokens", fetch=fetch)
+    def names(terms):  # None while there is no graph: the layer then keeps the subject as the rules read it
+        if not (cfg.data / "graph.db").exists():
+            return None
+        store = graph.get()
+        return rk.names(store, app.state.graph_allow(store), terms)
+    layer = AgentKBLayer(KBGateway([ca], audit), audit, cfg.data / "tokens", fetch=fetch, names=names)
     certs: dict[str, object] = {}
     # Signed requests already accepted: (timestamp, signature) -> when the pair stops being valid.
     # ponytail: in this process only (one replica, one worker); move to shared storage (Lakebase) if the app scales out.
@@ -281,6 +286,8 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
         graph = cfg.data / "graph.db"
         return {"status": "ok", "malware_scanner": "clamav" if _clamscan_path() else "heuristic (ClamAV unavailable)",
                 "embedding": os.environ.get("KB_EMBEDDING_BACKEND", "hash"), "graph": graph.exists(),
+                # False: the graph was built without meaning vectors, so code, commits and tickets are found by exact words only
+                "graph_meaning": bool(graph.exists() and GraphHandle(graph).get().get_meta("vec_stamp")),
                 "vectors": Path(os.environ["KB_VECTOR_DB"]).exists(), "agents": len(set(cfg.principals.values())),
                 "agentic": bool(os.environ.get("KB_LLM")), "reranker": os.environ.get("KB_RERANKER") or "local",
                 "assets_synced": synced}
@@ -379,7 +386,7 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
     from kb.web_settings import register_settings
     graph = GraphHandle(cfg.data / "graph.db")
     register_map(app, graph)
-    console_layer = AgentKBLayer(KBGateway([ca], audit), audit, cfg.data / "console-tokens", fetch=fetch)
+    console_layer = AgentKBLayer(KBGateway([ca], audit), audit, cfg.data / "console-tokens", fetch=fetch, names=names)
     register_console(app, cfg, console_layer, audit, lambda: cert("requirement-agent"), graph)
     register_settings(app, cfg, audit, store=store, agents=disabled)
     if cfg.volume:

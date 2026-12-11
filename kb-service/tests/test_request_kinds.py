@@ -113,7 +113,8 @@ def test_dev_request_with_nothing_found(make, tmp_path):
         s.commit()
         s.close()
         d, _ = ask(c, DEV)
-    assert d["outcome"] == "nothing_found"
+    # nothing is found, and nothing in this graph is called orbit notify: the reply asks which system, offering the one it holds
+    assert d["outcome"] == "needs_clarification" and [c["subject"] for c in d["clarify"]["choices"]] == ["zed"]
     assert d["nothing"] == "Nothing in the code or its history matches upload feature for orbit notify"
     assert d["doc_line"] and not d.get("touches")
 
@@ -279,3 +280,15 @@ def test_a_request_with_no_topic_is_asked_back_even_when_pages_pass(make, monkey
     with make([MINE], graph=False, llm=True) as c:
         d, _ = ask(c, q)
     assert d["kind"] == "vague" and d["outcome"] == "needs_clarification" and d["final"] is None
+
+
+def test_a_subject_that_names_nothing_is_dropped_only_when_it_points_at_ones_own_system(make):
+    """Seen on a real site: "i want to add pdf upload featurefor my exisitng code base" set every file aside as not about "exisitng code base"."""
+    with make([OTHER]) as c:
+        d, _ = ask(c, "i want to add an upload feature for my exisitng code base")
+        assert not d["subject"] and d["related"]["code"], d  # the request stands without it: the upload code is found
+        d, _ = ask(c, "i want to add a retry feature to zeta billing")  # a product name the knowledge base does not hold: still its subject
+        assert d["subject"] == "zeta billing" and d["outcome"] == "needs_clarification"  # nothing found: asked which system, not left at "nothing"
+        assert "zeta billing" in d["clarify"]["question"] and "orbit-notify" in [c["subject"] for c in d["clarify"]["choices"]]
+        d, _ = ask(c, DEV)
+        assert d["subject"] == "orbit notify"

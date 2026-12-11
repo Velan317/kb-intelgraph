@@ -54,6 +54,14 @@ _GENERIC_TAIL = {"production", "prod", "code", "it", "them", "this", "that", "pl
 # Words that name no topic: a request left with only these ("fix it", "add a feature", "it doesnt work") is too broad to act on.
 _EMPTY = {"feature", "features", "work", "works", "working", "doesnt", "doesn't", "broken", "better", "help", "thing", "things", "stuff", "problem",
           "issue", "bug", "fail", "fails", "failing", "wrong", "error", "something", "anything", "everything", "again", "now", "up", "out"}
+# How people point at their own system without naming it: "for my existing code base", "in our app".
+_OWN = {"existing", "current", "own", "whole", "entire", "code", "codebase", "base", "project", "repo", "repository", "app", "application",
+        "system", "platform", "tool", "solution"}
+
+
+def points_at_own(terms) -> bool:
+    """A subject with one of those words in it ("exisitng code base", "internal app"): a name only if something carries it."""
+    return bool(set(terms) & _OWN)
 _NOT_NAMES = {"what", "that", "it", "there", "here", "who", "let", "he", "she", "how", "where", "when", "this", "which"}
 _FILLER = {"a", "an", "the", "my", "our", "this", "that", "of", "in", "to", "for", "on", "i", "we"}
 _LEAD = re.compile(rf"\b(?:i|we)\s+(?:want|wanna|need|would like|plan|am trying|are trying|have)\s+(?:to\s+)?|\bhow\s+(?:do(?:es)?|can|could|should|would|to)\s*(?:i|we)?\s*"
@@ -101,6 +109,8 @@ def _rules(question: str) -> Analysis:
         found = _POSS.search(text) or _TYPED.search(text) or next(
             (m for m in _APOS.finditer(text) if m.group(1).split()[-1] not in _NOT_NAMES), None) or _tail(text)
     subject = " ".join(_terms(picked.group(1) if picked else found.group(1))) if picked or found else None
+    if subject and not picked and set(subject.split()) <= _OWN:
+        subject = None
     rest = text.replace(found.group(0), " ") if found else text
     topic = " ".join(w for w in re.findall(r"[a-z0-9_-]+", _LEAD.sub(" ", rest)) if w not in _STOPWORDS and w not in _FILLER)
     if not subject and kind == "doc_question" and _VAGUE.search(text) and len(topic.split()) <= 2:

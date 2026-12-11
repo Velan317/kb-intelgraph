@@ -56,6 +56,8 @@ def meaning_embedder(download: bool = False) -> Callable | None:
                     vecs = model.query_embed(texts) if query else model.embed(texts)
                     return [[float(x) for x in v] for v in vecs]
                 _loaded[download] = embed
+    if not download and _loaded[download] is None:
+        return _loaded.pop(download)  # not remembered: the service may fetch the same model into the cache after this lookup
     return _loaded[download]
 
 

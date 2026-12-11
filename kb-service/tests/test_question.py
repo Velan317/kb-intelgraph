@@ -135,3 +135,9 @@ def test_a_request_with_no_topic_and_no_name_is_vague():
     a = analyse("i want to add a feature")
     assert (a.subject, a.kind) == (None, "vague")
     assert analyse("i want to add file upload to orbit notify").subject == "orbit notify"
+
+
+@pytest.mark.parametrize("q", ["i want to add pdf upload to my existing code base", "add pdf upload in our current project", "i want to add pdf upload to our app"])
+def test_pointing_at_ones_own_system_is_not_naming_it(q):
+    a = analyse(q)
+    assert (a.subject, a.kind, a.topic) == (None, "dev_request", "pdf upload")

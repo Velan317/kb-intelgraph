@@ -48,7 +48,7 @@ from kb.ocr import OCR, available as ocr_available, image_text, with_figure_text
 from kb.grounding import EVIDENCE_GATE, GroundingResult, enforce, evidence_gate
 from kb.organization import BM25Index, route_chunks
 from kb.page_trust import arbitrate
-from kb.question import Analysis, analyse, on_subject
+from kb.question import Analysis, analyse, on_subject, points_at_own
 from kb.reranking import rerank
 from kb.security_validation import IngestionArtifact, Verdict, validate_artifact
 from kb.understanding import chunk_document, classify_document
@@ -203,7 +203,8 @@ def _default_fetch(question: str, max_pages: int, token_file: Path) -> Awaitable
 
 class AgentKBLayer:
     def __init__(self, gateway: KBGateway, audit: HashChainLogger, token_dir: Path, fetch: Fetch = _default_fetch,
-                 memory: MemoryStore | None = None, ocr: OCR | None = None):
+                 memory: MemoryStore | None = None, ocr: OCR | None = None, names=None):
+        self._names = names  # (subject words) -> does the graph hold something of that name; None: no graph to ask
         self._gateway = gateway
         # OCR reads scanned uploads and the text inside page diagrams; without the engine both are skipped.
         self._ocr = ocr if ocr is not None else (image_text if ocr_available() else None)
@@ -289,6 +290,11 @@ class AgentKBLayer:
         if not an.subject_terms and previous:
             before = await asyncio.to_thread(ask, previous)
             an = replace(an, subject=before.subject, subject_terms=before.subject_terms)
+        if an.subject_terms and self._names and points_at_own(an.subject_terms) and "(subject:" not in question and not any(on_subject(an.subject_terms, p["title"], p["body"]) for p in cleared) \
+                and await asyncio.to_thread(self._names, an.subject_terms) is False:
+            # "for my exisitng code base": nothing read and nothing in the graph has that name, so it is not one. Kept as a
+            # subject it set every page and every file aside; the request stands without it.
+            an = replace(an, subject=None, subject_terms=())
         return an
 
     async def read(self, agent_cert: x509.Certificate, user: str, question: str, previous: str | None = None,

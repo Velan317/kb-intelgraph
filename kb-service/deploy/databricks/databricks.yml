@@ -112,7 +112,7 @@ resources:
         - environment_key: graph
           spec:
             client: "2"
-            dependencies: ["./dist/intelgraph-wheel/intelgraph-0.2.0-py3-none-any.whl[calls]", "databricks-sdk>=0.40"]  # sdk: volume upload
+            dependencies: ["./dist/intelgraph-wheel/intelgraph-0.2.0-py3-none-any.whl[calls,embed]", "databricks-sdk>=0.40"]  # sdk: volume upload
         - environment_key: kb
           spec:
             client: "2"

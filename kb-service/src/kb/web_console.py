@@ -183,7 +183,7 @@ def register_console(app: FastAPI, cfg, layer, audit, cert, handle) -> None:
             store = handle.get() if (cfg.data / "graph.db").exists() else None
             allow = app.state.graph_allow(store) if store else None  # display only: the map's visibility rule
             seen = rk.gather(store, allow, question, ctx.kind, ctx.topic, subject) if store else view
-            return seen, rk.clarify(store, allow, ctx)  # a vague request that reads fine as asked, about one subject, is answered
+            return seen, rk.clarify(store, allow, ctx, seen["related"])  # a vague request that reads fine as asked, about one subject, is answered
         view, clarify = await asyncio.to_thread(look)
         if ctx.subject_terms:  # "picked" means used: a page of another product was set aside as evidence, so it is not listed as picked
             used = {s.title for s in ctx.sources}
