@@ -7,6 +7,9 @@ A claim survives only if ALL of these hold, each checked independently:
                   cited source text. Deterministic: a fabricated number or
                   name fails here no matter how plausible it sounds;
   c. entailment — a separate judge call confirms the cited text states it.
+A sentence that draws on two retrieved passages but cites one is not unsupported: a literal missing from
+the cited passage may be verbatim in another passage about the subject, and the judge then reads both; that
+passage's citation is added to the sentence. A literal in no retrieved passage still fails at (b).
 
 Nothing here can make hallucination impossible — the judge is itself a
 model — but an unsupported sentence has to defeat three independent checks
@@ -166,16 +169,30 @@ def check_claim(claim: str, sources: dict[str, str], question: str = "", titles:
     headed = _normalize(" ".join((titles or {}).get(c, "") for c in valid))
     check.missing_anchors = [a for a in anchors if not _stated(a, normalized)
                              and not (re.search(r"[A-Za-z]", a) and _has_word(a, headed))]
+    others = {k: _normalize(v) for k, v in sources.items() if k not in valid and not (subject and k in off_subject)}
     if check.missing_anchors:
-        # Already unsupported: a judge call could not change the outcome, only cost tokens.
-        check.reasons.append(f"not in cited source: {', '.join(check.missing_anchors)}")
-        return check
-    shown = "\n\n".join(f"(from: {titles[c]})\n{sources[c]}" if titles and titles.get(c) else sources[c] for c in valid)
-    relevant = True
-    if subject:
-        check.entailed, relevant = _judge(claim, shown, question)
-    else:
-        check.entailed = _entailed(claim, shown)  # the judge reads what the answering model read
+        # A sentence that draws on two passages but cites one ("480 seconds, which is 8 minutes [S1]", the 8 being in S3):
+        # each missing literal must be verbatim in another passage about the subject, and the judge then reads both.
+        extra = [next((k for k, t in others.items() if _stated(a, t)), None) for a in check.missing_anchors]
+        if None in extra:
+            # Already unsupported: a judge call could not change the outcome, only cost tokens.
+            check.reasons.append(f"not in cited source: {', '.join(check.missing_anchors)}")
+            return check
+        valid, check.missing_anchors = valid + list(dict.fromkeys(extra)), []
+
+    def judged(labels: list[str]) -> tuple[bool, bool]:  # the judge reads what the answering model read
+        shown = "\n\n".join(f"(from: {titles[c]})\n{sources[c]}" if titles and titles.get(c) else sources[c] for c in labels)
+        return _judge(claim, shown, question) if subject else (_entailed(claim, shown), True)
+    check.entailed, relevant = judged(valid)
+    if not check.entailed and not set(valid) & set(others) and others:
+        # Same case with no literal to go by: one more call, with the uncited passage that shares most words with the sentence.
+        said = set(re.findall(r"[a-z0-9]{3,}", _normalize(claim)))
+        best = max(others, key=lambda k: len(said & set(re.findall(r"[a-z0-9]{3,}", others[k]))))
+        check.entailed, relevant = judged(valid + [best])
+        valid = valid + [best] if check.entailed else valid
+    if added := [c for c in valid if c not in citations]:  # the citation the sentence should have carried
+        check.citations = valid
+        check.text = f"{check.text.rstrip(' .')}{''.join(f'[{c}]' for c in added)}."
     if not check.entailed:
         check.reasons.append("judge: cited source does not state this")
     elif not relevant:

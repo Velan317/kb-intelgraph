@@ -31,7 +31,9 @@ def test_fabricated_number_fails_even_if_judge_approves(monkeypatch):
 
 def test_fabricated_vendor_fails_on_wrong_citation(monkeypatch):
     monkeypatch.setattr(grounding, "_entailed", _judge(True))
-    assert not check_claim("Gupshup failover goes to Twilio [S1].", SOURCES).supported  # facts are in S2, not S1
+    c = check_claim("Gupshup failover goes to Twilio [S1].", SOURCES)  # the fact is in S2, not S1: kept, with the citation it lacked
+    assert c.supported and c.citations == ["S1", "S2"]
+    assert not check_claim("Gupshup failover goes to Kaleyra [S1].", SOURCES).supported  # a vendor in no passage still fails
     assert check_claim("Gupshup failover goes to Twilio [S2].", SOURCES).supported
 
 
@@ -125,3 +127,31 @@ def test_a_number_must_match_as_a_whole_number(monkeypatch):
     assert check_claim("The release is 1.4 [S1].", src).supported
     for made_up in ("Escalate after 4 minutes [S1].", "The wait is 24 seconds [S1].", "The wait is 40 seconds [S1]."):
         assert not check_claim(made_up, src).supported, made_up
+
+
+def test_a_sentence_drawing_on_two_passages_but_citing_one_is_kept_with_both_citations(monkeypatch):
+    seen = []
+    monkeypatch.setattr(grounding.generation, "chat", lambda system, user, max_tokens=5: seen.append(user) or "SUPPORTED")
+    src = {"S1": "The wait is capped at 480 seconds.", "S2": "Receipts expire after 30 days.", "S3": "cap retry wait at 8 minutes"}
+    c = grounding.check_claim("The longest wait is 480 seconds, which is 8 minutes [S1].", src)
+    assert c.supported and c.citations == ["S1", "S3"] and c.text.endswith("[S1][S3].")
+    assert "480 seconds" in seen[0] and "8 minutes" in seen[0] and "30 days" not in seen[0]  # the judge read both, and only those
+    # a number in no retrieved passage still fails, with no judge call
+    seen.clear()
+    assert not grounding.check_claim("The longest wait is 9 minutes [S1].", src).supported and not seen
+    # a passage that is not about the subject cannot lend its literal
+    assert not grounding.check_claim("The longest wait is 480 seconds, which is 8 minutes [S1].", src, subject=("orbit",), off_subject={"S3"}).supported
+
+
+def test_judge_rejection_gets_one_retry_with_the_closest_uncited_passage(monkeypatch):
+    calls = []
+    def chat(system, user, max_tokens=5):
+        calls.append(user)
+        return "SUPPORTED" if "capped the retry wait" in user else "NOT_SUPPORTED"
+    monkeypatch.setattr(grounding.generation, "chat", chat)
+    src = {"S1": "See ticket KAN-181 for the history.", "S2": "Quiet hours run overnight.", "S3": "KAN-181 capped the retry wait."}
+    c = grounding.check_claim("The retry wait was capped under ticket KAN-181 [S1].", src)
+    assert c.supported and c.citations == ["S1", "S3"] and len(calls) == 2
+    calls.clear()
+    c = grounding.check_claim("The retry wait was capped under ticket KAN-181 [S1].", {"S1": src["S1"], "S2": "KAN-181 is about quiet hours."})
+    assert not c.supported and c.citations == ["S1"] and len(calls) == 2  # still rejected: removed as before
