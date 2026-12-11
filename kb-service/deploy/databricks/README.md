@@ -380,6 +380,13 @@ HMAC-signed (a browser cannot sign): the console's posts carry a custom header i
 whatever their Confluence permissions. Console answers are different: they are fetched under the asking user's own
 Confluence sign-in (unless `KB_SHARED_READ` is on, below). `KB_DEV_IDENTITY` (local screenshots only) supplies an identity when no header is present; never set it in a deployed app.
 
+## Search by meaning in the graph (check after every deploy)
+
+Code, commits and tickets are found by meaning only if the graph file holds vectors. Until 2026-12-11 neither the refresh job nor a
+build from Settings wrote them, so a deployed app matched exact words only ("attachment" never found "uploaded files") and said nothing
+about it. Both write them now. `/api/health` reports `graph_meaning`: `false` means the graph in use has no vectors. After deploying a
+build that has this fix, rebuild the graph once (Settings, or run `kb-refresh`); the app picks the new file up within five minutes.
+
 ## Shared read (dev test only, off by default)
 
 `KB_SHARED_READ=1` lets answers fall back to the read-only Atlassian API token saved on the Settings page when the

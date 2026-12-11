@@ -101,6 +101,25 @@ What the remaining failures are:
 
 Limits of this number: 50 fictional requests, and the rules were tuned on them. It shows the mechanisms work, not what the pass rate will be on another knowledge base. Score your own requests (below) before quoting an accuracy figure.
 
+## Unseen requests and which re-ranker (2026-12-11)
+
+The 50 requests above were used to tune the rules, so their scores flatter the rules. `heldout.json` holds 40 further fictional requests,
+written before any run and never tuned on: lower-case product names, typos, abbreviations, follow-ups, questions that name no product.
+Run it with `--requests eval/requests/heldout.json`.
+
+| Mode | The 50 | Unseen 40 | Wrong product (unseen) |
+|---|---|---|---|
+| Hosted model: re-rank, answer, checker (`--reranker llm --answer`) | 50 | 38 (95%) | 0 |
+| Local re-ranker, the default small model | 47 | 30 (75%) | 0 |
+| Local re-ranker, `KB_RERANK_MODEL=BAAI/bge-reranker-v2-m3-int8` | 48 | 31 (78%) | 0 |
+| Word-overlap stand-in (no model) | 49 | 28 (70%) | 2 |
+
+Reading: the 90% bar holds with the hosted model and not without it. The failures without it are at relevance scoring: the right page is
+fetched, usually near the top, and scored under the gate because the request paraphrases it. The two the hosted model still misses are a
+typo-ridden ticket question and "can we stop that", which it reads as a development request. One hosted run of the 40 scored 37 because a
+model call timed out; that request passed when rerun alone. The scorer runs with meaning search off (hash embeddings), so it does not
+measure the graph's lookup by meaning; `intelgraph/tests/test_locate_meaning.py` and a run on a deployed app do.
+
 ## Feedback report: turning wrong answers into requests
 
 `python -m kb.feedback_report --data <KB_DATA_DIR> [--days 7]` (from `kb-service`, `PYTHONPATH=src`) reads the audit chains, verifies each, and prints JSON: how many answers were marked correct, wrong, or not marked, and the wrong ones grouped by the pages they showed, with the answer id and the person's comment. It exits 1 if a chain is broken. It prints no identity.
