@@ -1,0 +1,580 @@
+{
+ "note": "Held-out fictional requests; same shape as requests.json.",
+ "products": {
+  "Lumen Scan": [
+   "Lumen Scan: Image and File Upload Design",
+   "Lumen Scan: Batch Upload Limits and Storage"
+  ],
+  "Stockroom": [
+   "Add Supplier Feature",
+   "Add User Feature",
+   "Add Asset Model Feature",
+   "Stockroom: Low-Stock Alerts and Notifications"
+  ],
+  "Tally Expenses": [
+   "Tally Expenses: Receipt Handling"
+  ],
+  "Pactline": [
+   "Pactline: Contract Templates"
+  ]
+ },
+ "requests": [
+  {
+   "id": "H01",
+   "request": "how long do we keep the delivery log for orbit",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Data Retention for Delivery Records"
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "H02",
+   "request": "users keep complaining texts arrive at 3am, can we stop that for orbit",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Quiet Hours"
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "H03",
+   "request": "orbit: whats the max size of a template",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Message Template Rendering"
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "H04",
+   "request": "lumen scan how many files in one batch",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Lumen Scan: Image and File Upload Design",
+    "Lumen Scan: Batch Upload Limits and Storage"
+   ],
+   "must_not_pages": [
+    "product:Orbit Notify",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "H05",
+   "request": "does stockroom email the purchasing team about low stock? when",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Stockroom: Low-Stock Alerts and Notifications"
+   ],
+   "must_not_pages": [
+    "product:Orbit Notify",
+    "product:Lumen Scan",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "H06",
+   "request": "tally expenses - how big can a receipt photo be",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Tally Expenses: Receipt Handling"
+   ],
+   "must_not_pages": [
+    "product:Orbit Notify",
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "H07",
+   "request": "pactline how many blanks can a template have",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Pactline: Contract Templates"
+   ],
+   "must_not_pages": [
+    "product:Orbit Notify",
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses"
+   ]
+  },
+  {
+   "id": "H08",
+   "request": "how long are uploaded images kept",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Lumen Scan: Batch Upload Limits and Storage"
+   ],
+   "must_not_pages": [
+    "product:Orbit Notify",
+    "product:Stockroom",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "H09",
+   "request": "what does a 429 mean when sending",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Tenant Rate Limiting"
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "H10",
+   "request": "which roles exist in stockroom",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Add User Feature"
+   ],
+   "must_not_pages": [
+    "product:Orbit Notify",
+    "product:Lumen Scan",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "H11",
+   "request": "orbit notify retry delay doubling ceiling?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Delivery Retry Policy"
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "H12",
+   "request": "how long does a stockroom invite link to set a password stay valid",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Add User Feature"
+   ],
+   "must_not_pages": [
+    "product:Orbit Notify",
+    "product:Lumen Scan",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "H13",
+   "request": "whats the sms cap per tenant for orbit",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Tenant Rate Limiting"
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "H14",
+   "request": "how often are the signing keys rotated in orbit",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Provider Webhook Signature Verification"
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "H15",
+   "request": "what is the DLQ alert threshold",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Runbook: Dead-Letter Queue Alerts"
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "H16",
+   "request": "which email provider does orbit use",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Orbit Notify Service Overview"
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "H17",
+   "request": "can I delete a supplier in stockroom",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Add Supplier Feature"
+   ],
+   "must_not_pages": [
+    "product:Orbit Notify",
+    "product:Lumen Scan",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "H18",
+   "request": "lumen scan what file types can I upload",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Lumen Scan: Image and File Upload Design"
+   ],
+   "must_not_pages": [
+    "product:Orbit Notify",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "H19",
+   "request": "ok same question but for lumen: how many uploads at once per user",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Lumen Scan: Batch Upload Limits and Storage"
+   ],
+   "must_not_pages": [
+    "product:Orbit Notify",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "H20",
+   "request": "pls tell me hw long bodys are stored in orbit",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Data Retention for Delivery Records"
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "H21",
+   "request": "pactline retired templates, can they still be used for new contracts",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Pactline: Contract Templates"
+   ],
+   "must_not_pages": [
+    "product:Orbit Notify",
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses"
+   ]
+  },
+  {
+   "id": "H22",
+   "request": "what happens if the mail service is down for stockroom alerts",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Stockroom: Low-Stock Alerts and Notifications"
+   ],
+   "must_not_pages": [
+    "product:Orbit Notify",
+    "product:Lumen Scan",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "H23",
+   "request": "does tally expenses want a project on a courier receipt",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Tally Expenses: Receipt Handling"
+   ],
+   "must_not_pages": [
+    "product:Orbit Notify",
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "H24",
+   "request": "orbit dedupe window, how many mins",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Release Notes 1.4"
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "H25",
+   "request": "how many templates can pactline hold in total",
+   "kind": "doc_question",
+   "expect": "refuse",
+   "must_not_pages": [
+    "product:Orbit Notify",
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses"
+   ]
+  },
+  {
+   "id": "H26",
+   "request": "which OCR engine does lumen scan use",
+   "kind": "doc_question",
+   "expect": "refuse",
+   "must_not_pages": [
+    "product:Orbit Notify",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "H27",
+   "request": "how many users can stockroom hold",
+   "kind": "doc_question",
+   "expect": "refuse",
+   "must_not_pages": [
+    "product:Orbit Notify",
+    "product:Lumen Scan",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "H28",
+   "request": "what is the uptime SLA for orbit notify",
+   "kind": "doc_question",
+   "expect": "refuse",
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "H29",
+   "request": "tally expenses can i claim in euros",
+   "kind": "doc_question",
+   "expect": "refuse",
+   "must_not_pages": [
+    "product:Orbit Notify",
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "H30",
+   "request": "what is the uptime target",
+   "kind": "doc_question",
+   "expect": "refuse"
+  },
+  {
+   "id": "H31",
+   "request": "we need to add sso login to orbit",
+   "kind": "dev_request",
+   "expect": "refuse",
+   "must_not_pages": [
+    "product:Stockroom"
+   ]
+  },
+  {
+   "id": "H32",
+   "request": "i want to add a pdf upload to orbit notify",
+   "kind": "dev_request",
+   "expect": "refuse",
+   "must_not_pages": [
+    "product:Lumen Scan"
+   ]
+  },
+  {
+   "id": "H33",
+   "request": "can we make orbit retry more than 5 times",
+   "kind": "dev_request",
+   "expect": "answer",
+   "pages": [
+    "Delivery Retry Policy"
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan"
+   ],
+   "related": [
+    [
+     "orbit/retry.py"
+    ]
+   ]
+  },
+  {
+   "id": "H34",
+   "request": "need to move quiet hours in orbit so push starts at 22:00",
+   "kind": "dev_request",
+   "expect": "answer",
+   "pages": [
+    "Quiet Hours"
+   ],
+   "must_not_pages": [
+    "product:Stockroom"
+   ],
+   "related": [
+    [
+     "orbit/quiet_hours.py"
+    ]
+   ]
+  },
+  {
+   "id": "H35",
+   "request": "we want to raise a tenants sms limit in orbit",
+   "kind": "dev_request",
+   "expect": "answer",
+   "pages": [
+    "Tenant Rate Limiting"
+   ],
+   "must_not_pages": [
+    "product:Stockroom"
+   ],
+   "related": [
+    [
+     "orbit/ratelimit.py"
+    ]
+   ]
+  },
+  {
+   "id": "H36",
+   "request": "add a low stock alert feature to orbit notify",
+   "kind": "dev_request",
+   "expect": "refuse",
+   "must_not_pages": [
+    "product:Stockroom"
+   ]
+  },
+  {
+   "id": "H37",
+   "request": "where do we purge old records in orbit",
+   "kind": "locate",
+   "expect": "answer",
+   "pages": [
+    "Data Retention for Delivery Records"
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ],
+   "related": [
+    [
+     "orbit/retention.py"
+    ]
+   ]
+  },
+  {
+   "id": "H38",
+   "request": "whch tiket is for the dup suppresion",
+   "kind": "locate",
+   "expect": "answer",
+   "pages": [
+    "Release Notes 1.4"
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ],
+   "related": [
+    [
+     "ORB-8",
+     "Duplicate suppression"
+    ]
+   ]
+  },
+  {
+   "id": "H39",
+   "request": "doesnt work again",
+   "kind": "vague",
+   "expect": "clarify"
+  },
+  {
+   "id": "H40",
+   "request": "change it",
+   "kind": "vague",
+   "expect": "clarify"
+  }
+ ]
+}
