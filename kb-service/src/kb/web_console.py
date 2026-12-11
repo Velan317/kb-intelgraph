@@ -131,7 +131,7 @@ def register_console(app: FastAPI, cfg, layer, audit, cert, handle) -> None:
         except (OSError, ValueError, KeyError):
             items = []
         return {"graph": (cfg.data / "graph.db").exists(), "model": os.environ.get("KB_LLM", "").split(":", 1)[-1] or None,
-                "demo": bool(demo), "signed_in": signed_in(layer._token_file(who)),
+                "demo": bool(demo), "shared_read": app.state.shared_read(layer._token_file(who)), "signed_in": signed_in(layer._token_file(who)),
                 "examples": [i["question"] for i in items if i.get("kind") == "answerable"][:4]}
 
     @app.post("/console/api/ask")

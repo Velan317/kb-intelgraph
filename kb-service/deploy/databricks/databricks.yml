@@ -18,6 +18,7 @@ variables:
     description: "Email addresses notified when kb-refresh, kb-ops or kb-rollback fails"
     type: complex
     default: []
+  shared_read: {default: "", description: "KB_SHARED_READ: \"1\" lets answers fall back to the stored Atlassian key when a user has no personal sign-in. Set in the dev target only"}
   run_as_sp: {description: "prod only: application id of the service principal the jobs run as. No default on purpose: prod fails to validate without it"}
 
 sync:
@@ -28,7 +29,7 @@ targets:
   dev:
     mode: development
     default: true
-    variables: {run_as_sp: "not-used-in-dev"}   # the variable is required so that prod cannot validate without it; dev jobs run as the deployer
+    variables: {run_as_sp: "not-used-in-dev", shared_read: "1"}   # the variable is required so that prod cannot validate without it; dev jobs run as the deployer
   prod:   # NOT YET VALIDATED OR DEPLOYED: needs `databricks bundle validate -t prod ...` with a sign-in (README, "Production")
     mode: production
     workspace:
@@ -62,6 +63,7 @@ resources:
           - {name: KB_REFRESH_JOB_ID, value_from: "kb-refresh-job"}     # the Settings page starts that job
           - {name: KB_SOURCES_SCOPE, value: "${var.sources_scope}"}
           - {name: KB_ADMINS, value: "${var.admins}"}
+          - {name: KB_SHARED_READ, value: "${var.shared_read}"}         # "1" in the dev target only; empty = off (README, "Shared read")
           # Limits on a compromised agent, at their defaults (docs: README "Limits on a compromised agent").
           # KB_AGENT_KEYS and KB_CONTEXT_KEY are secrets and are NOT here: a reference to a missing secret breaks the deploy.
           # They are added by hand for prod: README "Production".
