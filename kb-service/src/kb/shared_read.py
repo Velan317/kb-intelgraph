@@ -78,8 +78,9 @@ class Reader:
     def __init__(self, site: str, email: str, token: str, spaces: list[str]):
         self.site, self.spaces = site, spaces
         httpx_log = logging.getLogger("httpx")  # only once the fallback is in use: nothing changes while it is off
-        if not any(isinstance(f, _NoSite) and f.host == site for f in httpx_log.filters):
-            httpx_log.addFilter(_NoSite(site.split("//", 1)[-1]))
+        host = site.split("//", 1)[-1]
+        if not any(isinstance(f, _NoSite) and f.host == host for f in httpx_log.filters):  # a Reader is built per read: add once
+            httpx_log.addFilter(_NoSite(host))
         self._auth = "Basic " + base64.b64encode(f"{email}:{token}".encode()).decode()
         self.scope = "space in (" + ",".join(f'"{s}"' for s in spaces) + ")"
 
