@@ -53,6 +53,7 @@
 </header>
 <main>
   <div id="demo" class="note" hidden>Sample data: the bundled ORBIT pages, not live Confluence. No sign-in is needed.</div>
+  <div id="shared" class="note" hidden>Shared key in use (dev test): answers are read with one shared Confluence account, not your own sign-in, so they can come from pages you may not open. Not for real use.</div>
   <section class="card">
     <textarea id="q" placeholder="Ask a question about the project documentation…"></textarea>
     <div class="row">
@@ -251,6 +252,7 @@ $("signout").onclick = async () => {
 };
 fetch("/console/api/state").then(r => r.json()).then(s => {
   $("demo").hidden = !s.demo;
+  $("shared").hidden = !s.shared_read;
   $("signout").hidden = !s.signed_in || s.demo;
   $("state").innerHTML = [s.demo ? "" : "Live Confluence", s.model ? "model " + esc(s.model) : "",
     s.graph ? "" : 'No graph yet: <a href="/settings">build one in Settings</a>'].filter(Boolean).join(" · ");

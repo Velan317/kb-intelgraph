@@ -401,6 +401,7 @@ class AgentKBLayer:
                             "pages": len(fetched["pages"]), "attached": [p["id"] for p in attached], "withheld": [w["id"] for w in withheld], "masked": masked,
                             "sources": [s.title for s in ctx.sources], "reason": ctx.refusal_reason,
                             **({"search_query": search_query} if search_query else {}),
+                            **({"shared_read": True} if fetched.get("shared_read") else {}),  # fixed marker: the stored key read these pages
                             **({"trust": {"set_aside": [a["title"] for a in ctx.set_aside], "note": bool(ctx.trust_note)}}
                                if ctx.set_aside or ctx.trust_note else {})})
         return ctx

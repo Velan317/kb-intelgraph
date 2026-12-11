@@ -23,7 +23,7 @@ def test_state_is_quiet_without_demo(tmp_path, monkeypatch):
     with client(tmp_path) as c:
         assert c.get("/console/api/state").status_code == 401
         d = c.get("/console/api/state", headers=ME).json()
-    assert d == {"graph": False, "model": None, "demo": False, "signed_in": False, "examples": []}
+    assert d == {"graph": False, "model": None, "demo": False, "shared_read": False, "signed_in": False, "examples": []}
 
 
 def test_demo_pages_answer_without_sign_in(tmp_path, monkeypatch):
