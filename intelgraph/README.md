@@ -41,13 +41,12 @@ Live builds (incremental or not) also list the pages and issues that still exist
 ```bash
 intelgraph --config intelgraph.toml user add ann --role admin,review,approve
 intelgraph --config intelgraph.toml user add ci  --role admin            # CI export only
-intelgraph --config intelgraph.toml user add viv --allow code:vulnerability-agent,jira:VULN
+intelgraph --config intelgraph.toml user add viv --allow code:agent-kit,jira:PLAT
 intelgraph --config intelgraph.toml central
 ```
 
 `examples/intelgraph.toml` is a full config. It lists the repos, Jira, Confluence, Jenkins, Gerrit,
-Slack and Teams sources, plus the schedule and write-back settings. `examples/agents-local.toml`
-runs the server over local checkouts. `deploy/` has a Dockerfile and a systemd unit. Run it behind
+Slack and Teams sources, plus the schedule and write-back settings. `deploy/` has a Dockerfile and a systemd unit. Run it behind
 HTTPS, because tokens travel in headers and cookies.
 
 One process serves everything:
@@ -192,13 +191,12 @@ measures. On the seven agent repos (2026-11-20):
 |---|---|---|---|
 | Imports between files (440 Python files, 1,088 imports) | Python's own `ast`, every file, every build | precision 100%, recall 96.1% | 100%: all 42 missed imports filled in (lazy imports, `from pkg import submodule`) |
 | Function calls (17,036 call sites) | Jedi (type-aware), every build when `jedi` is installed | precision 99.5–100% across repos, recall 60–80% | 1,669 missed calls added; 5 wrong links found (e.g. `importlib.metadata.version` linked to a method named `version`) and downgraded to inferred, with the reason |
-| Calls that really happen | `intelgraph trace -- pytest` in the repo's own environment (vulnerability-agent: its full test suite) | 725 observed links: 402 already in the graph confirmed, 24 inferred links promoted, 299 added (dynamic dispatch, callbacks), 44 never fired between functions that both ran | |
-| Hand-checked facts | `gold/agents.json`, 14 checks, including cross-repo impact through pinned versions | 14/14 | |
+| Calls that really happen | `intelgraph trace -- pytest` in the repo's own environment (one repository's full test suite) | 725 observed links: 402 already in the graph confirmed, 24 inferred links promoted, 299 added (dynamic dispatch, callbacks), 44 never fired between functions that both ran | |
+| Hand-checked facts | a hand-written fact file run with `intelgraph eval` (the one used here covers private repositories and is not in this repo), 14 checks, including cross-repo impact through pinned versions | 14/14 | |
 | Inferred links (about 9% of all links) | ✓/✗ reviews. Random-sample reviews give precision with a 95% interval; `intelgraph tune` sets per-method thresholds from all reviews (default target 90%) | not yet reviewed | |
 
 **Repos read from GitHub without a clone** (`remote = true`, or `build --remote OWNER/REPO`):
-measured against the local graph of the same commit on three agent repos (vulnerability, release
-impact, deployment; 2026-11-23):
+measured against the local graph of the same commit on three private repos (2026-11-23):
 
 | | Read from GitHub (Python `ast`, in memory) | Local (Graphify + checks) |
 |---|---|---|

@@ -9,6 +9,7 @@ nodes, so a broken checkout or a failed API call can't publish a gutted graph.
 """
 import json
 import os
+import re
 import sqlite3
 import subprocess
 from datetime import datetime, timedelta, timezone
@@ -52,6 +53,11 @@ def counts(store: Store) -> dict[str, int]:
         key = f"code:{parts[1]}" if parts[0] == "code" else parts[0]
         out[key] = out.get(key, 0) + 1
     return out
+
+
+def edge_counts(store: Store) -> dict[str, int]:
+    """Edges per relation type, keyed rel:<rel>, so the guard also catches links lost while nodes stay."""
+    return {f"rel:{r['rel']}": r["n"] for r in store.db.execute("SELECT rel, COUNT(*) n FROM edges GROUP BY rel")}
 
 
 def _since(store: Store, key: str, incremental: bool) -> str | None:
@@ -110,14 +116,19 @@ def _check_calls(a) -> bool:
 
 def _code(store: Store, report: dict, folder: Path, name: str, resolve, work: Path, targets, **attrs) -> None:
     graph = code.extract(folder, work / "graphify" / name)
+    if not graph["nodes"] and store.nodes(prefix=f"code:{name}:"):  # empty extraction must not wipe a loaded repo
+        report.setdefault("code_errors", {})[name] = "extraction produced no output; kept the existing nodes"
+        return
     report[f"code:{name}"] = code.load(store, graph, folder, name, resolve, **attrs)
     report[f"ast_imports:{name}"] = audit.fill(store, name, folder)
     report[f"lang_imports:{name}"] = imports.fill(store, name, folder, targets)
 
 
-def _reconcile(store: Store, report: dict, what: str, nodes: list[dict], ident, listing) -> None:
+def _reconcile(store: Store, report: dict, what: str, nodes: list[dict], ident, listing,
+               max_drop: float = 0.3, min_nodes: int = 50) -> None:
     """Delete the given non-stub nodes whose ident(node) the source no longer lists. Never on doubt:
-    a failed or empty listing deletes nothing and is reported under reconcile_skipped."""
+    a failed, empty or (like the guard's max_drop) implausibly short listing deletes nothing and is
+    reported under reconcile_skipped."""
     nodes = [n for n in nodes if not n["attrs"].get("stub")]
     try:
         live = listing()
@@ -128,6 +139,9 @@ def _reconcile(store: Store, report: dict, what: str, nodes: list[dict], ident, 
         report.setdefault("reconcile_skipped", {})[what] = "listing was empty"
         return
     gone = [n["id"] for n in nodes if ident(n) not in live]
+    if len(nodes) >= min_nodes and len(gone) > len(nodes) * max_drop:
+        report.setdefault("reconcile_skipped", {})[what] = f"listing would remove {len(gone)} of {len(nodes)} nodes"
+        return
     for i in gone:
         store.delete_node(i)
     report[what + "_removed"] = report.get(what + "_removed", 0) + len(gone)
@@ -158,7 +172,7 @@ def run(store: Store, a, cfg: dict | None = None, record: bool = True) -> dict:
     keys = {k.strip() for k in extra_keys.split(",") if k.strip()}
     if jql and not a.jira_json and keys and jira_url:  # no configured projects: can't tell which nodes this query owns
         _reconcile(store, report, "jira", [n for n in store.nodes(prefix="jira:") if n["id"][5:].split("-")[0] in keys],
-                   lambda n: n["id"][5:], lambda: jira.live_keys(jira_url, jql))
+                   lambda n: n["id"][5:], lambda: jira.live_keys(jira_url, jql), a.max_drop)
     projects = known_projects(store, extra_keys)
     spaces = [a.space] if a.space else (ccfg.get("spaces", []) if use_cfg else [])
     if a.confluence_json or spaces:
@@ -171,7 +185,7 @@ def run(store: Store, a, cfg: dict | None = None, record: bool = True) -> dict:
         if not a.confluence_json:
             for sp in spaces:
                 _reconcile(store, report, "confluence", [n for n in store.nodes(prefix="conf:") if n["attrs"].get("space") == sp],
-                           lambda n: n["id"][5:], lambda sp=sp: confluence.live_ids(curl, sp))
+                           lambda n: n["id"][5:], lambda sp=sp: confluence.live_ids(curl, sp), a.max_drop)
 
     repos = _repos(a, cfg)
     work = Path(cfg["workdir"]) if cfg else store.path.parent
@@ -227,6 +241,12 @@ def run(store: Store, a, cfg: dict | None = None, record: bool = True) -> dict:
         acc["at"] = started
         store.set_meta("audit", json.dumps(acc))
         report["audit"] = {k: acc[k] for k in ("precision", "recall", "filled_from_ast")}
+    errors = {k: v["error"] for k, v in report.get("sources", {}).items() if isinstance(v, dict) and "error" in v}
+    errors = {k: re.sub(r"\S*://\S*|\b[\w-]+(?:\.[\w-]+)+\b", "<redacted>", v)[:120]  # no URLs or hostnames
+              for k, v in (errors | report.get("code_errors", {})).items()}
+    store.set_meta("source_errors", json.dumps(errors))
+    if errors:
+        report["degraded"] = True
     store.set_meta("built_at", started)
     store.commit()
     if record:
@@ -248,17 +268,17 @@ def guarded(db: Path, a, max_drop: float = 0.3, force: bool = False, min_nodes: 
     tmp = db.with_suffix(".building.db")
     _cleanup(tmp)
     live = Store(db)
-    before = counts(live)
+    before = {**counts(live), **edge_counts(live)}
     store = Store(tmp, state=state_path(db))
     try:
         live.db.backup(store.db)
         report = run(store, a, cfg, record=False)
-        after = counts(store)
+        after = {**counts(store), **edge_counts(store)}
         drops = {k: (v, after.get(k, 0)) for k, v in before.items()
                  if v >= min_nodes and after.get(k, 0) < v * (1 - max_drop)}
         if drops and not force:
             detail = ", ".join(f"{k} {old}->{new}" for k, (old, new) in drops.items())
-            raise GuardError(f"refusing to publish: sources shrank more than {max_drop:.0%} ({detail}); "
+            raise GuardError(f"refusing to publish: sources or link types shrank more than {max_drop:.0%} ({detail}); "
                              f"the previous graph is untouched. Re-run with --force if this is expected.")
         store.commit()
         store.db.backup(live.db)

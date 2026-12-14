@@ -103,6 +103,21 @@ def map_passages(page_texts: dict[str, list[str]]) -> None:
         db.commit()
 
 
+def purge_pages(keep: set[str]) -> int:
+    """The pre-embed job: forget the pages no longer in the graph, and the vectors no remaining page points at.
+    Returns how many pages were forgotten. No KB_VECTOR_DB: nothing."""
+    db = _vector_db()
+    if db is None:
+        return 0
+    with _LOCK:
+        gone = [(p,) for (p,) in db.execute("SELECT DISTINCT page FROM passage") if p not in keep]
+        if gone:
+            db.executemany("DELETE FROM passage WHERE page = ?", gone)
+            db.execute("DELETE FROM vec WHERE key NOT IN (SELECT key FROM passage)")
+            db.commit()
+    return len(gone)
+
+
 _page_index: list = [None, None]  # [stamp of the passage table, (matrix, page means, page starts, page ids)]
 
 

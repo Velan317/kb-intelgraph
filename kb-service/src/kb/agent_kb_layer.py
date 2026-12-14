@@ -109,7 +109,7 @@ class AgentProfile:
 
 
 # Keyed by the last segment of the agent's SPIFFE ID (spiffe://<domain>/agent/<name>).
-# The Supervisor is absent on purpose: it does no retrieval (an orchestrating agent).
+# An orchestrating agent is absent on purpose: it does no retrieval.
 PROFILES: dict[str, AgentProfile] = {
     "intake-agent": AgentProfile(retrieval=True, answer_guard=True),
     "test-agent": AgentProfile(retrieval=False, answer_guard=True),

@@ -1,5 +1,7 @@
 """Databricks job tasks: which pages the pre-embed job picks up; where the tasks get their secrets."""
 import importlib.util
+import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -27,6 +29,52 @@ def test_pre_embed_picks_pages_changed_since_last_run_and_skips_stubs(tmp_path):
     job = _job("precompute")
     assert sorted(job.changed_pages(tmp_path / "g.db", "2026-11-20T00:00:00+00:00")) == ["2", "4"]
     assert sorted(job.changed_pages(tmp_path / "g.db", None)) == ["1", "2", "4"]
+
+
+def test_pre_embed_retries_pages_it_could_not_fetch_and_forgets_pages_gone_from_the_graph(monkeypatch, tmp_path):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "intelgraph/src"))
+    from intelgraph.store import Store
+    from kb import confluence_connector, local_models, precompute
+    s = Store(tmp_path / "g.db")
+    for i in "12":
+        s.add_node(f"conf:{i}", "page", i, page_id=i)
+    s.close()
+    monkeypatch.setenv("KB_PREEMBED_TOKEN", '{"access_token": "t"}')
+    for k, v in {"KB_VECTOR_DB": str(tmp_path / "vectors.db"), "KB_EMBEDDING_BACKEND": "hash", "KB_NONINTERACTIVE": "1", "KB_MODEL_CACHE": str(tmp_path)}.items():
+        monkeypatch.setenv(k, v)  # main() sets these itself: set here first so monkeypatch restores them
+    local_models._vector_db.cache_clear()
+    db = local_models._vector_db()
+    db.executemany("INSERT INTO vec VALUES (?, 'm', x'00')", [(b"a",), (b"b",)])
+    db.executemany("INSERT INTO passage VALUES (?, ?)", [(b"a", "1"), (b"b", "9")])  # page 9 is not in the graph
+    db.commit()
+    job = _job("precompute")
+    state = {}
+    shutil.copy(tmp_path / "g.db", tmp_path / "published.db")
+
+    def pull(volume, name, local):
+        if name == "graph.db":
+            shutil.copy(tmp_path / "published.db", local)
+        elif name == "precompute_state.json" and state:
+            Path(local).write_text(json.dumps(state))
+        return name == "graph.db" or (name == "precompute_state.json" and bool(state))
+    monkeypatch.setattr(job.assets, "pull", pull)
+    monkeypatch.setattr(job.assets, "pull_dir", lambda *a: None)
+    monkeypatch.setattr(job.assets, "push", lambda f, v, n: state.update(json.loads(Path(f).read_text())) if n.endswith(".json") else None)
+    monkeypatch.setattr(job.ops_checks, "snapshot", lambda *a: None)
+    monkeypatch.setattr(job.tempfile, "mkdtemp", lambda prefix: str(tmp_path / "work"))
+    (tmp_path / "work").mkdir()
+    asked = []
+
+    async def fetch(ids, token):
+        asked.append(list(ids))
+        return [{"id": "1", "title": "t", "body": "b"}]  # page 2 cannot be opened
+    monkeypatch.setattr(confluence_connector, "fetch_by_ids", fetch)
+    monkeypatch.setattr(precompute, "warm", lambda pages: 1)
+    monkeypatch.setattr(sys, "argv", ["precompute.py", "--volume", "/Volumes/c/s/v"])
+    assert job.main() == 0 and state["retry"] == ["2"]
+    assert db.execute("SELECT key FROM passage").fetchall() == [(b"a",)] and db.execute("SELECT key FROM vec").fetchall() == [(b"a",)]
+    assert job.main() == 0 and "2" in asked[-1]  # asked for again although nothing changed since
+    local_models._vector_db.cache_clear()
 
 
 def test_graph_build_reads_its_secrets_from_the_scope_and_never_prints_them(monkeypatch, capsys):

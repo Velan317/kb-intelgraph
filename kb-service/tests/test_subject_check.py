@@ -53,7 +53,7 @@ def test_unrelated_product_is_refused_with_the_subject_reason(tmp_path, monkeypa
     assert ctx.status == "refused" and ctx.sources == []
     assert ctx.refusal_reason == 'no page read is about "intake agent"'
     assert ctx.thin_evidence  # retryable: other search words may fetch the right page
-    assert (ctx.subject_terms, ctx.kind) == (["requirement", "agent"], "dev_request")
+    assert (ctx.subject_terms, ctx.kind) == (["intake", "agent"], "dev_request")
 
 
 def test_page_about_the_subject_is_the_only_source(tmp_path, monkeypatch):
@@ -95,7 +95,7 @@ def test_a_single_qualifying_page_may_fill_the_slots(tmp_path, monkeypatch):
 
 
 def _ctx(**kw):
-    return KBContext(agent="intake-agent", user="u", status="ok", question=ASK, subject_terms=["requirement", "agent"], **kw)
+    return KBContext(agent="intake-agent", user="u", status="ok", question=ASK, subject_terms=["intake", "agent"], **kw)
 
 
 def test_guard_removes_a_supported_sentence_resting_on_an_off_subject_source(tmp_path, monkeypatch):

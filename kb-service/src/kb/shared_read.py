@@ -10,10 +10,12 @@ The token, email and site never reach a log line, an error message or a response
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import logging
 import os
 import re
+import time
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -24,6 +26,34 @@ from kb.confluence_search import collect_pages
 log = logging.getLogger("kb.shared_read")
 TRANSPORT = None  # tests only: a fake httpx transport
 BLOCKS = {"p", "br", "li", "ul", "ol", "tr", "div", "pre", "h1", "h2", "h3", "h4", "h5", "h6", "table"}
+
+
+OWNERS: dict[str, tuple[float, set[str]]] = {}  # sha256(access token) -> (valid until, owner's lower-cased email and account id)
+
+
+async def token_owner(token) -> set[str]:
+    """Who an Atlassian access token belongs to (GET /me, needs read:me); empty when that cannot be told, so callers fail closed.
+    Cached 5 minutes under a hash of the token. The token never reaches a log line."""
+    at = token.get("access_token") if isinstance(token, dict) else None
+    if not isinstance(at, str) or not at:
+        return set()
+    key, now = hashlib.sha256(at.encode()).hexdigest(), time.time()
+    if (hit := OWNERS.get(key)) and hit[0] > now:
+        return hit[1]
+    try:
+        async with httpx.AsyncClient(timeout=10, transport=TRANSPORT) as cl:
+            r = await cl.get("https://api.atlassian.com/me", headers={"Authorization": f"Bearer {at}", "Accept": "application/json"})
+        r.raise_for_status()
+        who = r.json()
+        ids = {str(who[k]).lower() for k in ("email", "account_id") if who.get(k)}
+    except (httpx.HTTPError, ValueError, AttributeError) as exc:  # AttributeError: a reply that is not an object
+        log.warning("token owner lookup failed: %s", type(exc).__name__)
+        return set()
+    for k in [k for k, (until, _) in OWNERS.items() if until < now]:
+        del OWNERS[k]
+    if ids:
+        OWNERS[key] = (now + 300, ids)
+    return ids
 
 
 def enabled() -> bool:

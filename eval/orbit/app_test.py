@@ -31,7 +31,8 @@ items = json.loads((Path.home() / "Projects/kb-intelgraph/eval/orbit/questions.j
 right = refused = 0
 for q in items:
     t = time.time()
-    code, r = call("/api/read", {"user": "app-test", "question": q["question"], "atlassian_token": token, "agentic": True})
+    code, r = call("/api/read", {"user": os.environ["KB_TEST_USER"],  # your own Atlassian email: the service refuses a token that is not this user's
+                              "question": q["question"], "atlassian_token": token, "agentic": True})
     if code != 200:
         print(q["id"], "READ FAILED", code, str(r)[:160]); continue
     ctx = r["context"]; answer = ""

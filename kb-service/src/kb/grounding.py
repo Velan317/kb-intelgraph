@@ -157,7 +157,7 @@ def check_claim(claim: str, sources: dict[str, str], question: str = "", titles:
         if citations:
             check.reasons.append(f"cites unknown source {citations}")
             return check
-        return _auto_cite(check, {k: v for k, v in sources.items() if not (subject and k in off_subject)})
+        return _auto_cite(check, {k: v for k, v in sources.items() if not (subject and k in off_subject)}, question, subject)
     if subject and all(c in off_subject for c in valid):  # supported or not, it is about something else
         check.reasons.append(f"{NOT_ANSWER}: its source is not about {' '.join(subject)}")
         return check
@@ -200,10 +200,11 @@ def check_claim(claim: str, sources: dict[str, str], question: str = "", titles:
     return check
 
 
-def _auto_cite(check: ClaimCheck, sources: dict[str, str]) -> ClaimCheck:
+def _auto_cite(check: ClaimCheck, sources: dict[str, str], question: str = "", subject=()) -> ClaimCheck:
     """The model forgot a citation. Rescue the sentence only if one source passes
     the SAME bar a cited sentence must: every literal verbatim in it, and the judge
-    confirms it states the claim. Needs >=1 anchor so a vague sentence can't attach
+    confirms it states the claim and, when the request names a subject, that the claim answers it (the same
+    one call as for a cited sentence). Needs >=1 anchor so a vague sentence can't attach
     to whatever source a lenient judge happens to accept. Hedged or disclaimer-
     shaped sentences ("not specified, but likely Twilio") are never rescued: a
     guess that happens to name something in the sources is still a guess."""
@@ -213,7 +214,13 @@ def _auto_cite(check: ClaimCheck, sources: dict[str, str]) -> ClaimCheck:
     if check.anchors:
         for label, text in sources.items():
             normalized = _normalize(text)
-            if all(_stated(a, normalized) for a in check.anchors) and _entailed(check.text, text):
+            if not all(_stated(a, normalized) for a in check.anchors):
+                continue
+            ok, relevant = _judge(check.text, text, question) if subject else (_entailed(check.text, text), True)
+            if ok and not relevant:  # true, but about something else: not rescued
+                check.reasons.append(f"{NOT_ANSWER}: it is about something other than {' '.join(subject)}")
+                return check
+            if ok:
                 check.citations, check.entailed = [label], True
                 check.text = f"{check.text.rstrip(' .')} [{label}]."
                 check.auto_cited = True

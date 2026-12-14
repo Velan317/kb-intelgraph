@@ -60,7 +60,7 @@ def test_hidden_ticket_and_page_never_appear_or_lead_anywhere(tmp_path):
 
 def test_filler_words_are_ignored_and_rare_words_win(tmp_path):
     q = "i want to add a upload feature my intake agent"
-    assert terms(q) == ["upload", "requirement", "agent"]
+    assert terms(q) == ["upload", "intake", "agent"]
     s = Store(tmp_path / "g.db")
     for i in range(300):
         s.add_node(f"conf:{i}", "page", f"Add Thing{i} Feature", text=f"Add Thing{i} Feature", acl="confluence:X", page_id=str(i))

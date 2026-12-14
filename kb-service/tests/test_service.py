@@ -7,10 +7,11 @@ import sys
 import time
 from pathlib import Path
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from kb import generation, service
+from kb import generation, service, shared_read
 from kb.confluence_connector import SignInRequired
 from kb.service import Config, create_app, sign
 
@@ -37,6 +38,44 @@ def call(c, path, payload, who="sp-fta@example", key=KEY, ts=None):
     ts = ts or str(int(time.time()))
     return c.post(path, content=body, headers={"X-Forwarded-Email": who, "X-KB-Timestamp": ts,
                                                 "X-KB-Signature": sign(key.encode(), ts, body)})
+
+
+@pytest.fixture(autouse=True)
+def atlassian_me(monkeypatch):
+    """No call leaves the test: every access token belongs to the user "u1"."""
+    shared_read.OWNERS.clear()
+    monkeypatch.setattr(shared_read, "TRANSPORT", httpx.MockTransport(lambda r: httpx.Response(200, json={"email": "U1", "account_id": "acc-1"})))
+
+
+def test_token_must_belong_to_the_claimed_user(tmp_path, monkeypatch, caplog):
+    c = client(tmp_path)
+    tok = {"access_token": "secret-tok", "token_type": "Bearer"}
+    r = call(c, "/api/read", {"user": "someone-else", "question": "ledger reconciliation", "atlassian_token": tok})
+    assert r.status_code == 403 and "secret-tok" not in r.text and "secret-tok" not in caplog.text and not (tmp_path / "tokens").exists()
+    assert call(c, "/api/read", {"user": "acc-1", "question": "ledger reconciliation", "atlassian_token": tok}).status_code == 200  # account id also matches
+    monkeypatch.setattr(shared_read, "TRANSPORT", httpx.MockTransport(lambda r: httpx.Response(401, json={})))
+    shared_read.OWNERS.clear()  # owner cannot be told: refused
+    assert call(c, "/api/read", {"user": "u1", "question": "ledger reconciliation", "atlassian_token": tok}).status_code == 403
+
+
+def test_a_replay_is_refused_after_a_restart(tmp_path):
+    q, ts = {"user": "u1", "question": "ledger reconciliation"}, str(int(time.time()))
+    assert call(client(tmp_path), "/api/read", q, ts=ts).status_code == 200
+    assert call(client(tmp_path), "/api/read", q, ts=ts).status_code == 403  # a new app on the same data dir
+
+
+def test_health_names_failed_graph_sources_and_says_whether_the_audit_chain_is_signed(tmp_path, monkeypatch):
+    from intelgraph.store import Store
+    assert client(tmp_path).get("/api/health").json()["audit_signed"] is False
+    g = Store(tmp_path / "graph.db")
+    g.set_meta("source_errors", json.dumps({"jira": "timeout", "confluence": "401"}))
+    g.close()
+    monkeypatch.setenv("KB_AUDIT_NOTARY_KEY", "11" * 32)
+    h = client(tmp_path).get("/api/health").json()
+    assert h["graph_sources_failed"] == ["confluence", "jira"] and h["audit_signed"] is True
+    monkeypatch.setenv("KB_AUDIT_NOTARY_KEY", "not a key")
+    with pytest.raises(RuntimeError, match="Ed25519"):
+        client(tmp_path)
 
 
 def test_signed_known_agent_reads_then_guards(tmp_path, monkeypatch):

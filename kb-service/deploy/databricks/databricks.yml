@@ -65,7 +65,7 @@ resources:
           - {name: KB_ADMINS, value: "${var.admins}"}
           - {name: KB_SHARED_READ, value: "${var.shared_read}"}         # "1" in the dev target only; empty = off (README, "Shared read")
           # Limits on a compromised agent, at their defaults (docs: README "Limits on a compromised agent").
-          # KB_AGENT_KEYS and KB_CONTEXT_KEY are secrets and are NOT here: a reference to a missing secret breaks the deploy.
+          # KB_AGENT_KEYS, KB_CONTEXT_KEY and KB_AUDIT_NOTARY_KEY (optional, signs the audit chain) are secrets and are NOT here: a reference to a missing secret breaks the deploy.
           # They are added by hand for prod: README "Production".
           - {name: KB_RATE_AGENT_PER_MIN, value: "120"}
           - {name: KB_RATE_USER_PER_MIN, value: "30"}

@@ -72,6 +72,14 @@ def test_uncited_true_sentence_is_rescued_only_by_a_source_that_contains_it(monk
     assert not invented.supported and "no valid citation" in invented.reasons
 
 
+def test_rescue_uses_the_relevance_judge_when_the_request_names_a_subject(monkeypatch):
+    monkeypatch.setattr(grounding, "_judge", lambda claim, text, request: (True, False))  # true, but off the question
+    c = check_claim("If Gupshup times out, payloads go to Twilio.", SOURCES, "how does orbit retry", subject=("orbit",))
+    assert not c.supported and not c.auto_cited and any(grounding.NOT_ANSWER in r for r in c.reasons)
+    monkeypatch.setattr(grounding, "_judge", lambda claim, text, request: (True, True))
+    assert check_claim("If Gupshup times out, payloads go to Twilio.", SOURCES, "how does orbit retry", subject=("orbit",)).auto_cited
+
+
 def test_judge_is_not_called_once_a_literal_is_missing(monkeypatch):
     calls = []
     monkeypatch.setattr(grounding, "_entailed", lambda c, s: calls.append(c) or True)

@@ -1,4 +1,6 @@
 """Live builds drop pages and issues deleted at the source; they never delete on doubt."""
+import json
+
 import pytest
 
 from intelgraph import build, confluence, jira
@@ -83,3 +85,44 @@ def test_listing_requests_no_body_and_pages(monkeypatch):
         return {"results": [{"id": 1}], "_links": {"next": "/wiki/n"}} if len(calls) == 2 else {"results": [{"id": 2}]}
     monkeypatch.setattr(confluence, "get_json", get)
     assert confluence.live_ids(URL, "ENG") == {"1", "2"} and "body-format" not in calls[1][1]
+
+
+def test_truncated_listing_deletes_nothing(tmp_path, monkeypatch):
+    s = seeded(tmp_path)
+    for i in range(60):
+        s.add_node(f"conf:b{i}", "page", str(i), space="ENG", page_id=str(i))
+    fake(monkeypatch)  # lists one page of 63: far past max_drop
+    r = build.run(s, args(project_keys=""), record=False)
+    assert "confluence_removed" not in r and "would remove" in r["reconcile_skipped"]["confluence"] and len(ids(s, "conf:")) == 64
+
+
+def test_guard_refuses_lost_links(tmp_path, monkeypatch):
+    db = tmp_path / "g.db"
+    s = Store(db)
+    for i in range(4):
+        s.add_node(f"code:acme:{i}", "function", str(i))
+        s.add_edge(f"code:acme:{i}", f"code:acme:{(i + 1) % 4}", "calls")
+    s.commit()
+    s.close()
+    monkeypatch.setattr(build, "run", lambda store, a, cfg, record: store.db.execute("DELETE FROM edges") and {})
+    with pytest.raises(build.GuardError, match="rel:calls 4->0"):
+        build.guarded(db, build.Args(), min_nodes=1)
+
+
+def test_failed_source_marks_build_degraded(tmp_path, monkeypatch):
+    from intelgraph import sources
+    monkeypatch.setattr(sources, "sync_all", lambda *a, **k: {"jenkins:ci": {"error": "HTTP 500 from https://ci.example.com/job"}})
+    s = Store(tmp_path / "g.db")
+    r = build.run(s, build.Args(), {"workdir": str(tmp_path), "repos": []}, record=False)
+    assert r["degraded"] and json.loads(s.get_meta("source_errors")) == {"jenkins:ci": "HTTP 500 from <redacted>"}
+    assert build.run(s, build.Args(), record=False).get("degraded") is None and s.get_meta("source_errors") == "{}"
+
+
+def test_empty_extraction_keeps_loaded_repo(tmp_path, monkeypatch):
+    from intelgraph import code
+    s = Store(tmp_path / "g.db")
+    s.add_node("code:acme:f", "function", "f")
+    monkeypatch.setattr(code, "extract", lambda *a: {"nodes": [], "links": []})
+    r = {}
+    build._code(s, r, tmp_path, "acme", None, tmp_path, {})
+    assert "acme" in r["code_errors"] and s.node("code:acme:f")

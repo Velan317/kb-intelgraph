@@ -29,7 +29,7 @@ send no nonce work as before. Any refusal for identity, signature, age or replay
 
 ### Limits on a compromised agent (optional environment settings)
 
-The three plain values are in `databricks.yml` at their defaults. `KB_AGENT_KEYS` and `KB_CONTEXT_KEY` are secrets and are
+The three plain values are in `databricks.yml` at their defaults. `KB_AGENT_KEYS`, `KB_CONTEXT_KEY` and `KB_AUDIT_NOTARY_KEY` are secrets and are
 **not** in the bundle (a reference to a missing secret breaks the deploy); with them unset the service starts as before.
 To use them in prod see "Production" below.
 
@@ -38,6 +38,7 @@ To use them in prod see "Production" below.
 | `KB_RATE_AGENT_PER_MIN` / `KB_RATE_USER_PER_MIN` | 120 / 30 | Sliding one-minute request limits (agent; agent and user on `/api/read`); 0 = off. Over: 429 with `Retry-After`. Counted per process, so per replica. |
 | `KB_AGENT_KEYS` | unset | JSON `{agent name: key}`; a listed agent signs with its own key and the shared one is refused for it. A secret: keep it in the scope. |
 | `KB_CONTEXT_KEY` | `KB_SIGNING_KEY` | Service-only key sealing `context_sig`; set it when `KB_AGENT_KEYS` is used, different from every agent key. |
+| `KB_AUDIT_NOTARY_KEY` | unset | Ed25519 private key (PEM or 64 hex characters) that signs every audit line, so a rewritten chain cannot be re-signed without it. A secret: keep it in the scope, never in a bundle variable. Local chain only (not the Lakebase one). `/api/health` shows `audit_signed`. |
 | `KB_CONTEXT_MAX_AGE_SEC` | 900 | Oldest context `/api/guard` accepts. |
 
 The Settings page "Agents" section switches an agent off by storing the key `disabled-agents` (a JSON list) next to the other
@@ -51,7 +52,7 @@ settings folder. Each instance re-reads it every 10 seconds. This part has only 
 |---|---|
 | `user` | the person the agent acts for (their Confluence access applies) |
 | `question` | the request, as the user wrote it |
-| `atlassian_token` | that user's Atlassian OAuth token (`access_token`, `token_type`, ...). On disk only while the request runs |
+| `atlassian_token` | that user's Atlassian OAuth token (`access_token`, `token_type`, ...). On disk only while the request runs. It must belong to `user` (the service asks Atlassian `/me`, cached 5 minutes; `user` is the owner's email or Atlassian account id, compared case-blind). A different or unknown owner is a 403 |
 | `previous` (optional) | the earlier request in the same conversation |
 | `files` (optional) | `[{"name", "data_b64"}]` attached by the user; needs the agent's upload grant |
 | `agentic` (optional) | `true` = agentic search (below). Default: one pass |
@@ -384,7 +385,7 @@ Confluence sign-in (unless `KB_SHARED_READ` is on, below). `KB_DEV_IDENTITY` (lo
 
 Code, commits and tickets are found by meaning only if the graph file holds vectors. Until 2026-12-11 neither the refresh job nor a
 build from Settings wrote them, so a deployed app matched exact words only ("attachment" never found "uploaded files") and said nothing
-about it. Both write them now. `/api/health` reports `graph_meaning`: `false` means the graph in use has no vectors. After deploying a
+about it. Both write them now. `/api/health` reports `graph_sources_failed` (the sources the last graph build could not sync; `[]` = all synced) and `graph_meaning`: `false` means the graph in use has no vectors. After deploying a
 build that has this fix, rebuild the graph once (Settings, or run `kb-refresh`); the app picks the new file up within five minutes.
 
 ## Shared read (dev test only, off by default)

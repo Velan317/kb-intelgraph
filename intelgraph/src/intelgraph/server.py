@@ -135,7 +135,7 @@ def create_app(cfg: dict, start_jobs: bool = True) -> Starlette:
             "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:"})
 
     async def health(request: Request) -> Response:
-        return JSONResponse({"ok": True, "built_at": app.store.get_meta("built_at"), "running": jobs.running})
+        return JSONResponse({"ok": True, "built_at": app.store.get_meta("built_at"), "source_errors": json.loads(app.store.get_meta("source_errors", "{}") or "{}"), "running": jobs.running})
 
     async def spec(request: Request) -> Response:
         return JSONResponse(openapi(str(request.base_url).rstrip("/")))

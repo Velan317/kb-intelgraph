@@ -27,21 +27,24 @@ sys.path.insert(0, str(Path(_here).resolve().parents[1]))  # bundle root: kb/ an
 from kb import assets, ops_checks  # noqa: E402
 
 BATCH = 20
+MAX_RETRY = 1000  # pages the account could not open last run, tried again next run; the rest wait for their next change
+
+
+def graph_pages(graph: Path) -> dict[str, str]:
+    """Every Confluence page in the graph: id -> its last-change stamp ("" when unknown)."""
+    from intelgraph.store import Store
+    s = Store(graph)
+    out = {}
+    for n in s.nodes(prefix="conf:"):
+        a = n["attrs"]
+        if not (a.get("stub") or not a.get("page_id")):
+            out[str(a["page_id"])] = a.get("last_changed_at") or a.get("modified") or ""
+    s.close()
+    return out
 
 
 def changed_pages(graph: Path, since: str | None) -> list[str]:
-    from intelgraph.store import Store
-    s = Store(graph)
-    out = []
-    for n in s.nodes(prefix="conf:"):
-        a = n["attrs"]
-        if a.get("stub") or not a.get("page_id"):
-            continue
-        stamp = a.get("last_changed_at") or a.get("modified") or ""
-        if not since or not stamp or stamp >= since:
-            out.append(str(a["page_id"]))
-    s.close()
-    return out
+    return [i for i, stamp in graph_pages(graph).items() if not since or not stamp or stamp >= since]
 
 
 def main() -> int:
@@ -66,23 +69,29 @@ def main() -> int:
         print("no published graph: run the graph build first", file=sys.stderr)
         return 1
     state = work / "precompute_state.json"
-    since = json.loads(state.read_text())["since"] if assets.pull(a.volume, "precompute_state.json", state) else None
+    last = json.loads(state.read_text()) if assets.pull(a.volume, "precompute_state.json", state) else {}
+    since = last.get("since")
     from datetime import datetime, timezone
     started = datetime.now(timezone.utc).isoformat(timespec="seconds")  # same format as intelgraph's stamps
-    ids = changed_pages(work / "graph.db", since)
+    live = graph_pages(work / "graph.db")
+    ids = list(dict.fromkeys([*changed_pages(work / "graph.db", since), *(i for i in last.get("retry", []) if i in live)]))
     token = work / "token.json"
     token.write_text(json.dumps({"tokens": json.loads(os.environ["KB_PREEMBED_TOKEN"])}))
     token.chmod(0o600)
 
     from kb.confluence_connector import fetch_by_ids
     from kb.precompute import warm
-    n = 0
+    n, got = 0, set()
     for i in range(0, len(ids), BATCH):
         pages = asyncio.run(fetch_by_ids(ids[i:i + BATCH], token))  # pages the account can't open are absent
+        got |= {str(p["id"]) for p in pages}
         n += warm(pages)
     from kb import local_models
     db = local_models._vector_db()
     if db is not None:
+        if live:  # an empty graph read is a failed build, not a reason to forget everything
+            gone = local_models.purge_pages(set(live))
+            print(f"forgot {gone} pages that are no longer in the graph")
         db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
         db.commit()
     try:
@@ -91,7 +100,7 @@ def main() -> int:
         print(f"could not keep the previous vectors.db ({type(exc).__name__}): left unchanged", file=sys.stderr)
         return 1
     assets.push(work / "vectors.db", a.volume, "vectors.db")
-    state.write_text(json.dumps({"since": started, "pages": len(ids), "passages": n}))
+    state.write_text(json.dumps({"since": started, "pages": len(ids), "passages": n, "retry": [i for i in ids if i not in got][:MAX_RETRY]}))
     assets.push(state, a.volume, "precompute_state.json")
     print(f"pre-embedded {len(ids)} pages, {n} passages (since {since or 'the beginning'})")
     return 0

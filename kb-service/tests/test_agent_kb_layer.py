@@ -41,7 +41,7 @@ def setup(tmp_path: Path):
 
 def test_unauthorized_agent_denied_before_any_fetch(setup):
     layer, audit, fetch, cert = setup
-    for name in ("supervisor", "unregistered-service", "vulnerability"):  # vulnerability: profile but no policy grant yet
+    for name in ("supervisor", "unregistered-service", "agent-4"):  # agent-4: profile but no policy grant yet
         with pytest.raises(AccessDenied):
             asyncio.run(layer.read(cert(name), "alice@example.com", "ledger reconciliation"))
     assert fetch.calls == []
@@ -169,7 +169,7 @@ def test_attached_file_is_scanned_and_named_and_needs_the_upload_grant(setup):
     ctx = asyncio.run(layer.read(cert("test-agent"), "alice@example.com", "Test cases for the attached notes.", files=[hostile]))
     assert [w["title"] for w in ctx.withheld if w["id"].startswith("upload-")] == ["notes.txt"]
     with pytest.raises(AccessDenied):
-        asyncio.run(layer.read(cert("vulnerability"), "alice@example.com", "x", files=[note]))
+        asyncio.run(layer.read(cert("agent-4"), "alice@example.com", "x", files=[note]))
     audit.verify()
 
 

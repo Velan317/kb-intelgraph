@@ -167,7 +167,7 @@ def on_subject(terms: tuple[str, ...] | list[str], *texts: str) -> bool:
     """Is the subject present in the page (give its title first, then its body)?
     The smallest rule that holds: all the subject's words ADJACENT, in order or (for two words) reversed, case,
     plural, hyphen/underscore/space and CamelCase ignored ("intake agent" = Intake-Agent =
-    intake_agent = IntakeAgent = "agents of requirement"-style swaps), or every subject word in the title.
+    intake_agent = IntakeAgent = "agents of intake"-style swaps), or every subject word in the title.
     Not "all words somewhere on the page": a long page about another product holds "requirement" and "agent"
     apart. Page-level, so a passage that says "the queue" counts when its page is about the subject."""
     want = [_stem(t) for t in terms]

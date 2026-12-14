@@ -13,8 +13,8 @@ serves every worker agent; what each may do is still decided by the zero-trust p
 Who is calling: Databricks Apps authenticates every caller (OAuth) and forwards its identity in
 X-Forwarded-Email / X-Forwarded-User. KB_AGENT_PRINCIPALS maps that identity (an agent's service
 principal) to an agent name; anything unmapped is refused before any work. As a second factor every
-request is HMAC-signed with KB_SIGNING_KEY (or, for an agent listed in KB_AGENT_KEYS, that agent's own key) (X-KB-Timestamp + X-KB-Signature over "<ts>.<body>"),
-the same pattern as the Supervisor's signed dispatch; a signed request is accepted once. A caller that
+request is HMAC-signed with KB_SIGNING_KEY (or, for an agent listed in KB_AGENT_KEYS, that agent's own key) (X-KB-Timestamp + X-KB-Signature over "<ts>.<body>");
+a signed request is accepted once. A caller that
 may send the same body twice in one second adds X-KB-Nonce (a fresh random value per attempt) and signs
 "<ts>.<nonce>.<body>"; without the header nothing changes. The agent name then gets an internal SPIFFE
 identity so the existing gateway policy applies unchanged.
@@ -33,6 +33,7 @@ import logging
 import os
 import re
 import secrets
+import sqlite3
 import threading
 import time
 from dataclasses import asdict
@@ -106,6 +107,19 @@ class GraphHandle:
         if getattr(self._local, "store", None) is None or m != self._local.mtime:
             self._local.store, self._local.mtime = Store(self.path), m
         return self._local.store
+
+
+def _notary_key(raw: str):
+    """KB_AUDIT_NOTARY_KEY: an Ed25519 private key, as PEM or as 64 hex characters (the raw 32 bytes). The value is never put in a message."""
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from cryptography.hazmat.primitives.serialization import load_pem_private_key
+    try:
+        key = load_pem_private_key(raw.encode(), None) if raw.startswith("-----") else Ed25519PrivateKey.from_private_bytes(bytes.fromhex(raw))
+    except ValueError:
+        key = None
+    if not isinstance(key, Ed25519PrivateKey):
+        raise RuntimeError("KB_AUDIT_NOTARY_KEY must be an Ed25519 private key (PEM or 64 hex characters)")
+    return key
 
 
 def _demo_pages(path: str):
@@ -192,8 +206,10 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
         from kb.databricks.lakebase_audit_log import LakebaseAuditLog
         from kb.databricks.lakebase_connection import build_connection_pool
         audit, audit_path = LakebaseAuditLog(build_connection_pool()), None
+        audit_signed = False  # ponytail: the Lakebase chain has no notary signature
     else:  # local chain, copied to the volume by the refresher (local disk is lost on restart)
-        audit = HashChainLogger(audit_path)
+        notary = os.environ.get("KB_AUDIT_NOTARY_KEY", "").strip()  # optional; unset = an unsigned chain, as before
+        audit, audit_signed = HashChainLogger(audit_path, notary_key=_notary_key(notary) if notary else None), bool(notary)
     store = SettingsStore.from_env(cfg.data / "settings")
     fetch = fetch or _fetch(cfg.data / "graph.db", lambda store: app.state.graph_allow(store), store)  # app: defined below, read per request
 
@@ -205,8 +221,10 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
     layer = AgentKBLayer(KBGateway([ca], audit), audit, cfg.data / "tokens", fetch=fetch, names=names)
     certs: dict[str, object] = {}
     # Signed requests already accepted: (timestamp, signature) -> when the pair stops being valid.
-    # ponytail: in this process only (one replica, one worker); move to shared storage (Lakebase) if the app scales out.
-    seen: dict[tuple[str, str], float] = {}
+    # Kept in the data dir, so a restart that keeps the disk does not forget. ponytail: one process on one disk (one replica,
+    # one worker); move to shared storage (Lakebase) if the app scales out. Rate counters stay in memory.
+    seen_db = sqlite3.connect(cfg.data / "seen.db", check_same_thread=False)
+    seen_db.execute("CREATE TABLE IF NOT EXISTS seen (ts TEXT, sig TEXT, until REAL, PRIMARY KEY (ts, sig))")
     limiter = agent_controls.RateLimiter()
     disabled = agent_controls.Disabled(store)  # the Settings page switches agents off; read with a short cache
     holding: dict[Path, int] = {}  # token file -> requests in flight that remove it when the last one ends
@@ -244,16 +262,15 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
         fresh = ts.isdigit() and abs(time.time() - int(ts)) <= MAX_SKEW and (not nonce or NONCE.fullmatch(nonce))
         reason = ("unknown caller" if not name else
                   "bad or stale signature" if not fresh or not hmac.compare_digest(sign(cfg.key_for(name), ts, body, nonce).encode(), sig.encode()) else
-                  "replayed request" if (ts, sig) in seen else None)
+                  "replayed request" if seen_db.execute("SELECT 1 FROM seen WHERE ts = ? AND sig = ?", (ts, sig)).fetchone() else None)
         if reason:
             audit.append({"event": "kb_service_call", "decision": "deny", "path": request.url.path,
                           "caller": hashlib.sha256(who.encode()).hexdigest()[:16], "reason": reason,
                           **({"agent": name} if name else {})})
             raise HTTPException(403, "caller not recognised or request not signed")
-        now = time.time()
-        for k in [k for k, until in seen.items() if until < now]:  # pruned by age: bounded by one window of traffic
-            del seen[k]
-        seen[(ts, sig)] = int(ts) + MAX_SKEW
+        seen_db.execute("DELETE FROM seen WHERE until < ?", (time.time(),))  # pruned by age: bounded by one window of traffic
+        seen_db.execute("INSERT OR REPLACE INTO seen VALUES (?, ?, ?)", (ts, sig, int(ts) + MAX_SKEW))
+        seen_db.commit()
         if name in disabled.names():  # same message as an unknown caller: the caller learns nothing
             refuse(403, "caller not recognised or request not signed", request, "kb_service_call", name, "agent disabled by an admin")
         limited(request, name, "agent", ("agent", name), cfg.rate_agent)
@@ -291,19 +308,42 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
             del holding[path]
             path.unlink(missing_ok=True)
 
+    def clean_related(extras: dict, agent: str) -> dict:
+        """Commit subjects, ticket titles and code labels reach the agent beside the context: they get the page scan too
+        (one scan for the lot; item by item only when it fails). What fails is dropped and audited, never shown."""
+        from kb.security_validation import Verdict
+
+        def ok(items: list) -> bool:
+            verdict, _, _, masked = layer._scan_now({"id": "related", "title": "related", "body": json.dumps(items)})
+            return verdict == Verdict.CLEARED and not masked
+        rel = extras["related"]
+        for k in ("code", "changes", "issues"):
+            if rel.get(k) and not ok(rel[k]):
+                keep = [i for i in rel[k] if ok([i])]
+                audit.append({"event": "kb_service_related", "decision": "deny", "agent": agent, "list": k, "dropped": len(rel[k]) - len(keep),
+                              "reason": "graph text failed the page scan"})
+                extras = {**extras, "related": {**extras["related"], k: keep}}
+                rel = extras["related"]
+        return extras
+
     def context_sig(ctx: dict) -> str:
         return hmac.new(cfg.ctx_key, json.dumps(ctx, sort_keys=True).encode(), hashlib.sha256).hexdigest()
 
     @app.get("/api/health")
     def health():
         graph = cfg.data / "graph.db"
+        try:  # the build stores {"<source>": "<short error>"} for each source that did not sync; absent or unreadable = none
+            failed = sorted(json.loads(GraphHandle(graph).get().get_meta("source_errors") or "{}")) if graph.exists() else []
+        except (ValueError, TypeError):
+            failed = []
         return {"status": "ok", "malware_scanner": "clamav" if _clamscan_path() else "heuristic (ClamAV unavailable)",
                 "embedding": os.environ.get("KB_EMBEDDING_BACKEND", "hash"), "graph": graph.exists(),
                 # False: the graph was built without meaning vectors, so code, commits and tickets are found by exact words only
                 "graph_meaning": bool(graph.exists() and GraphHandle(graph).get().get_meta("vec_stamp")),
                 "vectors": Path(os.environ["KB_VECTOR_DB"]).exists(), "agents": len(set(cfg.principals.values())),
                 "agentic": bool(os.environ.get("KB_LLM")), "reranker": os.environ.get("KB_RERANKER") or "local",
-                "assets_synced": synced, "shared_read": app.state.shared_read()}
+                "assets_synced": synced, "shared_read": app.state.shared_read(),
+                "graph_sources_failed": failed, "audit_signed": audit_signed}
 
     @app.post("/api/read")
     async def read(request: Request):
@@ -321,6 +361,9 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
             raise HTTPException(400, "send {user, question} as JSON (files: [{name, data_b64}])")
         user_hash = hashlib.sha256(req["user"].encode()).hexdigest()[:16]
         limited(request, name, "user", ("user", name, user_hash), cfg.rate_user, user_hash=user_hash)
+        if req.get("atlassian_token") and req["user"].lower() not in await shared_read.token_owner(req["atlassian_token"]):
+            # The agent names the user; only the token's own owner may be read for. Unknown owner = refuse.
+            refuse(403, "that Atlassian token does not belong to this user", request, "kb_service_call", name, "token owner is not the claimed user", user_hash=user_hash)
         token = hold_token(req["user"], req.get("atlassian_token"))
         extra: dict = {}  # only when the request asked for agentic search: the default response is unchanged
         try:
@@ -356,7 +399,7 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
             try:
                 def lists():  # a worker thread's own connection
                     store = graph.get()
-                    return rk.api_extras(store, app.state.graph_allow(store), ctx)
+                    return clean_related(rk.api_extras(store, app.state.graph_allow(store), ctx), name)
                 extra |= await asyncio.to_thread(lists)
             except Exception as exc:  # the lists are a courtesy: the read itself stands
                 log.warning("related lists unavailable: %s", type(exc).__name__)
