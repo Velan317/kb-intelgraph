@@ -32,7 +32,7 @@ Nine pipeline stages (M1–M9, numbered after the architecture diagram this was 
 
 **Accuracy:** no figures are quoted in this README. Results are in `eval/` in this repository (open observations in `eval/orbit/OBSERVATIONS.md`).
 
-**Test suite:** run `cd kb-service && pytest` (the suite grows; 592 passed and 2 skipped on 2026-12-10, and the run on a fresh checkout is the authority). If ClamAV is installed its daemon `clamd` must be running, or the run stops with a message; the model tests download about 150 MB of local models once unless `KB_EMBEDDING_BACKEND=hash` is set. Every module has a runnable self-check in addition to its test file.
+**Test suite:** run `cd kb-service && pytest` (the suite grows; 615 passed and 2 skipped on 2026-12-14, Python 3.12, and the run on a fresh checkout is the authority). If ClamAV is installed its daemon `clamd` must be running, or the run stops with a message; the model tests download about 150 MB of local models once unless `KB_EMBEDDING_BACKEND=hash` is set. Every module has a runnable self-check in addition to its test file.
 
 **What would make a manager nervous, said plainly:** the Databricks side has run only as an app in a dev workspace; a console question answered end to end there, a graph build started from the Settings page with real tokens, and a run of the refresh job have not been seen. Accuracy has been measured only on a lab knowledge base, not on real company content. "Runs on a laptop and in a dev workspace" and "runs in production against real documents" are two different claims, and only the first is true today.
 

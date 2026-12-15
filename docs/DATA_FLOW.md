@@ -48,6 +48,8 @@ Model files for the local embedder and re-ranker are downloaded once from the pu
 | User token, signed API | `<data>/tokens/<hash>.json`, mode 0600, folder 0700. Written when the agent sends `atlassian_token`; removed when the last request for that user ends (`service.py`, `hold_token`) | Agent to service over TLS; service to Atlassian | One request. A crash can leave a file behind |
 | User token, console | `<data>/console-tokens/<hash>.json`, 0600, with the OAuth client registration and a refresh token (`web_console.py`) | Atlassian sign-in redirect to `/console/callback` | Until the user signs out. Not time limited by this code |
 | Admin source tokens | `<data>/settings/secrets.json` (0600), or a Databricks secret scope when `KB_SOURCES_SCOPE` is set (`settings_store.py`). Config in `sources.json` beside it | Admin's browser to the service; to the build child process by environment only | Until disconnected |
+| Token owner lookup | Service memory: a hash of the access token, with the owner's email and account id in lower case (`shared_read.py`, `OWNERS`) | Stays in the process | 5 minutes per entry, or until restart |
+| Accepted signed requests | `<data>/seen.db`: the timestamp and signature of each accepted request (`service.py`). No question, user or key | Local | Pruned once older than the 300 s window. The file survives a restart that keeps the disk |
 | Signing and context keys | Environment variables of the app (`KB_SIGNING_KEY`, `KB_AGENT_KEYS`, `KB_CONTEXT_KEY`), on Databricks from secrets | Never sent anywhere; never logged | Until changed |
 | Memory store (episodes, facts) | Optional: `MemoryStore` in `memory.py`. In memory by default. A file only if a path is given. The service does not create one. It holds clear question and answer text, owned by a hash of agent and user | Local | Episodes expire when you call `purge_episodes`; facts last until their page changes or `forget` |
 | Audit log | `<data>/audit-<date>.jsonl`, or Lakebase when `LAKEBASE_HOST` is set (`service.py`, `audit_log.py`). A copy goes to `<volume>/audit/` every 5 minutes (`service.py`, `_refresh_once`) | To the volume | Never deleted by the service |
@@ -82,6 +84,7 @@ Not in the log: page text, answers, questions in clear (apart from the subject w
 | GitHub (`GITHUB_API_URL`, default `api.github.com`) | Repository reads for graph builds and the Settings test | Admin builds |
 | Databricks Model Serving | As in the model table | `KB_LLM=databricks:...` or `KB_RERANKER=llm:...`. Stays inside the workspace |
 | Ollama at `KB_OLLAMA_URL` | As in the model table | Any other `KB_LLM`. Inside or outside depends on the address you set |
+| Atlassian (`https://api.atlassian.com/me`) | The user's access token as a bearer header, to ask whose token it is (`shared_read.py`, `token_owner`) | Each `/api/read` that carries an `atlassian_token`, unless the answer is cached. Not yet tried against real Atlassian |
 | Hugging Face | Requests for model files | First use without cached models |
 | The graph server (`INTELGRAPH_URL`) | The question, and a bearer token (`INTELGRAPH_TOKEN`) | Only if you set that variable |
 
@@ -112,5 +115,5 @@ What it cannot reach, and says so each time:
 - **Vectors made while answering.** They are keyed by text hash only, so they cannot be tied to a page.
 - **Feature cards and stub nodes** in the graph that mention the page.
 - **Memory by page.** Memory is keyed by title and URL, not page id. Purge by user.
-- **Process memory.** The scan cache, replay cache, rate counters and open feedback ids are cleared by a restart.
+- **Process memory.** The scan cache, rate counters and open feedback ids are cleared by a restart.
 - **The user's identity in the graph.** The graph holds Confluence author names, not the Databricks identity. Those come from the source.

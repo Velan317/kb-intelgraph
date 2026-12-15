@@ -65,7 +65,16 @@ One process serves everything:
 - **Polling** every `poll_minutes` covers sources without webhooks, and fetches only what changed
   since the last sync.
 - **A nightly full rebuild** catches deletions. It is guarded: if any source shrank by more than
-  30%, nothing is published and the last good graph stays live.
+  30%, or any link type lost more than 30% of its links, nothing is published and the last good graph
+  stays live (`--force` publishes anyway).
+- **A listing that looks wrong deletes nothing.** If a source's listing fails, is empty, or would
+  remove more than 30% of a source with 50 or more items, no item is deleted and the build report
+  shows it under `reconcile_skipped`.
+- **A failed source is recorded, not hidden.** Failed sources are stored in the graph as
+  `source_errors`, the build report says `degraded`, and the server's `/health` lists them.
+- **Empty code extraction keeps the repository.** If extracting a repository's code returns nothing,
+  the nodes already in the graph stay (reported under `code_errors`). If the code really was all
+  removed, force a rebuild.
 - **Your work is kept separately.** Reviewer verdicts, drafts and change history live in
   `graph.state.db`, so no rebuild ever loses them.
 
@@ -287,7 +296,7 @@ the decision and shows the exact request that would have been sent.
 
 ## Tests
 
-46 tests, run with `pytest`. They cover:
+80 tests, run with `pytest`. They cover:
 - real Graphify and git end to end
 - pinned Python, npm and Go versions; JS/TS and Go imports across repos
 - the Jedi call check and runtime traces

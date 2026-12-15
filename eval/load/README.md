@@ -71,6 +71,28 @@ The 39 errors at 200 were connections reset while all 200 viewers connected in t
 
 About 56 requests a second is the ceiling for one process on a graph this size. The request that returns the whole graph is the slow one: at 100 viewers its median was 1.3 s and its 95th percentile 14 s, while search and single-item requests had a median near 0.65 s.
 
+## Recorded run, 2026-12-13
+
+**Conditions.** One service process on a developer laptop, Locust on the same machine. Sample pages (`KB_DEMO_PAGES`), no answer model, hash embeddings. The local re-ranking model ran under the same guard wrapper as the 2026-12-08 run. Request limits off, 30 s per step, small sample graph. Not run this time: 50 and 100 agents, limits on, the large graph.
+
+### Agent reads, limits off
+
+| Concurrent agents | Requests | HTTP errors | Requests/s | Median | 95th percentile |
+|---|---|---|---|---|---|
+| 1 | 91 | 0 | 3.1 | 0.28 s | 0.47 s |
+| 10 | 171 | 0 | 6.0 | 1.6 s | 2.4 s |
+| 25 | 161 | 0 | 5.6 | 4.2 s | 5.5 s |
+
+No answerable question got the wrong page. Server memory after the run: about 470 MB.
+
+### Map, small graph
+
+| Concurrent viewers | Requests | Errors | Requests/s | Median | 95th percentile |
+|---|---|---|---|---|---|
+| 10 | 480 | 0 | 16.8 | 3 ms | 9 ms |
+| 50 | 2,541 | 0 | 85.5 | 3 ms | 9 ms |
+| 100 | 5,065 | 0 | 169.9 | 3 ms | 10 ms |
+
 ## What this does not show
 
 - Anything on Databricks, with live Confluence reads, a hosted re-ranker or an answer model.

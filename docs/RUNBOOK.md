@@ -61,3 +61,21 @@ Not yet run on a real workspace for any of these. Secrets are read when the app 
 
 ## Restore from the volume history
 `<volume>/history/` holds `graph-<UTC stamp>.db` and `vectors-<UTC stamp>.db`; the stamp is when the file was replaced. See "Roll back a bad graph". There is no history for the models folder or the audit files.
+
+## `/api/health` shows `graph_sources_failed`
+A list of the sources the last graph build could not sync (`[]` = all synced). The build was marked `degraded` and the graph was still published, so the app serves what it had for those sources.
+Open the last `kb-refresh` run output and read `source_errors`; fix the cause (usually the Atlassian token or a changed address) and run `kb-refresh` again. The graph server's own `/health` shows the same list as `source_errors`. Tested locally only.
+
+## The guard refuses to publish
+The `build_graph` task fails with `refusing to publish: sources or link types shrank more than 30% (<name> <old>-><new>, ...)` and "the previous graph is untouched". The published graph did not change.
+First check the source: a wrong space or query, a lost permission or a deleted repository shrinks a graph. If the shrink is real and expected (a space was archived on purpose), run the build by hand with `--force`. Otherwise do not force it.
+Not yet seen on a real workspace.
+
+## `reconcile_skipped` in a build report
+A source's list of live items failed, was empty, or would have removed more than 30% of a source of 50 or more items, so nothing was deleted for it and old items may stay in the graph. Check the source. Once the source lists correctly again, the next build removes the items that are really gone.
+
+## Turn on audit signing
+Optional. Create an Ed25519 private key (PEM, or 64 hex characters), put it in the scope as `KB_AUDIT_NOTARY_KEY`, add it to the app's environment by hand (the bundle does not set it, because a reference to a missing secret breaks the deploy), and restart the app. `/api/health` then shows `audit_signed: true`. An invalid key stops the app at start. Whether lines written before the key was set stay unsigned was not checked. Not yet run on a real workspace.
+
+## `/api/read` answers 403 "that Atlassian token does not belong to this user"
+The agent sent an Atlassian token, and the service asked Atlassian (`GET /me`) who it belongs to; the owner is not the `user` named in the request, or Atlassian could not be asked (the service then refuses). Check that the agent sends the token of the person it names, and that the token has the `read:me` scope. The audit log records "token owner is not the claimed user". The result is cached for 5 minutes. Not yet tried against real Atlassian.

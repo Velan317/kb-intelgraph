@@ -206,6 +206,9 @@ That the job's compute has `/Volumes` mounted is documented but not yet seen her
 The vector step is optional: with no secret `KB_PREEMBED_TOKEN`, `pre_embed` prints `skipped: no KB_PREEMBED_TOKEN` and succeeds, so the
 refresh run is `SUCCESS` when the graph was published. The Settings page only sees the run's overall state, so it cannot say "vectors skipped".
 
+When the vector step runs, it asks again for pages it could not open last time (a retry list of at most 1,000, kept in `precompute_state.json`),
+and it removes the vectors of pages that are no longer in the graph (skipped when the graph read as empty). Both were added 2026-12-14 and are tested locally only.
+
 Job `kb-ops` (hourly at :30; tasks are independent; any failure fails the run and emails `alert_emails`):
 `graph_fresh` (graph.db missing or over 3 hours old, or the Atlassian token expiry entered on Settings within 14 days), `audit_alerts`
 (`kb.audit_alerts` over `<audit volume>/audit/`), `audit_retention` (below). Failure emails for all three jobs go to the variable
@@ -269,9 +272,9 @@ Checked on 2026-11-30 with the installed CLI: `databricks bundle validate -t dev
 
 | Check | Result |
 |---|---|
-| KB tests (`pytest`, in `kb-service`), 2026-12-10, Python 3.12, developer machine | 592 passed, 2 skipped (on 2026-11-30 the suite had 273 tests and passed on Python 3.12 and 3.11; it has grown since) |
-| intelgraph tests (`pytest`, in `intelgraph`), 2026-12-10, Python 3.12, developer machine | 76 passed (45 on 2026-11-30, Python 3.11, installed from the wheel) |
-| Answer regression (`eval/regression/test_answers.py`), 2026-12-10 | 15 passed |
+| KB tests (`pytest`, in `kb-service`), 2026-12-14, Python 3.12, developer machine | 615 passed, 2 skipped (592 on 2026-12-10; on 2026-11-30 the suite had 273 tests and passed on Python 3.12 and 3.11; it has grown since) |
+| intelgraph tests (`pytest`, in `intelgraph`), 2026-12-14, Python 3.12, developer machine | 80 passed (76 on 2026-12-10; 45 on 2026-11-30, Python 3.11, installed from the wheel) |
+| Answer regression (`eval/regression/test_answers.py`), 2026-12-14 | 15 passed |
 | App run as Apps runs it (bundle folder, `app.yaml` command, platform env vars) | health OK; unknown caller / bad signature → 403; user without Atlassian token → 401 `sign_in_required` in 2.8 s (no hang) |
 | Retrieval, latency, memory, fallback (verify suite) | 11/11 |
 
