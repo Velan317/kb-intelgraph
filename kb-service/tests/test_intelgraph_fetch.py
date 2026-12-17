@@ -80,20 +80,13 @@ def test_merge_keeps_a_page_only_one_source_ranks_first():
     assert intelgraph_fetch.merge(["a", "b"], ["b", "c"])[0] == "b" and intelgraph_fetch.merge(["a", "b"], []) == ["a", "b"]
 
 
-def test_vector_pages_are_merged_with_the_graph_and_the_search_only_fills_gaps():
-    searched = []
-
+def test_vector_pages_are_merged_with_the_graph_and_the_search_keeps_its_slots():
     async def locate(q):
         return {"pages": [{"page_id": "1"}, {"page_id": "9"}], "code": []}
-
-    async def counted(q, n, tok):
-        searched.append(q)
-        return await search(q, n, tok)
-    fetch = graph_first(locate, by_ids, counted, nearest=lambda q: ["7", "1", "8"])
-    out = asyncio.run(fetch("q", 3, TOK))
-    assert [p["id"] for p in out["pages"]] == ["1", "7", "9"] and not searched  # 1 is in both lists; every slot filled by id
-    out = asyncio.run(graph_first(locate, by_ids, counted, nearest=lambda q: ["2", "1"])("q", 3, TOK))
-    assert [p["id"] for p in out["pages"]] == ["1", "9", "3"] and searched == ["q"]  # page 2 can't be opened: the search fills its slot
+    out = asyncio.run(graph_first(locate, by_ids, search, nearest=lambda q: ["7", "1", "8"])("q", 6, TOK))
+    assert [p["id"] for p in out["pages"]] == ["1", "7", "9", "3", "4", "5"]  # 1 is in both lists; the last three slots stay the search's
+    out = asyncio.run(graph_first(locate, by_ids, search, nearest=lambda q: ["2", "1"])("q", 6, TOK))
+    assert [p["id"] for p in out["pages"]] == ["1", "9", "3", "4", "5"]  # page 2 can't be opened: the search fills that slot too
 
 
 def test_a_failing_vector_pick_leaves_graph_and_search_as_before():

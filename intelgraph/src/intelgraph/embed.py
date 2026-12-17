@@ -1,7 +1,11 @@
-"""Optional local embeddings for feature-to-code matching (INTELGRAPH_EMBED=local).
+"""Optional local embeddings (INTELGRAPH_EMBED=local): feature-to-code matching, and the graph's meaning index.
 
 Runs bge-small on the machine via fastembed: no text leaves it and no LLM tokens are spent.
 Off by default; the lexical matcher is used unless this is switched on.
+
+The meaning index (build_vectors): one vector per findable node (its title / name), plus one per passage of the body of each
+page and ticket the graph stores (ids <node>#1, #2, ...). A source built with index_body = false stores no body, so nothing of
+it is embedded but the title.
 """
 import hashlib
 import logging
@@ -81,14 +85,37 @@ def findable_text(n: dict) -> str | None:
     return f"{n['kind']} {_words(n['label'])}"
 
 
+PASSAGE = 1000  # characters per body passage: about one paragraph, inside bge-small's 512-token window
+
+
+def passages(text: str) -> list[str]:
+    """Lines packed into passages of at most PASSAGE characters (a longer line is cut). The graph keeps a page's text one
+    paragraph per line, so this is paragraph packing; a change late in a page leaves the earlier passages, and their vectors, as they were."""
+    out, cur = [], ""
+    for line in (ln.strip() for ln in text.splitlines()):
+        while len(line) > PASSAGE:
+            out.append(line[:PASSAGE])
+            line = line[PASSAGE:]
+        if cur and len(cur) + 1 + len(line) > PASSAGE:
+            out.append(cur)
+            cur = ""
+        cur = f"{cur}\n{line}" if cur and line else cur or line
+    return [p for p in out + [cur] if p]
+
+
+def node_of(vector_id: str) -> str:
+    """conf:12#3 (the third body passage of page 12) -> conf:12."""
+    return vector_id.split("#", 1)[0]
+
+
 def _unit(v: list[float]) -> bytes:
     norm = math.sqrt(sum(x * x for x in v)) or 1.0
     return array("f", [x / norm for x in v]).tobytes()
 
 
 def build_vectors(store, embed: Callable | None = None, batch: int = 128) -> dict:
-    """One vector per findable node, kept in the graph file. Only nodes whose text changed are embedded again;
-    vectors of nodes that no longer exist are deleted. No embedder: skipped, which is not an error."""
+    """One vector per findable node and per body passage of a page or ticket, kept in the graph file. Only texts that changed
+    are embedded again; vectors of nodes or passages that no longer exist are deleted. No embedder: skipped, which is not an error."""
     embed = embed or meaning_embedder(download=True)
     if embed is None:
         return {"skipped": "no embedder (set INTELGRAPH_EMBED=local and install 'intelgraph[embed]'); lookups stay word-only"}
@@ -96,6 +123,8 @@ def build_vectors(store, embed: Callable | None = None, batch: int = 128) -> dic
     for n in store.nodes():
         if (t := findable_text(n)):
             want[n["id"]] = t
+            if n["id"].startswith(("conf:", "jira:")):  # the stored text is "title\nbody"; with index_body = false it is the title alone
+                want |= {f"{n['id']}#{k}": p for k, p in enumerate(passages(n["text"].partition("\n")[2]), 1)}
     have = store.vector_hashes()
     h = lambda t: hashlib.sha256(f"{MODEL}\0{t}".encode()).hexdigest()[:16]  # noqa: E731
     todo = [i for i, t in want.items() if have.get(i) != h(t)]

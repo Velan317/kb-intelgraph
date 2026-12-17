@@ -50,7 +50,15 @@ def test_model_refines_what_the_rules_cannot_see(monkeypatch):
     assert analyse(q).subject is None
     chat = _model(monkeypatch, 'sure: {"subject": "intake agent", "topic": "pdf uploads", "kind": "doc_question"}')
     a = analyse(q, chat)
-    assert (a.subject, a.topic, a.subject_terms) == ("intake agent", "pdf uploads", ("intake", "agent"))
+    assert (a.subject, a.subject_terms) == ("intake agent", ("intake", "agent"))
+    assert set("pdf uploads".split()) <= set(a.topic.split()) and set(analyse(q).topic.split()) <= set(a.topic.split())  # added, never substituted
+
+
+def test_a_model_topic_that_drops_the_users_word_does_not_remove_it(monkeypatch):
+    q = "i want to add pdf upload to my intake agent"
+    chat = _model(monkeypatch, '{"subject": "intake agent", "topic": "document ingestion", "kind": "dev_request"}')
+    a = analyse(q, chat)
+    assert {"pdf", "upload", "document", "ingestion"} <= set(a.topic.split())
 
 
 def test_model_cannot_invent_a_subject_the_request_never_says(monkeypatch):

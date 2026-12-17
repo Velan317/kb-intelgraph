@@ -93,7 +93,7 @@ def names(store, allow, terms: tuple[str, ...]) -> bool:
     from intelgraph import query
     with visible(allow):
         return any(on_subject(terms, n["label"]) for n in store.nodes(kind="repo") if query.allowed(n)) or any(
-            query.allowed(h) and on_subject(terms, h["label"], *(str(h["attrs"].get(k, "")) for k in ("repo", "source_file", "space")))
+            query.allowed(h) and h["kind"] == "page" and on_subject(terms, h["label"], str(h["attrs"].get("space", "")))
             for h in store.search(" ".join(terms), limit=60, label_weight=4.0))
 
 
@@ -249,9 +249,10 @@ def clarify(store, allow, ctx, related: dict | None = None) -> dict | None:
         picks = [c for c in page_names(ctx.sources) if not on_subject(_terms(c["subject"]), ctx.question)]
         return _distinct(picks) if len(picks) == len(page_names(ctx.sources)) else None
     if ctx.kind != "vague":
-        if store and ctx.status != "ok" and ctx.subject_terms and not any((related or {}).values()) and not names(store, allow, ctx.subject_terms):
+        said = ctx.unnamed or ctx.subject_terms
+        if store and ctx.status != "ok" and said and not any((related or {}).values()) and (ctx.unnamed or not names(store, allow, said)):
             repos = choices(store, allow, "")["choices"]
-            return {"question": f"Nothing here is called {' '.join(ctx.subject_terms)}. Which system do you mean?", "choices": repos} if repos else None
+            return {"question": f"Nothing here is called {' '.join(said)}. Which system do you mean?", "choices": repos} if repos else None
         return None
     found = choices(store, allow, ctx.topic) if store else {"question": OPEN_QUESTION, "choices": []}
     if ctx.status != "ok" or no_topic(ctx.topic):  # a request that names no topic has no answer to give: ask

@@ -48,7 +48,7 @@ from kb.ocr import OCR, available as ocr_available, image_text, with_figure_text
 from kb.grounding import EVIDENCE_GATE, GroundingResult, enforce, evidence_gate
 from kb.organization import BM25Index, route_chunks
 from kb.page_trust import arbitrate
-from kb.question import Analysis, analyse, on_subject, points_at_own
+from kb.question import Analysis, analyse, on_subject
 from kb.reranking import rerank
 from kb.security_validation import IngestionArtifact, Verdict, validate_artifact
 from kb.understanding import chunk_document, classify_document
@@ -160,6 +160,7 @@ class KBContext:
     set_aside: list[dict] = field(default_factory=list)  # {title, reasons, in_favour_of}: outdated-looking pages passed over for a better one
     trust_note: str = ""  # the only evidence comes from a page that looks outdated, and why
     subject_terms: list[str] = field(default_factory=list)  # kb.question: words of what the request is about; [] = names none
+    unnamed: list[str] = field(default_factory=list)  # the words of a guessed subject that named nothing that exists (not a filter; clarify asks about it)
     topic: str = ""  # kb.question: what is asked about the subject
     kind: str = "doc_question"  # kb.question: doc_question | dev_request | locate | vague
     graph_hit: bool = False  # the graph supplied on-subject code, commits or tickets among the passages read (kb.agentic does not retry for a documentation page then)
@@ -290,11 +291,10 @@ class AgentKBLayer:
         if not an.subject_terms and previous:
             before = await asyncio.to_thread(ask, previous)
             an = replace(an, subject=before.subject, subject_terms=before.subject_terms)
-        if an.subject_terms and self._names and points_at_own(an.subject_terms) and "(subject:" not in question and not any(on_subject(an.subject_terms, p["title"], p["body"]) for p in cleared) \
+        if an.subject_terms and self._names and "(subject:" not in question and not any(
+                on_subject(an.subject_terms, p["title"]) for p in cleared if not (p.get("code") or p.get("graph"))) \
                 and await asyncio.to_thread(self._names, an.subject_terms) is False:
-            # "for my exisitng code base": nothing read and nothing in the graph has that name, so it is not one. Kept as a
-            # subject it set every page and every file aside; the request stands without it.
-            an = replace(an, subject=None, subject_terms=())
+            an = replace(an, subject_terms=(), topic=" ".join(dict.fromkeys(f"{an.topic} {an.subject}".split())))
         return an
 
     async def read(self, agent_cert: x509.Certificate, user: str, question: str, previous: str | None = None,
@@ -334,6 +334,7 @@ class AgentKBLayer:
             self._memory.drop_stale(name, user, ctx.page_versions)  # a changed page invalidates its facts
         an = analysis or (await self._analyse(question, previous, cleared) if profile.retrieval else Analysis())
         ctx.subject_terms, ctx.topic, ctx.kind = list(an.subject_terms), an.topic, an.kind
+        ctx.unnamed = (an.subject or "").split() if not an.subject_terms else []
         # Files the user attached to this request are named by that act.
         named = set(named_titles(query, [p["title"] for p in cleared]))
         if an.subject_terms and an.kind in ("dev_request", "locate"):  # a page whose title the request's words merely fill ("Add User Feature") is named only if it is about the subject

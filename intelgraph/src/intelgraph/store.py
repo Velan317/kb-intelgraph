@@ -241,6 +241,7 @@ class Store:
 
     def delete_node(self, id: str) -> None:
         self.db.execute("DELETE FROM edges WHERE src=? OR dst=?", (id, id))
+        self.db.execute(r"DELETE FROM vectors WHERE id = ? OR id LIKE ? ESCAPE '\'", (id, _like(id + "#")))  # its passage vectors hold its text
         self.db.execute("DELETE FROM nodes_fts WHERE rowid IN (SELECT rowid FROM nodes WHERE id=?)", (id,))
         self.db.execute("DELETE FROM nodes WHERE id=?", (id,))
 

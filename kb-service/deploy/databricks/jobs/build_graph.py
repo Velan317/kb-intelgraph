@@ -17,6 +17,9 @@ graph.state-<same stamp>.db and only the newest --keep (default 10, env KB_HISTO
 fails and nothing is overwritten.
 Roll back with: python -m kb.ops_checks --volume <volume> --restore <graph file name> (restores the state file of that build too).
 Keep page bodies out of the graph where data residency requires it: `index_body = false` in the config.
+The build also writes the graph's meaning vectors (titles and names; with index_body on, passages of page and ticket bodies)
+with the model in <volume>/models, the same files the app loads, so build and question time run the same model and nothing is
+downloaded. Without that model no vectors are written and the app's /api/health shows graph_meaning false, with the reason.
 """
 import argparse
 import os
@@ -70,6 +73,8 @@ def main() -> int:
     elif a.secret_scope:  # the intelgraph subprocess below inherits them
         assets.load_secrets(a.secret_scope, "ATLASSIAN_EMAIL", "ATLASSIAN_API_TOKEN")
     db = work / "graph.db"
+    if assets.pull_dir(a.volume, "models", work / "models"):  # the app's own model files: no download from inside the workspace
+        os.environ["KB_MODEL_CACHE"] = str(work / "models")
     state = db.with_name(Path(ops_checks.STATE).name)  # intelgraph's state_path(db): it finds the pulled file next to the graph
     if not assets.pull(a.volume, "graph.db", db):  # start from the published graph: incremental sync
         print("no published graph yet: full build")

@@ -215,6 +215,7 @@ def test_graph_job_keeps_previous_graph_before_overwriting_and_stops_if_it_canno
     vol.mkdir()
     (vol / "graph.db").write_text("published")
     monkeypatch.setattr(job.assets, "pull", lambda volume, name, local: False)
+    monkeypatch.setattr(job.assets, "pull_dir", lambda *a: 0)  # no model files on the volume
     pushed = []
     monkeypatch.setattr(job.assets, "push", lambda *a: pushed.append(a))
     import sqlite3

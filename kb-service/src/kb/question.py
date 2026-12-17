@@ -58,10 +58,6 @@ _EMPTY = {"feature", "features", "work", "works", "working", "doesnt", "doesn't"
 _OWN = {"existing", "current", "own", "whole", "entire", "code", "codebase", "base", "project", "repo", "repository", "app", "application",
         "system", "platform", "tool", "solution"}
 
-
-def points_at_own(terms) -> bool:
-    """A subject with one of those words in it ("exisitng code base", "internal app"): a name only if something carries it."""
-    return bool(set(terms) & _OWN)
 _NOT_NAMES = {"what", "that", "it", "there", "here", "who", "let", "he", "she", "how", "where", "when", "this", "which"}
 _FILLER = {"a", "an", "the", "my", "our", "this", "that", "of", "in", "to", "for", "on", "i", "we"}
 _LEAD = re.compile(rf"\b(?:i|we)\s+(?:want|wanna|need|would like|plan|am trying|are trying|have)\s+(?:to\s+)?|\bhow\s+(?:do(?:es)?|can|could|should|would|to)\s*(?:i|we)?\s*"
@@ -145,8 +141,9 @@ def _refine(question: str, base: Analysis, chat: Callable[..., str]) -> Analysis
         kind = got.get("kind") if got.get("kind") in KINDS else base.kind
         if kind == "vague" and base.kind != "vague":
             kind = base.kind  # only the rules may call a request vague: the model widened it to questions with a specific topic, or none at all
-        topic = got.get("topic") if isinstance(got.get("topic"), str) and base.kind != "vague" else base.topic  # "fix it" has no topic, whatever the model echoes
-        return Analysis(" ".join(terms) or None, topic[:80], kind, terms)
+        # The lookups search with the topic, so it keeps the user's own words; the model's wording is added to them, never put in their place.
+        topic = base.topic if base.kind == "vague" or not isinstance(got.get("topic"), str) else " ".join(dict.fromkeys(f"{base.topic} {got['topic'][:80]}".split()))
+        return Analysis(" ".join(terms) or None, topic, kind, terms)
     except Exception as exc:  # malformed reply, outage, anything: the rules' answer stands
         log.warning("question analysis model failed (%s): using the rules", type(exc).__name__)
         return base

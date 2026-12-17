@@ -86,6 +86,7 @@ def test_graph_build_reads_its_secrets_from_the_scope_and_never_prints_them(monk
         return "s3cret-value"
     monkeypatch.setattr(job.assets, "_client", lambda: SimpleNamespace(dbutils=SimpleNamespace(secrets=SimpleNamespace(get=get))))
     monkeypatch.setattr(job.assets, "pull", lambda volume, name, local: False)
+    monkeypatch.setattr(job.assets, "pull_dir", lambda *a: 0)  # no model files on the volume
     monkeypatch.setenv("ATLASSIAN_EMAIL", "svc@example.com")  # already provided: kept, not fetched
     monkeypatch.setenv("ATLASSIAN_API_TOKEN", "")
     seen = {}
@@ -106,10 +107,15 @@ def test_graph_build_with_sources_scope_needs_no_config_and_bundle_wires_it(monk
     job = _job("build_graph")
     monkeypatch.setattr(job, "config_from_scope", lambda scope, work: tmp_path / "intelgraph.toml")
     monkeypatch.setattr(job.assets, "pull", lambda volume, name, local: False)
+    pulled = []
+    monkeypatch.setattr(job.assets, "pull_dir", lambda volume, name, local: pulled.append((name, local)) or 3)  # the app's model files
+    monkeypatch.delenv("KB_MODEL_CACHE", raising=False)
     ran = []
-    monkeypatch.setattr(subprocess, "run", lambda cmd: ran.append(cmd) or SimpleNamespace(returncode=1))
+    import os
+    monkeypatch.setattr(subprocess, "run", lambda cmd: ran.append((cmd, os.environ.get("KB_MODEL_CACHE"))) or SimpleNamespace(returncode=1))
     monkeypatch.setattr(sys, "argv", ["build_graph.py", "--sources-scope", "kb-sources", "--volume", "/Volumes/c/s/v"])
-    assert job.main() == 1 and str(tmp_path / "intelgraph.toml") in ran[0]
+    assert job.main() == 1 and str(tmp_path / "intelgraph.toml") in ran[0][0]
+    assert pulled[0][0] == "models" and ran[0][1] == str(pulled[0][1])  # the build embeds with the same model files the app loads
     # the bundle gives build_graph the sources scope and pre_embed the service scope; the app can start the job
     bundle = (ROOT / "deploy/databricks/databricks.yml").read_text()
     assert '"--sources-scope", "${var.sources_scope}"]' in bundle and '"--secret-scope", "${var.secret_scope}"]' in bundle

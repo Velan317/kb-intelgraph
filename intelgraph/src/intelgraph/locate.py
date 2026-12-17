@@ -103,37 +103,77 @@ _MEANING: dict[str, tuple] = {}
 _MEANING_LOCK = threading.Lock()
 
 
-def _near(store: Store, ts: list[str]) -> list[tuple[str, float]]:
-    """The visible nodes closest in meaning to the request: [(id, cosine)], best first. Empty unless the graph has vectors of
-    the model this process can run: then the lookup is word-only, exactly as before."""
+def _index(store: Store):
+    """(embedder, vector ids, unit matrix) of the graph's vectors, or None when it has none of the model this process can run."""
     stamp = store.get_meta("vec_stamp")
     if not stamp or store.get_meta("vec_model") != embed.MODEL or not (embedder := embed.meaning_embedder()):
-        return []
+        return None
     try:
         import numpy as np
     except ImportError:
-        return []
+        return None
     with _MEANING_LOCK:  # one matrix per graph file, shared by every connection and thread; loaded once per graph version
         cached = _MEANING.get(str(store.path))
         if not cached or cached[0] != stamp:
             rows = store.all_vectors()
             dim = int(store.get_meta("vec_dim") or 0)
             ok = [r for r in rows if len(r[1]) == dim * 4]
-            # ponytail: brute-force cosine over every vector; fine to tens of thousands. Beyond that, a vector index (sqlite-vec / HNSW).
+            # ponytail: brute-force cosine over every vector; fine to ~100k. Beyond that, a vector index (sqlite-vec / HNSW).
             cached = _MEANING[str(store.path)] = (stamp, [r[0] for r in ok], np.frombuffer(b"".join(r[1] for r in ok), dtype=np.float32).reshape(len(ok), dim))
-    _, ids, matrix = cached
-    if not ids:
-        return []
-    q = np.asarray(embedder([" ".join(ts)], query=True)[0], dtype=np.float32)
+    return (embedder, *cached[1:]) if cached[1] else None
+
+
+def _sims(store: Store, text: str):
+    """(vector ids, cosine of each to the text), or None."""
+    if not (got := _index(store)):
+        return None
+    import numpy as np
+    embedder, ids, matrix = got
+    q = np.asarray(embedder([text], query=True)[0], dtype=np.float32)
     if matrix.shape[1] != q.shape[0] or not (norm := float(np.linalg.norm(q))):
+        return None
+    return ids, matrix @ (q / norm)
+
+
+def _near(store: Store, ts: list[str]) -> list[tuple[str, float]]:
+    """The visible nodes closest in meaning to the request: [(id, cosine)], best first. Empty unless the graph has vectors of
+    the model this process can run: then the lookup is word-only, exactly as before. Titles and names only: body passages
+    (ids with "#") are for near_pages."""
+    if not (got := _sims(store, " ".join(ts))):
         return []
-    sims = matrix @ (q / norm)
+    ids, sims = got
     out = []
-    for i in np.argsort(-sims):
+    for i in (-sims).argsort():
         if sims[i] < MEANING_FLOOR or len(out) >= NEAREST:
             break
-        if query.allowed(store.node(ids[i])):  # a hidden node is dropped here, before it can seed anything
+        if "#" not in ids[i] and query.allowed(store.node(ids[i])):  # a hidden node is dropped here, before it can seed anything
             out.append((ids[i], float(sims[i])))
+    return out
+
+
+def near_pages(store: Store, text: str, n: int = 30) -> list[str]:
+    """Page ids (Confluence's) of the n pages closest in meaning to the text, best first, from the page title and body-passage
+    vectors the build stored; [] without them. A page scores its best vector plus the mean of its vectors (kb.local_models'
+    nearest_pages rule: the best alone misses a page worded unlike the question, the mean alone a detail deep in a long page).
+    No floor: the caller merges these by rank with the graph's own pick, and the re-ranker and evidence gate decide."""
+    if not text.strip() or not (got := _sims(store, text)):
+        return []
+    ids, sims = got
+    best: dict[str, float] = {}
+    total: dict[str, list] = defaultdict(lambda: [0.0, 0])
+    for i, sim in zip(ids, sims.tolist()):  # ponytail: a Python pass over the vectors; group them in _index if pages reach ~100k passages
+        if i.startswith("conf:"):
+            nid = embed.node_of(i)
+            best[nid] = max(best.get(nid, -1.0), sim)
+            total[nid][0] += sim
+            total[nid][1] += 1
+    out = []
+    for nid in sorted(best, key=lambda k: best[k] + total[k][0] / total[k][1], reverse=True):
+        node = store.node(nid)
+        if node and query.allowed(node):
+            out.append(str(node["attrs"].get("page_id") or nid.split(":", 1)[1]))
+            if len(out) >= n:
+                break
     return out
 
 

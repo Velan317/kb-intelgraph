@@ -3,6 +3,10 @@
   python eval/requests/score.py --reranker standin                 # word-overlap stand-in, no model: what CI uses on push
   python eval/requests/score.py --reranker local                   # the real local cross-encoder (loads a model)
   python eval/requests/score.py --reranker llm --answer            # hosted model re-ranks and writes + guards the answer
+  ... --embed local                                                # real bge-small embeddings, graph index and question time
+
+Pages are served through the production path: the graph's candidate search (built from the same pages) fused with a keyword
+search standing in for CQL, fetched by id. fetch_recall: an expected page among the pages fetched before re-ranking.
 
 --root <repo> scores another checkout of this repository (its kb-service/src, intelgraph/src, orbit-notify, eval/orbit);
 the fixtures and this script always come from the checkout they live in. Exit 1 when any request is answered from a page of
@@ -44,16 +48,27 @@ def overlap_logits(query, passages):
     return [12.0 * sum(weight[w] for w in q & st) / total - 6.0 for st in stems]
 
 
-def build_graph(root: Path, pages: Path, out: Path, graph_python: str) -> None:
+def build_graph(root: Path, pages: Path, out: Path, graph_python: str, embed: bool = False) -> None:
     jira = root / "eval/orbit/jira.json"
     cmd = [graph_python, "-c", "import sys; from intelgraph.cli import main; sys.exit(main(sys.argv[1:]))", "--db", str(out), "build",
            "--repo", f"orbit-notify={root / 'orbit-notify'}", "--confluence-json", str(pages)]
     if jira.exists():
         cmd += ["--jira-json", str(jira), "--project-keys", "ORB"]
-    env = {**os.environ, "PYTHONPATH": str(root / "intelgraph/src")}
+    env = {**os.environ, "PYTHONPATH": str(root / "intelgraph/src"), **({"INTELGRAPH_EMBED": "local"} if embed else {})}
     done = subprocess.run(cmd, env=env, capture_output=True, text=True)
     if done.returncode or not out.exists():
         sys.exit(f"graph build failed: {done.stderr[-600:]}")
+    if embed and subprocess.run([graph_python, "-c", "import fastembed"], capture_output=True).returncode:
+        # The graph's Python has Graphify but no fastembed, so the build above wrote no meaning vectors (silently). Write them
+        # here with the same intelgraph code and model, as the build would (the deployed job installs intelgraph[embed]).
+        sys.path.insert(0, str(root / "intelgraph/src"))
+        os.environ["INTELGRAPH_EMBED"] = "local"
+        from intelgraph import embed as vectors
+        from intelgraph.store import Store
+        store = Store(out)
+        print("graph vectors:", vectors.build_vectors(store))
+        store.commit()
+        store.close()
 
 
 def clarifies(ask: dict) -> bool:
@@ -122,6 +137,7 @@ def main(argv=None) -> int:
     ap.add_argument("--only", help="comma list of request ids or kinds to run")
     ap.add_argument("--out", type=Path, default=Path(tempfile.gettempdir()) / "kb-requests-results.json", help="results file (default: the temp dir)")
     ap.add_argument("--graph-python", help="Python that has intelgraph's dependencies (graphify)")
+    ap.add_argument("--embed", choices=("hash", "local"), default="hash", help="local: bge-small for the graph index and the passages")
     args = ap.parse_args(argv)
     root = args.root.resolve()
     gp = args.graph_python
@@ -140,10 +156,10 @@ def main(argv=None) -> int:
     pages.write_text(json.dumps(json.loads((root / "eval/orbit/pages.json").read_text()) + json.loads((HERE / "pages_extra.json").read_text())))
     data = work / "data"
     data.mkdir()
-    build_graph(root, pages, data / "graph.db", gp)
+    build_graph(root, pages, data / "graph.db", gp, args.embed == "local")
 
     sys.path[:0] = [str(root / "kb-service/src"), str(root / "intelgraph/src")]
-    env = {"KB_DEMO_PAGES": str(pages), "KB_EMBEDDING_BACKEND": "hash", "KB_NONINTERACTIVE": "1", "KB_POLICY_PATH": str(root / "kb-service/data/zerotrust_policy.json"),
+    env = {"KB_DEMO_PAGES": str(pages), "KB_EMBEDDING_BACKEND": args.embed, "KB_NONINTERACTIVE": "1", "KB_POLICY_PATH": str(root / "kb-service/data/zerotrust_policy.json"),
            "KB_MODEL_CACHE": os.environ.get("KB_MODEL_CACHE", str(Path.home() / ".cache/kb-models"))}
     for k, v in env.items():
         os.environ[k] = v
@@ -180,24 +196,32 @@ def main(argv=None) -> int:
                 err, fails = f"{type(exc).__name__}: {str(exc)[:200]}", ["error"]
             ctx = read["context"] if read else ask.get("retrieval", {})
             final = ask.get("final") or {}
+            seen = set(ctx.get("seen", []))  # every page and graph item fetched, before re-ranking
             results.append({"id": r["id"], "kind": r["kind"], "expect": r["expect"], "request": r["request"], "pass": not fails, "fails": fails,
                             "status": ctx.get("status"), "sources": sorted({s["title"] for s in ctx.get("sources", [])}),
                             "relevance": {s["title"]: s.get("relevance") for s in ctx.get("sources", []) if s.get("relevance") is not None},
                             "answer_status": final.get("status"), "answer": final.get("answer"),
                             "detected_kind": ask.get("kind"), "outcome": ask.get("outcome"),
-                            "related": {k: len(v) for k, v in (ask.get("related") or {}).items()}, "error": err, "seconds": round(time.time() - t0, 1)})
+                            "related": {k: len(v) for k, v in (ask.get("related") or {}).items()}, "error": err, "seconds": round(time.time() - t0, 1),
+                            "fetched": bool(seen & set(r["pages"])) if r.get("pages") else None,
+                            "fetched_related": all(any(a.lower() in " ".join(seen).lower() for a in g) for g in r["related"]) if r.get("related") else None})
     total = len(results)
     passed = sum(r["pass"] for r in results)
     by_kind = {k: [sum(r["pass"] for r in results if r["kind"] == k), sum(r["kind"] == k for r in results)] for k in sorted({r["kind"] for r in results})}
     by_fail = Counter(f for r in results for f in r["fails"])
-    summary = {"mode": f"reranker={args.reranker}{' +answer' if args.answer else ''}", "root": root.name, "when": time.strftime("%Y-%m-%d %H:%M"),
+    recall = [r["fetched"] for r in results if r["fetched"] is not None]
+    recall_rel = [r["fetched_related"] for r in results if r["fetched_related"] is not None]
+    summary = {"mode": f"reranker={args.reranker}{' +answer' if args.answer else ''} embed={args.embed}", "root": root.name, "when": time.strftime("%Y-%m-%d %H:%M"),
                "total": total, "passed": passed, "pass_rate": round(passed / total, 3) if total else 0.0, "by_kind": by_kind,
-               "failures": dict(by_fail), "wrong_product": by_fail["wrong_product"]}
+               "failures": dict(by_fail), "wrong_product": by_fail["wrong_product"],
+               "fetch_recall": [sum(recall), len(recall)], "fetch_recall_related": [sum(recall_rel), len(recall_rel)]}
     args.out.write_text(json.dumps({"summary": summary, "results": results}, indent=1, ensure_ascii=False))
     for r in results:
         print(f"{r['id']} {'PASS' if r['pass'] else 'FAIL'} [{r['kind']:<12}] {r['request'][:58]:<58} {','.join(r['fails']) or '-'}"
               + (f"  <- {r['sources'][:2]}" if r["fails"] and r["sources"] else ""))
     print(f"\nresults: {args.out}\n{summary['mode']}: {passed}/{total} passed ({summary['pass_rate']:.0%}); wrong_product={summary['wrong_product']}")
+    print(f"fetch_recall (expected page among pages fetched, before re-ranking): {sum(recall)}/{len(recall)}; "
+          f"related items among graph items fetched: {sum(recall_rel)}/{len(recall_rel)}")
     print("by kind: " + ", ".join(f"{k} {a}/{b}" for k, (a, b) in by_kind.items()))
     print("failure types: " + (", ".join(f"{k} {v}" for k, v in by_fail.items()) or "none"))
     return 1 if summary["wrong_product"] or summary["pass_rate"] < args.min_pass else 0

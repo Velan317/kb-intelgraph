@@ -214,9 +214,10 @@ def test_a_dev_request_with_graph_hits_is_not_retried_and_the_analysis_is_asked_
         assert d["retrieval"]["status"] == "refused" and d["outcome"] == "existing_work_found" and d["related"]["code"]
         assert (Count.chat, Count.scores, Count.rewrite) == (1, 0, 0)  # analysis once; no hosted re-rank; no retry
         Count.chat = Count.rewrite = 0
-        # a request about a subject the graph and the pages know nothing of: retried, but the model reads it once
+        # a subject nothing here is called filters nothing: the search without it finds pages, so no retry and no question
         d = ask(c, "i want to add a retry feature to my zeta service", agentic=True)
-    assert len(d["passes"]) == 3 and Count.rewrite == 2 and Count.chat == 1
+    assert len(d["passes"]) == 1 and Count.rewrite == 0 and Count.chat == 2  # the analysis once, the answer once
+    assert d["retrieval"]["status"] == "ok" and not d.get("clarify")
 
 
 def test_an_item_must_match_the_topic_as_well_as_the_subject(make):

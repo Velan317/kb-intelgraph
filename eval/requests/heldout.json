@@ -575,6 +575,126 @@
    "request": "change it",
    "kind": "vague",
    "expect": "clarify"
+  },
+  {
+   "id": "H41",
+   "request": "in the ui i want to add a setting so push waits until the morning for quiet hours",
+   "kind": "dev_request",
+   "expect": "answer",
+   "pages": [
+    "Quiet Hours"
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ],
+   "related": [
+    [
+     "orbit/quiet_hours.py"
+    ]
+   ]
+  },
+  {
+   "id": "H42",
+   "request": "i want to show how many times a message is retried in my dashboard so ops can see it",
+   "kind": "dev_request",
+   "expect": "answer",
+   "pages": [
+    "Delivery Retry Policy"
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ],
+   "related": [
+    [
+     "orbit/retry.py"
+    ]
+   ]
+  },
+  {
+   "id": "H43",
+   "request": "i want to attach a rule to my admin page so we can raise a tenants rate limit when a big customer asks for it",
+   "kind": "dev_request",
+   "expect": "answer",
+   "pages": [
+    "Tenant Rate Limiting"
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ],
+   "related": [
+    [
+     "orbit/ratelimit.py"
+    ]
+   ]
+  },
+  {
+   "id": "H44",
+   "request": "for my current setup i want to reject provider callbacks that were replayed late, so the signature check also looks at the timestamp",
+   "kind": "dev_request",
+   "expect": "answer",
+   "pages": [
+    "Provider Webhook Signature Verification"
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ],
+   "related": [
+    [
+     "orbit/webhooks.py"
+    ]
+   ]
+  },
+  {
+   "id": "H45",
+   "request": "i want to add a cleanup feature in the settings screen to purge delivery records older than 90 days",
+   "kind": "dev_request",
+   "expect": "answer",
+   "pages": [
+    "Data Retention for Delivery Records"
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ],
+   "related": [
+    [
+     "orbit/retention.py"
+    ]
+   ]
+  },
+  {
+   "id": "H46",
+   "request": "we need a screen in my console to render a message template and show which variables are missing",
+   "kind": "dev_request",
+   "expect": "answer",
+   "pages": [
+    "Message Template Rendering"
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ],
+   "related": [
+    [
+     "orbit/templates.py"
+    ]
+   ]
   }
  ]
 }

@@ -1,0 +1,554 @@
+{
+ "note": "Tester wording (fictional, Orbit Notify sample): synonyms of the feature word, long sentences with purpose clauses, 'in the ui / admin screen / frontend', 'for my existing codebase / current setup', ordinary nouns like 'my ppt and md files', typos; P01-P15 are the 2026-12 audit probe, P16-P30 added with them. Written from the tester descriptions before any run of the rebuilt code; not tuned on. 'product:X' in must_not_pages = every page of product X.",
+ "products": {
+  "Lumen Scan": [
+   "Lumen Scan: Image and File Upload Design",
+   "Lumen Scan: Batch Upload Limits and Storage"
+  ],
+  "Stockroom": [
+   "Add Supplier Feature",
+   "Add User Feature",
+   "Add Asset Model Feature",
+   "Stockroom: Low-Stock Alerts and Notifications"
+  ],
+  "Tally Expenses": [
+   "Tally Expenses: Receipt Handling"
+  ],
+  "Pactline": [
+   "Pactline: Contract Templates"
+  ]
+ },
+ "requests": [
+  {
+   "id": "P01",
+   "request": "add retry feature for my existing codebase",
+   "kind": "dev_request",
+   "expect": "answer",
+   "pages": [
+    "Delivery Retry Policy"
+   ],
+   "related": [
+    [
+     "orbit/retry.py"
+    ]
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "P02",
+   "request": "add redelivery feature for my existing codebase",
+   "kind": "dev_request",
+   "expect": "answer",
+   "pages": [
+    "Delivery Retry Policy"
+   ],
+   "related": [
+    [
+     "orbit/retry.py"
+    ]
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "P03",
+   "request": "i want to add a retry feature to my existing codebase so that failed messages are sent again later",
+   "kind": "dev_request",
+   "expect": "answer",
+   "pages": [
+    "Delivery Retry Policy"
+   ],
+   "related": [
+    [
+     "orbit/retry.py"
+    ]
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "P04",
+   "request": "add a retry option in the UI for my existing codebase",
+   "kind": "dev_request",
+   "expect": "answer",
+   "pages": [
+    "Delivery Retry Policy"
+   ],
+   "related": [
+    [
+     "orbit/retry.py"
+    ]
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "P05",
+   "request": "add retry feature for my sms and email messages",
+   "kind": "dev_request",
+   "expect": "answer",
+   "pages": [
+    "Delivery Retry Policy"
+   ],
+   "related": [
+    [
+     "orbit/retry.py"
+    ]
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "P06",
+   "request": "add rate limit feature for my existing codebase",
+   "kind": "dev_request",
+   "expect": "answer",
+   "pages": [
+    "Tenant Rate Limiting",
+    "ADR-003: Token Bucket for Rate Limiting"
+   ],
+   "related": [
+    [
+     "orbit/ratelimit.py"
+    ]
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "P07",
+   "request": "add throttling feature for my existing codebase",
+   "kind": "dev_request",
+   "expect": "answer",
+   "pages": [
+    "Tenant Rate Limiting",
+    "ADR-003: Token Bucket for Rate Limiting"
+   ],
+   "related": [
+    [
+     "orbit/ratelimit.py"
+    ]
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "P08",
+   "request": "i want to add a rate limit to my existing codebase so that one tenant cannot flood the provider",
+   "kind": "dev_request",
+   "expect": "answer",
+   "pages": [
+    "Tenant Rate Limiting",
+    "ADR-003: Token Bucket for Rate Limiting"
+   ],
+   "related": [
+    [
+     "orbit/ratelimit.py"
+    ]
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "P09",
+   "request": "add rate limit settings in the admin screen",
+   "kind": "dev_request",
+   "expect": "answer",
+   "pages": [
+    "Tenant Rate Limiting",
+    "ADR-003: Token Bucket for Rate Limiting"
+   ],
+   "related": [
+    [
+     "orbit/ratelimit.py"
+    ]
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "P10",
+   "request": "add quiet hours feature for my existing codebase",
+   "kind": "dev_request",
+   "expect": "answer",
+   "pages": [
+    "Quiet Hours"
+   ],
+   "related": [
+    [
+     "orbit/quiet_hours.py"
+    ]
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "P11",
+   "request": "add do not disturb feature for my existing codebase",
+   "kind": "dev_request",
+   "expect": "answer",
+   "pages": [
+    "Quiet Hours"
+   ],
+   "related": [
+    [
+     "orbit/quiet_hours.py"
+    ]
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "P12",
+   "request": "add quiet hours for my sms and push notifications",
+   "kind": "dev_request",
+   "expect": "answer",
+   "pages": [
+    "Quiet Hours"
+   ],
+   "related": [
+    [
+     "orbit/quiet_hours.py"
+    ]
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "P13",
+   "request": "add template feature for my existing codebase",
+   "kind": "dev_request",
+   "expect": "answer",
+   "pages": [
+    "Message Template Rendering"
+   ],
+   "related": [
+    [
+     "orbit/templates.py"
+    ]
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "P14",
+   "request": "add message layout feature for my existing codebase",
+   "kind": "dev_request",
+   "expect": "answer",
+   "pages": [
+    "Message Template Rendering"
+   ],
+   "related": [
+    [
+     "orbit/templates.py"
+    ]
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "P15",
+   "request": "i want to add templates in the UI so that admins can edit message text",
+   "kind": "dev_request",
+   "expect": "answer",
+   "pages": [
+    "Message Template Rendering"
+   ],
+   "related": [
+    [
+     "orbit/templates.py"
+    ]
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "P16",
+   "request": "where is the code that holds back pushes at night in the frontend",
+   "kind": "locate",
+   "expect": "answer",
+   "pages": [
+    "Quiet Hours"
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ],
+   "related": [
+    [
+     "orbit/quiet_hours.py"
+    ]
+   ]
+  },
+  {
+   "id": "P17",
+   "request": "what happens to a message that keeps failing, i have to explain it in my ppt and md files",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Delivery Retry Policy",
+    "Runbook: Dead-Letter Queue Alerts"
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "P18",
+   "request": "in the admin screen i want to show which provider callbacks were rejected because the signature was wrong",
+   "kind": "dev_request",
+   "expect": "answer",
+   "pages": [
+    "Provider Webhook Signature Verification"
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ],
+   "related": [
+    [
+     "orbit/webhooks.py"
+    ]
+   ]
+  },
+  {
+   "id": "P19",
+   "request": "add a feature to stop sending the same notification twice when the client resends the request",
+   "kind": "dev_request",
+   "expect": "answer",
+   "pages": [
+    "Release Notes 1.4"
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ],
+   "related": [
+    [
+     "orbit/dispatcher.py"
+    ]
+   ]
+  },
+  {
+   "id": "P20",
+   "request": "how many atempts before a mesage is given up on",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Delivery Retry Policy"
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "P21",
+   "request": "whats the throtle limit per tenent for sms",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Tenant Rate Limiting"
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "P22",
+   "request": "for my current setup i want urgent messages nobody acknowledged to go to the on-call person",
+   "kind": "dev_request",
+   "expect": "answer",
+   "pages": [
+    "Escalation of Unacknowledged Urgent Messages (generated from code)",
+    "Escalation Policy v2 FINAL (copy) (2)",
+    "escalation stuff (OLD?? check w/ platform lead)",
+    "Notes 12/03 sync"
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ],
+   "related": [
+    [
+     "orbit/escalation.py"
+    ]
+   ]
+  },
+  {
+   "id": "P23",
+   "request": "how long are delivery records retained before the nightly cleanup deletes them",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "Data Retention for Delivery Records"
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "P24",
+   "request": "add a cleanup job for old message bodies in my existing codebase",
+   "kind": "dev_request",
+   "expect": "answer",
+   "pages": [
+    "Data Retention for Delivery Records"
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ],
+   "related": [
+    [
+     "orbit/retention.py"
+    ]
+   ]
+  },
+  {
+   "id": "P25",
+   "request": "why did we pick a token bucket instead of counting per minute, i need it for my md notes",
+   "kind": "doc_question",
+   "expect": "answer",
+   "pages": [
+    "ADR-003: Token Bucket for Rate Limiting"
+   ],
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "P26",
+   "request": "add a pdf attachment upload feature to my existing codebase",
+   "kind": "dev_request",
+   "expect": "refuse",
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "P27",
+   "request": "add a whatsapp channel to my existing codebase so messages can go out on whatsapp too",
+   "kind": "dev_request",
+   "expect": "refuse",
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "P28",
+   "request": "for my current setup add a voice call fallback when an sms cannot be delivered",
+   "kind": "dev_request",
+   "expect": "refuse",
+   "must_not_pages": [
+    "product:Lumen Scan",
+    "product:Stockroom",
+    "product:Tally Expenses",
+    "product:Pactline"
+   ]
+  },
+  {
+   "id": "P29",
+   "request": "make it better",
+   "kind": "vague",
+   "expect": "clarify"
+  },
+  {
+   "id": "P30",
+   "request": "can you help with my ppt and md files",
+   "kind": "vague",
+   "expect": "clarify"
+  }
+ ]
+}

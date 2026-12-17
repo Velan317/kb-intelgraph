@@ -107,15 +107,20 @@ def test_dev_request_without_a_page_lists_existing_work(make):
 
 def test_dev_request_with_nothing_found(make, tmp_path):
     from intelgraph.store import Store
+    s = Store(tmp_path / "graph.db")
+    s.add_node("repo:zed", "repo", "zed", acl="code:zed", path="/z")
+    s.commit()
+    s.close()
+    # nothing here is called orbit notify, so it filters nothing: the page the search finds is shown, with no question
     with make([OTHER], graph=False) as c:
-        s = Store(tmp_path / "graph.db")
-        s.add_node("repo:zed", "repo", "zed", acl="code:zed", path="/z")
-        s.commit()
-        s.close()
         d, _ = ask(c, DEV)
-    # nothing is found, and nothing in this graph is called orbit notify: the reply asks which system, offering the one it holds
+    assert not d.get("clarify") and not d["subject"] and [x["title"] for x in d["retrieval"]["sources"]] == ["Lumen Scan design"]
+    # nothing found either: the reply asks which system, offering the one it holds
+    with make([], graph=False) as c:
+        d, _ = ask(c, DEV)
     assert d["outcome"] == "needs_clarification" and [c["subject"] for c in d["clarify"]["choices"]] == ["zed"]
-    assert d["nothing"] == "Nothing in the code or its history matches upload feature for orbit notify"
+    assert d["clarify"]["question"] == "Nothing here is called orbit notify. Which system do you mean?"
+    assert d["nothing"] == "Nothing in the code or its history matches upload feature orbit notify"  # the subject's words stay in the lookup
     assert d["doc_line"] and not d.get("touches")
 
 
@@ -293,13 +298,38 @@ def test_a_request_with_no_topic_is_asked_back_even_when_pages_pass(make, monkey
     assert d["kind"] == "vague" and d["outcome"] == "needs_clarification" and d["final"] is None
 
 
-def test_a_subject_that_names_nothing_is_dropped_only_when_it_points_at_ones_own_system(make):
+def test_a_subject_that_names_nothing_filters_nothing(make):
     """Seen on a real site: "i want to add pdf upload featurefor my exisitng code base" set every file aside as not about "exisitng code base"."""
     with make([OTHER]) as c:
         d, _ = ask(c, "i want to add an upload feature for my exisitng code base")
         assert not d["subject"] and d["related"]["code"], d  # the request stands without it: the upload code is found
-        d, _ = ask(c, "i want to add a retry feature to zeta billing")  # a product name the knowledge base does not hold: still its subject
-        assert d["subject"] == "zeta billing" and d["outcome"] == "needs_clarification"  # nothing found: asked which system, not left at "nothing"
-        assert "zeta billing" in d["clarify"]["question"] and "orbit-notify" in [c["subject"] for c in d["clarify"]["choices"]]
+        d, _ = ask(c, "i want to add a retry feature to zeta billing")  # a product name nothing here holds: the page found is shown, no question
+        assert not d["subject"] and not d.get("clarify") and d["retrieval"]["status"] == "ok"
+    with make([]) as c:
+        d, _ = ask(c, "i want to add a retry feature to zeta billing")  # and nothing found: asked which system, not left at "nothing"
+        assert d["outcome"] == "needs_clarification" and d["clarify"]["question"] == "Nothing here is called zeta billing. Which system do you mean?"
+        assert "orbit-notify" in [c["subject"] for c in d["clarify"]["choices"]]
         d, _ = ask(c, DEV)
         assert d["subject"] == "orbit notify"
+
+
+@pytest.mark.parametrize("q", ["i want to add an upload feature to my ppt", "i want to add an upload feature in the ui"])
+def test_an_ordinary_noun_as_subject_hides_nothing(make, q):
+    with make([OTHER, MINE]) as c:
+        d, _ = ask(c, q)
+    assert not d["subject"] and d["related"]["code"] and d["retrieval"]["status"] == "ok"  # the rules called it a subject; it names nothing
+
+
+def test_an_ordinary_noun_from_the_model_hides_nothing(make, monkeypatch):
+    with make([MINE], llm=True) as c:
+        real = generation.chat
+        monkeypatch.setattr(generation, "chat", lambda system, user, max_tokens=400: '{"subject": "UI", "topic": "attachments", "kind": "doc_question"}'
+                            if system.startswith("You read one request") else real(system, user, max_tokens))
+        d, _ = ask(c, "how big can an upload be in the UI")
+    assert not d["subject"] and [x["title"] for x in d["retrieval"]["sources"]] == ["Orbit Notify attachments"]
+
+
+def test_a_real_product_name_still_filters(make):
+    with make([OTHER, MINE]) as c:
+        d, _ = ask(c, DEV)  # orbit-notify is a repository in the graph
+    assert d["subject"] == "orbit notify" and "Lumen Scan design" not in [x["title"] for x in d["retrieval"]["sources"]]

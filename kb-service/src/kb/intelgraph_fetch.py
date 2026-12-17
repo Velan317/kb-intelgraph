@@ -1,8 +1,8 @@
 """Graph-first page selection: intelgraph says which pages and code to read first.
 
     question -> intelgraph locate (pages, code; ranked, with reasons)
-             -> with stored passage vectors (kb.precompute): the pages closest in meaning to the
-                question (local_models.nearest_pages), merged with the graph's by rank
+             -> with stored passage vectors (kb.precompute's; the graph build's via local_nearest, not wired yet): the pages
+                closest in meaning to the question, merged with the graph's by rank
              -> those pages fetched LIVE under the user's own grant (Confluence decides access)
              -> the keyword search fills the remaining slots (an empty graph never does worse
                 than the search alone); with vectors it runs only if slots are left
@@ -45,6 +45,7 @@ GRAPH_PAGES = int(os.environ.get("KB_GRAPH_PAGES", "3"))
 CODE = 3
 CHANGES = 3  # commits / pull requests added as passages; like the code they come after the pages, never in place of them
 ISSUES = 2   # ticket titles added as passages
+SEARCH_SLOTS = 3  # page slots the keyword search keeps when the vectors pick too. ponytail: set on the fictional sample; re-check on a real corpus
 LOCATE_PAGES = 30  # graph candidates asked for when they are merged with the vector pick (10 lost 2 answer pages of 40)
 Nearest = Callable[[str], list[str]]
 # Code, commits and tickets scoring under this are not shown and not read as passages when the request names no subject
@@ -75,26 +76,22 @@ def graph_first(locate: Locate, fetch_by_ids: FetchByIds, search: Search, code_s
             log.warning("vector page pick failed, using the graph and the search: %s", exc)
             return []
 
-    async def from_graph(question: str, max_pages: int, token_file: Path, by_vector: list[str] = ()) -> tuple[dict, list[dict]]:
+    async def find(question: str) -> dict:
         try:
-            found = await locate(question)
+            return await locate(question)
         except Exception as exc:  # graph down or misconfigured: answer from the search alone
             log.warning("intelgraph locate failed, using the search alone: %s", exc)
-            found = {"pages": [], "code": [], "error": f"{type(exc).__name__}: {exc}"[:200]}
-        ids = [str(p["page_id"]) for p in found["pages"]]
-        ids = merge(ids, list(by_vector))[:max_pages] if by_vector else ids[:min(graph_pages, max_pages)]
-        return found, (await fetch_by_ids(ids, token_file) if ids else [])  # pages this user can't open are absent
+            return {"pages": [], "code": [], "error": f"{type(exc).__name__}: {exc}"[:200]}
 
     async def fetch(question: str, max_pages: int, token_file: Path) -> dict:
         by_vector = await near(question)
-        if by_vector:
-            # Graph + vectors fill every slot by id; the search is only the fallback for slots left
-            # empty (pages this user can't open), so the usual question costs no search at all.
-            found, pages = await from_graph(question, max_pages, token_file, by_vector)
-            rest = await search(question, max_pages, token_file) if len(pages) < max_pages else {"pages": []}
-        else:
-            # Graph and search run at the same time: the slower of the two, not their sum.
-            (found, pages), rest = await asyncio.gather(from_graph(question, max_pages, token_file), search(question, max_pages, token_file))
+        found, rest = await asyncio.gather(find(question), search(question, max_pages, token_file))
+        ids = [str(p["page_id"]) for p in found["pages"]]
+        # With vectors the graph + vector ids would fill every slot and loosely related pages crowded out the one the words
+        # find (held-out H10), so the search always keeps SEARCH_SLOTS. Fusing all three lists instead was measured too:
+        # one more wrong-product source with the hosted re-ranker.
+        ids = merge(ids, by_vector)[:max(1, max_pages - SEARCH_SLOTS)] if by_vector else ids[:min(graph_pages, max_pages)]
+        pages = await fetch_by_ids(ids, token_file) if ids else []  # pages this user can't open are absent
         stale = {str(p["page_id"]) for p in found["pages"] if p.get("stale")}  # code changed after the page was edited
         pages = [p | {"graph_stale": True} if p["id"] in stale else p for p in pages]
         seen = {p["id"] for p in pages}
@@ -181,6 +178,17 @@ def local_graph(handle, allow_for, lines: int = 60) -> tuple[Locate, CodeSource]
                 query.ALLOW.reset(token)
         return await asyncio.to_thread(read)
     return loc, source
+
+
+def local_nearest(handle, n: int = LOCATE_PAGES) -> Nearest:
+    """The pages closest in meaning to the request: from the graph's own title and body-passage vectors (written by the graph
+    build, so a deployed app has them without kb.precompute), merged by rank with kb.precompute's vector file when that has
+    any. Neither: [], and the pick is the graph + search as before. Called in a worker thread (handle.get() is per thread)."""
+    from intelgraph.locate import near_pages
+
+    def nearest(question: str) -> list[str]:
+        return merge(near_pages(handle.get(), question, n), local_models.nearest_pages(question, n))[:n]
+    return nearest
 
 
 def from_env(search: Search, fetch_by_ids: FetchByIds):

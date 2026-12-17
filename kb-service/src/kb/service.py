@@ -141,17 +141,19 @@ def _demo_pages(path: str):
 def _fetch(graph: Path, allow_for=lambda store: None, store=None):
     from kb import shared_read
     from kb.confluence_connector import fetch_by_ids, fetch_pages
+    from kb import intelgraph_fetch
     from kb.intelgraph_fetch import graph_first, local_graph
 
     async def search(q: str, n: int, tok: Path) -> dict:
         return await fetch_pages(q, max_pages=n, token_file=tok)
-    nearest = {}
     if os.environ.get("KB_DEMO_PAGES"):  # off unless set; the console shows a banner while it is on
         if os.environ.get("DATABRICKS_APP_NAME"):  # fixture pages would answer the signed agent API too
             raise RuntimeError("KB_DEMO_PAGES is for the local demo only: unset it in a deployed app")
         fetch_by_ids, search = _demo_pages(os.environ["KB_DEMO_PAGES"])
-        nearest = {"nearest": lambda q: []}  # no stored vectors in the demo: the graph and the word overlap pick
     handle = GraphHandle(graph)
+    # Pages by meaning, from the body vectors the graph build writes: always on, for the demo too. No vectors: [] and the
+    # pick is graph + search as before. The search keeps its own slots in graph_first (SEARCH_SLOTS).
+    nearest = {"nearest": intelgraph_fetch.local_nearest(handle)}
 
     loc, code_source = local_graph(handle, allow_for)  # pages, code, commits and tickets; the visibility rule applies to the last three
     first = graph_first(loc, fetch_by_ids, search, code_source, **nearest)
@@ -169,6 +171,22 @@ def _fetch(graph: Path, allow_for=lambda store: None, store=None):
                 log.warning("shared read failed, asking for sign-in instead: %s", type(exc).__name__)
         return await (first if graph.exists() else search)(q, n, tok)
     return fetch
+
+
+def _meaning(graph: Path) -> dict:
+    """Is search by meaning really on for the graph: body-passage vectors stored, of the model this app runs, and that model
+    loadable here? False: pages are picked by their words (and titles' meaning) only; the reason says what to fix."""
+    if not graph.exists():
+        return {"graph_meaning": False, "graph_vectors": 0, "graph_meaning_problem": "no graph"}
+    from intelgraph import embed
+    g = GraphHandle(graph).get()
+    rows = g.db.execute("SELECT count(*) FROM vectors").fetchone()[0]
+    body = g.db.execute("SELECT count(*) FROM vectors WHERE id LIKE '%#%'").fetchone()[0]
+    problem = ("the graph has no page-body vectors (build it with INTELGRAPH_EMBED=local, the model in KB_MODEL_CACHE and index_body on)" if not body else
+               f"the graph's vectors are of {g.get_meta('vec_model')!r}, this app runs {embed.MODEL!r}" if g.get_meta("vec_model") != embed.MODEL else
+               f"the model {embed.MODEL} is not loadable here (KB_EMBEDDING_BACKEND=local and the model in KB_MODEL_CACHE)"
+               if not embed.meaning_embedder() else "")
+    return {"graph_meaning": not problem, "graph_vectors": rows, **({"graph_meaning_problem": problem} if problem else {})}
 
 
 def _sync_assets(cfg: Config) -> dict:
@@ -338,9 +356,7 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
             failed = []
         return {"status": "ok", "malware_scanner": "clamav" if _clamscan_path() else "heuristic (ClamAV unavailable)",
                 "embedding": os.environ.get("KB_EMBEDDING_BACKEND", "hash"), "graph": graph.exists(),
-                # False: the graph was built without meaning vectors, so code, commits and tickets are found by exact words only
-                "graph_meaning": bool(graph.exists() and GraphHandle(graph).get().get_meta("vec_stamp")),
-                "vectors": Path(os.environ["KB_VECTOR_DB"]).exists(), "agents": len(set(cfg.principals.values())),
+                **_meaning(graph), "vectors": Path(os.environ["KB_VECTOR_DB"]).exists(), "agents": len(set(cfg.principals.values())),
                 "agentic": bool(os.environ.get("KB_LLM")), "reranker": os.environ.get("KB_RERANKER") or "local",
                 "assets_synced": synced, "shared_read": app.state.shared_read(),
                 "graph_sources_failed": failed, "audit_signed": audit_signed}

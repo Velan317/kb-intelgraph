@@ -46,15 +46,47 @@ def graph(tmp_path):
 def test_build_writes_vectors_and_metadata(tmp_path):
     s = graph(tmp_path)
     r = embed.build_vectors(s, fake)
-    assert r == {"model": embed.MODEL, "embedded": 7, "kept": 0, "removed": 0, "total": 7}  # stub is not embedded
-    assert len(s.vector_hashes()) == 7 and s.get_meta("vec_model") == embed.MODEL and s.get_meta("vec_dim") == str(len(CONCEPTS))
+    assert r == {"model": embed.MODEL, "embedded": 8, "kept": 0, "removed": 0, "total": 8}  # stub is not embedded; conf:1 body is one more
+    assert len(s.vector_hashes()) == 8 and s.get_meta("vec_model") == embed.MODEL and s.get_meta("vec_dim") == str(len(CONCEPTS))
     assert "function ingest attachment" in SEEN and not any("SECRETBODY" in t for t in SEEN if "files sent" not in t)
 
 
-def test_titles_only_nothing_but_title_or_first_body_line_is_embedded(tmp_path):
-    embed.build_vectors(graph(tmp_path), fake)
-    assert not any("BODYSECRET" in t for t in SEEN)
+def test_titles_keep_their_own_vector_and_a_stored_body_gets_passage_vectors(tmp_path):
+    s = graph(tmp_path)
+    embed.build_vectors(s, fake)
     assert "Zebra stripes" in SEEN and "Knowledge: read files sent with a conversation. SECRETBODY" in SEEN
+    assert "BODYSECRET upload" in SEEN and {"conf:1", "conf:1#1"} <= set(s.vector_hashes())  # the graph stores conf:1's body
+    assert not [i for i in s.vector_hashes() if i.startswith(("git:", "code:")) and "#" in i]  # only pages and tickets get passages
+
+
+def test_page_body_is_embedded_in_passages_only_when_the_graph_stores_it(tmp_path):
+    from intelgraph import confluence
+    body = "".join(f"<p>Paragraph {i} about redelivery of failed messages, {'x' * 300}.</p>" for i in range(8))
+    page = [{"id": "7", "title": "Delivery Retry Policy", "spaceKey": "ORB", "body": {"storage": {"value": body}}}]
+    s = Store(tmp_path / "g.db")
+    confluence.load(s, page, index_body=True)
+    embed.build_vectors(s, fake)
+    ids = set(s.vector_hashes())
+    assert {"conf:7", "conf:7#1", "conf:7#2"} <= ids and any("Paragraph 7" in t for t in SEEN)
+    assert all(len(t) <= embed.PASSAGE for t in SEEN)
+    SEEN.clear()
+    t = Store(tmp_path / "t.db")
+    confluence.load(t, page, index_body=False)  # data residency: no body at rest, so none embedded
+    embed.build_vectors(t, fake)
+    assert set(t.vector_hashes()) == {"conf:7"} and SEEN == ["Delivery Retry Policy"]
+
+
+def test_changed_page_reembeds_only_its_changed_passages_and_delete_takes_them(tmp_path):
+    s = Store(tmp_path / "g.db")
+    lines = [f"line {i} " + "y" * 300 for i in range(6)]
+    s.add_node("conf:9", "page", "Long page", text="\n".join(["Long page"] + lines), acl="confluence:X", page_id="9")
+    embed.build_vectors(s, fake)
+    SEEN.clear()
+    s.add_node("conf:9", "page", "Long page", text="\n".join(["Long page"] + lines[:5] + ["line 5 changed"]), acl="confluence:X", page_id="9")
+    r = embed.build_vectors(s, fake)
+    assert r["embedded"] == 1 and SEEN == ["\n".join(lines[3:5] + ["line 5 changed"])]
+    s.delete_node("conf:9")
+    assert s.vector_hashes() == {}
 
 
 def test_incremental_embeds_only_changed_and_drops_deleted(tmp_path):
@@ -66,7 +98,7 @@ def test_incremental_embeds_only_changed_and_drops_deleted(tmp_path):
     s.add_node("git:r:bbb", "commit", "Fix the typo again", text="Fix the typo again", acl="code:r", repo="r")
     s.delete_node("code:r:retry")
     r = embed.build_vectors(s, fake)
-    assert (r["embedded"], r["removed"], r["kept"]) == (1, 1, 5) and SEEN == ["Fix the typo again"]
+    assert (r["embedded"], r["removed"], r["kept"]) == (1, 0, 6) and SEEN  # delete_node took its vector with it == ["Fix the typo again"]
     assert "code:r:retry" not in s.vector_hashes() and s.get_meta("vec_stamp") != stamp
 
 
@@ -128,3 +160,22 @@ def test_matrix_loaded_once_and_reloaded_when_graph_version_changes(tmp_path, mo
     s.add_node("code:r:new", "function", "send_file()", text="send_file()", acl="code:r", repo="r", source_file="n.py", line=1)
     embed.build_vectors(s, fake)
     assert "code:r:new" in {x["id"] for x in locate(s, "upload")["code"]} and len(loads) == 2
+
+
+def test_near_pages_finds_a_page_by_its_body_alone_and_locate_is_unchanged(tmp_path):
+    from intelgraph.locate import near_pages
+    s = graph(tmp_path)
+    s.add_node("conf:2", "page", "Gamma notes", text="Gamma notes\nInvoice handling.", acl="confluence:OPEN", page_id="2")
+    s.add_node("conf:3", "page", "Beta notes", text="Beta notes\nNothing else.", acl="confluence:OPEN", page_id="3")
+    s.commit()
+    before = locate(s, "how is a payment made")
+    embed.build_vectors(s, fake)
+    assert near_pages(s, "how is a payment made")[0] == "2"  # no word of the title; the synonym is in its body only
+    assert "conf:2" not in {p["id"] for p in locate(s, "how is a payment made")["pages"]}  # locate reads titles only, as before
+    assert near_pages(s, "") == [] and before["pages"] == []
+    s.add_node("conf:2", "page", "Gamma notes", text="Gamma notes\nInvoice handling.", acl="confluence:HIDDEN", page_id="2")
+    token = query.ALLOW.set(("confluence:OPEN",))
+    try:
+        assert "2" not in near_pages(s, "how is a payment made")  # under an access list, a page outside it is not offered
+    finally:
+        query.ALLOW.reset(token)

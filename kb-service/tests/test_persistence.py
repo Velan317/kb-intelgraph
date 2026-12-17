@@ -30,6 +30,7 @@ def _fake_volume(monkeypatch, vol: Path):
         shutil.copyfile(vol / name, local)
         return True
     monkeypatch.setattr(assets, "pull", pull)
+    monkeypatch.setattr(assets, "pull_dir", lambda volume, name, local: 0)  # no model files on this volume
     monkeypatch.setattr(assets, "push", lambda local, volume, name: shutil.copyfile(local, vol / name))
 
 
