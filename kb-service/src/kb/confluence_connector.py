@@ -103,6 +103,16 @@ def _site(resources: list[dict], scope) -> dict | None:
     return next((r for r in resources if scope and scope[0] and str(r.get("url", "")).rstrip("/").lower() == scope[0]), None)
 
 
+def _hit(h: dict) -> dict:
+    """A search hit in the shape the rest reads (content.id/title/space/_links, resultGlobalContainer). Atlassian's search
+    now returns it flat (id, title, url, spaceKey, spaceName); the older nested shape passes through. Seen live 2026-12-23."""
+    if "content" in h:
+        return h
+    return h | {"content": {"id": str(h["id"]), "title": h.get("title", ""), "space": {"key": h.get("spaceKey")},
+                            "_links": {"webui": h.get("url", "")}},
+                "resultGlobalContainer": {"title": h.get("spaceName", ""), "displayUrl": f"/spaces/{h.get('spaceKey', '')}"}}
+
+
 def _space_key(hit: dict) -> str | None:
     """A search hit's space key: content.space.key, else the container's /spaces/<KEY> address; None when neither says."""
     key = ((hit.get("content") or {}).get("space") or {}).get("key")
@@ -232,6 +242,7 @@ async def _fetch_pages_once(requirement: str, max_pages: int, token_file: Path, 
                 if scope is not False:
                     cql = "space in (" + ",".join(f'"{k}"' for k in sorted(scope[1])) + f") AND {cql}"  # keys validated by Settings
                 got = _payload(await session.call_tool("searchConfluence", {"cloudId": cloud_id, "cql": cql, "limit": limit}))
+                got["data"]["results"] = [_hit(h) for h in got["data"]["results"]]
                 if scope is not False:
                     got["data"]["results"] = [h for h in got["data"]["results"] if _space_key(h) in scope[1]]
                 return got
@@ -289,7 +300,7 @@ async def _fetch_by_ids_once(page_ids: list[str], token_file: Path, scope=False)
                 full = _payload(result)
                 data = full.get("data", full)
                 webui = (data.get("_links") or {}).get("webui", "")
-                out.append({"id": str(pid), "title": data.get("title", str(pid)), "url": site["url"] + "/wiki" + webui if webui else None,
+                out.append({"id": str(pid), "title": data.get("title", str(pid)), "url": site["url"] + "/wiki" + (webui or f"/pages/viewpage.action?pageId={pid}"),  # the read no longer returns a link
                             "match": "graph", "body": _extract_body(full), **_trust_facts(data)})
             return out
 
@@ -333,7 +344,8 @@ async def search_tickets(words: list[str], token_file: Path) -> tuple[list[dict]
             if site is None:
                 return [], NO_SITE
             result = await session.call_tool("searchJiraIssuesUsingJql", {
-                "cloudId": site["cloudId"], "jql": jql, "maxResults": TICKETS, "fields": ["summary", "description"]})
+                "cloudId": site["cloudId"], "jql": jql, "maxResults": TICKETS, "fields": ["summary", "description"],
+                "view": "full"})  # the default view drops the description (seen live 2026-12-23)
             if result.is_error:
                 return [], "ticket search refused for this person's sign-in; if it predates Jira access, sign in again to include Jira"
             got = _payload(result)

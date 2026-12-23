@@ -186,3 +186,14 @@ def test_live_searches_stay_on_the_settings_site_and_the_persons_allowed_spaces(
     pages, (tickets, _) = run(None, person=False)  # local open mode: as before (first site, no cap)
     assert {p["id"] for p in pages["pages"]} == {"1", "2"} and len(tickets) == 2
     assert all(a["cloudId"] == "other" for n, a in calls if "cloudId" in a) and "space in" not in json.dumps(calls)
+
+
+def test_a_flat_search_hit_reads_like_the_nested_one():
+    """Atlassian's search now returns hits flat (seen live 2026-12-23); the rest of the code reads content.* and the container."""
+    from kb import confluence_connector as cc
+    flat = {"id": 7, "title": "Retry", "url": "/spaces/ORB/pages/7/Retry", "spaceKey": "ORB", "spaceName": "Orbit"}
+    hit = cc._hit(flat)
+    assert hit["content"] == {"id": "7", "title": "Retry", "space": {"key": "ORB"}, "_links": {"webui": "/spaces/ORB/pages/7/Retry"}}
+    assert hit["resultGlobalContainer"]["title"] == "Orbit" and cc._space_key(hit) == "ORB"
+    nested = {"content": {"id": "7", "title": "Retry"}}
+    assert cc._hit(nested) is nested

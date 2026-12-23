@@ -169,7 +169,7 @@ async def opened_items(call, site: str, ids, jira: bool = True) -> set[str]:
         try:
             if prefix == "conf:":
                 d = (await call("searchConfluence", {"cloudId": cloud, "cql": f"id in ({','.join(part)})", "limit": len(part)}))["data"]
-                got = {str((h.get("content") or {}).get("id")) for h in d["results"]}
+                got = {str((h.get("content") or h).get("id")) for h in d["results"]}  # nested (older) or flat (seen live 2026-12-23) hits
             else:
                 d = await call("searchJiraIssuesUsingJql", {"cloudId": cloud, "jql": f"key in ({','.join(part)})",
                                                             "maxResults": len(part), "fields": ["summary"]})
