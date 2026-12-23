@@ -8,8 +8,13 @@ with a confidence and the evidence behind it).
 Two files: the graph (derived, rebuildable, safe to replace) and its state file
 (<graph>.state.db: reviewer verdicts, drafts awaiting approval, change history). Rebuilds and
 published graphs never touch the state file, so human work is never lost to a rebuild.
+
+Map only, by default: a node keeps its id, kind, title or name, path, links and attributes, never a page body, ticket
+description, commit/PR/review/chat body or code comment (see map_form). Readers fetch content live. Storing bodies is an
+explicit opt-in for a private local graph (Store(content=True) or INTELGRAPH_STORE_CONTENT=1), refused on Databricks.
 """
 import json
+import os
 import sqlite3
 from pathlib import Path
 
@@ -58,14 +63,35 @@ CREATE INDEX IF NOT EXISTS st.changes_at ON changes (at);
 FEEDBACK_COLS = ("src", "dst", "rel", "verdict", "by", "at", "note", "conf", "method", "mode")
 
 
+CONTENT_LABELS = ("review", "message", "rationale")  # kinds whose label is cut from the body (or a code comment), not a name
+
+
+def on_databricks() -> bool:
+    """Databricks job compute sets DATABRICKS_RUNTIME_VERSION; a Databricks App (and anything it starts) DATABRICKS_APP_NAME."""
+    return bool(os.environ.get("DATABRICKS_RUNTIME_VERSION") or os.environ.get("DATABRICKS_APP_NAME"))
+
+
+def map_form(kind: str, label: str, text: str, attrs: dict) -> tuple[str, str]:
+    """(label, text) as map data only. A kind whose label is a cut of its body gets a neutral label (kind and place); text
+    keeps only the lines that are the label or one of the node's attribute values (title, name, path, space name), so a
+    body never passes, whatever loader wrote it."""
+    if kind in CONTENT_LABELS:
+        where = attrs.get("source_file") or attrs.get("path") or attrs.get("channel") or ""
+        label = f"{kind} {where}:{attrs['line']}" if where and attrs.get("line") else f"{kind} {where}".strip()
+    keep = {label} | {v for v in attrs.values() if isinstance(v, str) and v}
+    return label, "\n".join(ln for ln in text.split("\n") if ln in keep)
+
+
 def state_path(db: Path) -> Path:
     db = Path(db)
     return db.with_name(db.stem + ".state.db")
 
 
 class Store:
-    def __init__(self, path: str | Path, state: str | Path | None = None):
+    def __init__(self, path: str | Path, state: str | Path | None = None, content: bool = False):
         self.path = Path(path)
+        # Never on Databricks, whatever the caller or a config asks: fail closed.
+        self.content = (content or os.environ.get("INTELGRAPH_STORE_CONTENT") == "1") and not on_databricks()
         self.path.parent.mkdir(parents=True, exist_ok=True)
         # MCP and the job worker call from other threads; SQLite itself serialises access.
         self.db = sqlite3.connect(self.path, check_same_thread=False, timeout=60)
@@ -114,6 +140,14 @@ class Store:
         old = self.db.execute("SELECT rowid FROM nodes WHERE id = ?", (id,)).fetchone()
         if attrs.get("stub") and old:
             return
+        if attrs.get("stub") and not acl:  # the acl its id implies, so a per-person list can show or hide a placeholder
+            pre, _, rest = id.partition(":")
+            if pre == "jira":
+                acl = f"jira:{rest.split('-')[0]}"
+            elif pre == "module" and ":" in rest:  # module:<repo>:<key>; a shared module:<key> spans repos and keeps none
+                acl = f"code:{rest.split(':')[0]}"
+        if not self.content:
+            label, text = map_form(kind, label, text, attrs)
         # Index rows share the node's rowid. Deleting by id would scan the whole text index (fts5 has
         # no index on it): that made a 121k-node repository load quadratic - 18 h and unfinished.
         if old:
@@ -123,6 +157,40 @@ class Store:
             (id, kind, label, text, acl, json.dumps(attrs, default=str)),
         )
         self.db.execute("INSERT INTO nodes_fts (rowid, id, label, text) VALUES (?,?,?,?)", (cur.lastrowid, id, label, text))
+
+    def stores_content(self) -> bool:
+        """True when the graph holds more than the map: a body, a label cut from a body, or body-passage vectors."""
+        if self.db.execute("SELECT 1 FROM vectors WHERE id LIKE '%#%' LIMIT 1").fetchone():
+            return True
+        rows = self.db.execute(f"SELECT kind, label, text, attrs FROM nodes WHERE (text <> '' AND text <> label) "
+                               f"OR kind IN ({','.join('?' * len(CONTENT_LABELS))})", CONTENT_LABELS)
+        return any(map_form(r["kind"], r["label"], r["text"], json.loads(r["attrs"])) != (r["label"], r["text"]) for r in rows)
+
+    def strip_content(self) -> int:
+        """Rewrite a graph built before map-only to its map form, in place: node text and labels, body-passage vectors, evidence
+        cut from bodies, cards, the state file's copies of labels; then purge the old words from the text index and free pages.
+        Returns the number of nodes rewritten."""
+        changed = 0
+        for r in self.db.execute("SELECT rowid AS rid, * FROM nodes").fetchall():
+            label, text = map_form(r["kind"], r["label"], r["text"], json.loads(r["attrs"]))
+            if (label, text) == (r["label"], r["text"]):
+                continue
+            self.db.execute("UPDATE nodes SET label=?, text=? WHERE rowid=?", (label, text, r["rid"]))
+            self.db.execute("DELETE FROM nodes_fts WHERE rowid=?", (r["rid"],))
+            self.db.execute("INSERT INTO nodes_fts (rowid, id, label, text) VALUES (?,?,?,?)", (r["rid"], r["id"], label, text))
+            if label != r["label"]:
+                self.db.execute("DELETE FROM vectors WHERE id=?", (r["id"],))
+                self.db.execute("UPDATE st.snap_nodes SET label=? WHERE id=?", (label, r["id"]))
+                self.db.execute("UPDATE st.changes SET label=? WHERE a=?", (label[:200], r["id"]))
+            changed += 1
+        self.db.execute("DELETE FROM vectors WHERE id LIKE '%#%'")
+        self.db.execute("UPDATE edges SET evidence='' WHERE src LIKE 'review:%' OR src LIKE 'msg:%'")
+        self.db.execute("DELETE FROM cards")  # the build renders them again from the map
+        self.db.execute("INSERT INTO nodes_fts(nodes_fts) VALUES ('optimize')")
+        self.db.commit()
+        self.db.execute("VACUUM main")  # deleted text must not stay in free pages
+        self.db.execute("VACUUM st")
+        return changed
 
     def set_attrs(self, id: str, **attrs) -> None:
         n = self.node(id)

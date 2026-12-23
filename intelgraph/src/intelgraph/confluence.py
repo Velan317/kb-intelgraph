@@ -25,12 +25,15 @@ PY_MODULE = re.compile(r"^\s*(?:from|import)\s+([A-Za-z_][\w]*(?:\.[A-Za-z_]\w*)
 COMMON = set(dir(builtins)) | {"self", "this", "return", "print", "assert", "range", "super", "main", "test", "init", "setup"}
 
 
-def _pages_url(base_url: str, space_key: str) -> str:
-    root = base_url.rstrip("/") + "/wiki"
-    spaces = get_json(root + "/api/v2/spaces", {"keys": space_key}).get("results", [])
+def _space(base_url: str, space_key: str) -> dict:
+    spaces = get_json(base_url.rstrip("/") + "/wiki/api/v2/spaces", {"keys": space_key}).get("results", [])
     if not spaces:
         raise RuntimeError(f"Confluence space {space_key!r} not found or not visible")
-    return f"{root}/api/v2/spaces/{spaces[0]['id']}/pages"
+    return spaces[0]
+
+
+def _pages_url(base_url: str, space_key: str, space: dict | None = None) -> str:
+    return f"{base_url.rstrip('/')}/wiki/api/v2/spaces/{(space or _space(base_url, space_key))['id']}/pages"
 
 
 def live_ids(base_url: str, space_key: str) -> set[str]:
@@ -46,12 +49,14 @@ def live_ids(base_url: str, space_key: str) -> set[str]:
 
 def fetch(base_url: str, space_key: str, limit: int = 2000, since: str | None = None) -> list[dict]:
     """All pages in a space, or with `since` (ISO time) only pages modified since then, newest first."""
-    url = _pages_url(base_url, space_key)
+    sp = _space(base_url, space_key)  # the same call names the space: its name and link go on the space node
+    url = _pages_url(base_url, space_key, sp)
     params: dict | None = {"body-format": "storage", "limit": 100, "sort": "-modified-date"}
     pages = []
     while url and len(pages) < limit:
         page = get_json(url, params)
-        batch = [dict(p, spaceKey=space_key) for p in page.get("results", [])]
+        batch = [dict(p, spaceKey=space_key, spaceName=sp.get("name", ""), spaceWebui=(sp.get("_links") or {}).get("webui", ""))
+                 for p in page.get("results", [])]
         if since:
             fresh = [p for p in batch if ((p.get("version") or {}).get("createdAt") or "9999") >= since]
             pages += fresh
@@ -119,23 +124,30 @@ def code_refs(html: str) -> dict:
 
 
 def load(store: Store, pages: list[dict], base_url: str = "", projects: set[str] | None = None, index_body: bool = True) -> int:
-    """index_body=False (data-residency sites): the body is read for links, then dropped; only the
-    title is kept and searchable. Readers fetch the page live under their own permission."""
+    """The body is read for links, then dropped unless the store keeps content (a local opt-in; see store.py) and
+    index_body is on. What stays: title, space name, link, authors, dates, links. Readers fetch the page live under
+    their own permission. One space:<key> node per space (name, link), each page -> in_space -> it."""
+    base = base_url.rstrip("/")
     for p in pages:
         html = ((p.get("body") or {}).get("storage") or {}).get("value", "")
         space = p.get("spaceKey") or p.get("spaceId", "")
+        space_name = p.get("spaceName") or space
         pid = f"conf:{p['id']}"
         webui = (p.get("_links") or {}).get("webui", "")
-        store.add_node(pid, "page", p.get("title", p["id"]), text=f"{p.get('title', '')}\n{storage_text(html)}" if index_body else p.get('title', ''),
-                       acl=f"confluence:{space}", space=space, page_id=str(p["id"]),
+        store.add_node(f"space:{space}", "space", space_name, acl=f"confluence:{space}", key=space,
+                       url=f"{base}/wiki{p.get('spaceWebui') or '/spaces/' + space}" if base else "")
+        text = "\n".join(x for x in (p.get("title", ""), space_name, storage_text(html) if index_body else "") if x)
+        store.add_node(pid, "page", p.get("title", p["id"]), text=text,  # title + space name are map data, findable
+                       acl=f"confluence:{space}", space=space, space_name=space_name, page_id=str(p["id"]),
                        modified=(p.get("version") or {}).get("createdAt", ""), code_refs=code_refs(html),
                        created_by=p.get("authorName") or p.get("authorId", ""), created_at=p.get("createdAt", ""),
                        last_changed_by=(p.get("version") or {}).get("authorName") or (p.get("version") or {}).get("authorId", ""),
                        last_changed_at=(p.get("version") or {}).get("createdAt", ""),
                        url=f"{base_url.rstrip('/')}/wiki{webui}" if base_url and webui else "")
-        store.db.execute("DELETE FROM edges WHERE src=? AND rel IN ('child_of','specifies')", (pid,))  # a re-sync replaces them
+        store.db.execute("DELETE FROM edges WHERE src=? AND rel IN ('child_of','specifies','in_space')", (pid,))  # a re-sync replaces them
+        store.add_edge(pid, f"space:{space}", "in_space")
         if p.get("parentId"):
-            store.add_node(f"conf:{p['parentId']}", "page", str(p["parentId"]), stub=True)
+            store.add_node(f"conf:{p['parentId']}", "page", str(p["parentId"]), acl=f"confluence:{space}", stub=True)  # a parent is in the same space
             store.add_edge(pid, f"conf:{p['parentId']}", "child_of")
         refs = jira_refs(html)
         if projects:  # plain-text keys too, but only for known projects

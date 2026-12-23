@@ -7,10 +7,26 @@ serves every agent; each agent's rights still come from the zero-trust policy.
 ```
 worker agent ──/api/read {user, question, atlassian_token}──▶ KB service app ──▶ Confluence (user's own grant; see "Shared read")
              ◀── context S1..Sn or refusal + context_sig        │  graph-first: intelgraph's graph, read in-process
-worker agent ──/api/guard {context, context_sig, answer}──▶     │  vectors: pre-embedded, looked up
+worker agent ──/api/guard {context, context_sig, answer}──▶     │  pages read live per question, held in memory only
              ◀── verified answer (unsupported sentences removed)
-kb-refresh job (hourly): build_graph ──▶ pre_embed ──▶ UC volume (graph.db, vectors.db) ──▶ app picks them up
+kb-refresh job (hourly): build_graph ──▶ UC volume (graph.db: the map only) ──▶ app picks it up
 ```
+
+**Map only.** Nothing on Databricks stores content. The graph keeps ids, titles, space names and links, file paths and symbol
+names, authors, dates, status, the links between them, and vectors of titles and names. It never keeps a page body, a ticket
+description, a commit, pull request, review or chat body, or a code comment. intelgraph's `Store` drops them at its single write
+path, and refuses the local opt-in (`INTELGRAPH_STORE_CONTENT=1`) when `DATABRICKS_RUNTIME_VERSION` or `DATABRICKS_APP_NAME` is set.
+`build_graph.py` also clears that variable. Page text is fetched live under the user's grant and held in memory for that request.
+On the app, passage vectors stay in memory (no `vectors.db` is pulled or written). There is no pre-embed task. Its script
+refuses to run on Databricks. `GET /api/health` returns `graph_stores_content` (expected `false`). On a deployed app a graph that
+that stores content is refused when the app pulls it: it is not loaded, the map and graph lookups answer "no graph published
+yet", and health shows `graph_refused` (the fix is a rebuild). The build job never copies such a graph into `history/`, and
+`--restore` refuses a kept copy that stores content.
+The `index_body` setting and the Settings page's "titles only" option still work, but under map only they change nothing.
+Existing deployment: run `kb-refresh` once. The build strips content from the published graph it starts from (report key
+`content_stripped`) and VACUUMs it. Then delete, by hand, `<volume>/vectors.db`, `<volume>/precompute_state.json`,
+`<volume>/history/vectors-*.db` and every `<volume>/history/graph-*.db` and `graph.state-*.db` made before that run: they hold bodies.
+Rolling back to one of them would publish bodies again.
 
 ## Request and response contract
 
@@ -166,11 +182,11 @@ Settings admin), `<profile>` (a profile from `~/.databrickscfg`; leave `-p <prof
 8. **Save sources on Settings and press Test connection.** Run on a dev workspace 2026-12-07 for the Atlassian account, Confluence and Jira (not for GitHub).
    Save the Atlassian account (site URL, email, read-only API token), the spaces or projects and the repositories.
 9. **Press Build on the Settings page, or run the job:** `databricks bundle run kb_refresh -t dev -p <profile> --var ...`.
-   Both start the same job `kb-refresh` (`build_graph`, then `pre_embed`). Run from Settings on a dev workspace 2026-12-07:
+   Both start the same job `kb-refresh` (`build_graph`; the `pre_embed` task was removed 2026-12-17, map only). Run from Settings on a dev workspace 2026-12-07:
    `build_graph` succeeded and the app served the new graph; `pre_embed` failed because the secret `KB_PREEMBED_TOKEN` is not set
    (since 2026-12-08 the code skips instead of failing; not yet run on a workspace).
 10. **Success looks like this.** Not yet seen: the job run ends `SUCCESS`; the Settings page says the refresh finished;
-    `GET /api/health` on the app shows `graph: true` and `vectors: true`.
+    `GET /api/health` on the app shows `graph: true` and `graph_stores_content: false` (`vectors` is `false` on the app: no vector file).
 11. **Give each worker agent's service principal `CAN USE` on the app;** agents sign each request (see the contract above). Not yet run.
 
 Two lessons from the 2026-12-02 deploy (both already fixed in `databricks.yml`):
@@ -190,8 +206,8 @@ Roll back. Not yet run.
 
 ### Operations (added 2026-12-08; none of it has run on a real workspace)
 
-Graph history and rollback. Before `build_graph` overwrites `graph.db` (and `pre_embed` `vectors.db`) the previous published file is
-copied to `<volume>/history/graph-<UTC stamp>.db` (`vectors-<stamp>.db`); the newest 10 are kept (`--keep`, or env `KB_HISTORY_KEEP`).
+Graph history and rollback. Before `build_graph` overwrites `graph.db` the previous published file is
+copied to `<volume>/history/graph-<UTC stamp>.db` (copies from before map only hold bodies: see "Map only" above); the newest 10 are kept (`--keep`, or env `KB_HISTORY_KEEP`).
 If that copy fails the task fails and nothing is overwritten. The sidecar `graph.state.db` (verdicts, drafts, the change-history snapshot) is
 pulled before each build and published after it (WAL folded in first, so it is one complete file), and versioned the same way as
 `history/graph.state-<same stamp>.db`. Rolling back a graph restores the state file of the same build when one was kept, else the graph
@@ -203,11 +219,8 @@ run it again with `--params restore=graph-<stamp>.db`. The file it replaces is i
 The history code treats the volume as a normal folder (`/Volumes/...` on job compute); the rest of the job reaches it with the SDK.
 That the job's compute has `/Volumes` mounted is documented but not yet seen here.
 
-The vector step is optional: with no secret `KB_PREEMBED_TOKEN`, `pre_embed` prints `skipped: no KB_PREEMBED_TOKEN` and succeeds, so the
-refresh run is `SUCCESS` when the graph was published. The Settings page only sees the run's overall state, so it cannot say "vectors skipped".
-
-When the vector step runs, it asks again for pages it could not open last time (a retry list of at most 1,000, kept in `precompute_state.json`),
-and it removes the vectors of pages that are no longer in the graph (skipped when the graph read as empty). Both were added 2026-12-14 and are tested locally only.
+The pre-embed vector step (`jobs/precompute.py`) is no longer in the bundle. It stored vectors of page bodies, which map only forbids.
+Its script refuses to run on Databricks and still works locally.
 
 Job `kb-ops` (hourly at :30; tasks are independent; any failure fails the run and emails `alert_emails`):
 `graph_fresh` (graph.db missing or over 3 hours old, or the Atlassian token expiry entered on Settings within 14 days), `audit_alerts`
@@ -245,9 +258,6 @@ Per-agent keys (manual steps; no target-level secret override is written because
 ### Needs the owner
 
 - A read-only Atlassian API token (Settings page asks for it). Only the owner can create it.
-- `KB_PREEMBED_TOKEN` in scope `kb-service`: an Atlassian **OAuth** token JSON for a read-only account, not the API token above.
-  The pre-embed task fetches pages through the Confluence MCP client, which uses OAuth. Open decision (pre-embed identity). Until it exists, `pre_embed`
-  skips (see Operations) after `build_graph` has published the graph (keyword search plus graph, no vectors).
 - Approval to deploy, and the choice of who goes in `admins`.
 
 ### Platform facts behind the bundle
@@ -382,27 +392,26 @@ HMAC-signed (a browser cannot sign): the console's posts carry a custom header i
 
 **Caveat:** the map shows page and ticket titles and code structure to every workspace user who can open the app,
 whatever their Confluence permissions. Console answers are different: they are fetched under the asking user's own
-Confluence sign-in (unless `KB_SHARED_READ` is on, below). `KB_DEV_IDENTITY` (local screenshots only) supplies an identity when no header is present; never set it in a deployed app.
+Confluence sign-in. `KB_DEV_IDENTITY` (local screenshots only) supplies an identity when no header is present; never set it in a deployed app.
 
 ## Search by meaning in the graph (check after every deploy)
 
 Code, commits and tickets are found by meaning only if the graph file holds vectors. Until 2026-12-11 neither the refresh job nor a
 build from Settings wrote them, so a deployed app matched exact words only ("attachment" never found "uploaded files") and said nothing
-about it. Both write them now. `/api/health` reports `graph_sources_failed` (the sources the last graph build could not sync; `[]` = all synced) and `graph_meaning`: `false` means the graph in use has no vectors. After deploying a
+about it. Both write them now. `/api/health` reports `graph_sources_failed` (how many sources the last graph build could not sync; `0` = all synced; the names are on the Settings page, for admins) and `graph_meaning`: `false` means the graph in use has no vectors. After deploying a
 build that has this fix, rebuild the graph once (Settings, or run `kb-refresh`); the app picks the new file up within five minutes.
 
-## Shared read (dev test only, off by default)
+## Shared read (local only)
 
 `KB_SHARED_READ=1` lets answers fall back to the read-only Atlassian API token saved on the Settings page when the
-asking user has no personal Confluence sign-in (on the dev app that sign-in is blocked by the Atlassian organisation).
-Order: the switch is on, the Settings page holds the Atlassian site, email and token, at least one Confluence space is
-configured, and the user has no personal sign-in. A personal sign-in always wins. If any condition fails, or the read
-fails, the answer ends as today's sign-in-required outcome. Reads use the Confluence Cloud REST API (search and fetch
-by id) and only the configured spaces.
+asking user has no personal Confluence sign-in. It reads under one shared account for everyone, so it cannot coexist
+with per-person access: the app refuses to start with it whenever per-person access is in force (always on a deployed
+app; locally with `KB_PERSON_ACCESS=1`). The bundle no longer sets it. A dev app whose users cannot complete a personal
+Atlassian sign-in therefore answers nothing from Confluence until they can. Locally, without per-person access, it still
+works as before (`shared_read.py`; tested with fake HTTP only).
 
-With `KB_SHARED_READ=1` (off by default; set only in the `dev` target of the bundle, for a dev test) a read by someone with no personal sign-in uses the stored read-only Atlassian API token instead: page text is then read under one shared account, so every user of the app can get answers from every page that account can see in the configured Confluence spaces, whatever their own Confluence rights (`shared_read.py`). Such reads are marked `shared_read` in the audit log.
-
-The bundle sets it through the variable `shared_read`, which is `"1"` in the `dev` target only; every other target
-passes an empty value, which is off. The console shows a banner while it is in use, and `/api/health` reports
-`shared_read: true|false` (true = the switch is on and the stored key and spaces exist). Not run against the real
-site: tested with fake HTTP only. Do not turn it on for real use.
+The Atlassian sign-in asks for read-only scopes: `read:me read:account offline_access read:confluence:agent-interface
+search:confluence:agent-interface read:jira:agent-interface search:jira:agent-interface` (`confluence_connector.READ_ONLY_SCOPES`).
+The two Jira scopes let a person's own sign-in list their Jira projects (what the map and the related lists may show them)
+and run the live ticket search. A person who signed in before they were asked for sees "sign out and sign in again to
+include Jira" in the response field `live` and no tickets.

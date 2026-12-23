@@ -239,10 +239,57 @@ def test_bundle_is_valid_dev_is_unchanged_and_prod_needs_its_variables():
     assert {"KB_RATE_AGENT_PER_MIN", "KB_RATE_USER_PER_MIN", "KB_CONTEXT_MAX_AGE_SEC"} <= set(env)
     assert "KB_AGENT_KEYS" not in env and "KB_CONTEXT_KEY" not in env  # dev has no secret for them
     # dev must give the prod-only variable a value, or `bundle validate -t dev` fails (seen on a real workspace)
-    assert doc["targets"]["dev"] == {"mode": "development", "default": True, "variables": {"run_as_sp": "not-used-in-dev", "shared_read": "1"}}  # the shared-read switch is on in dev only
-    assert doc["variables"]["shared_read"]["default"] == ""  # every other target: off
+    assert doc["targets"]["dev"] == {"mode": "development", "default": True, "variables": {"run_as_sp": "not-used-in-dev"}}
+    assert "shared_read" not in doc["variables"] and "KB_SHARED_READ" not in env  # one stored key for everyone: never deployed
     assert doc["targets"]["prod"]["mode"] == "production" and "default" not in doc["variables"]["run_as_sp"]
     assert doc["variables"]["alert_emails"]["default"] == []
     ops = doc["resources"]["jobs"]["kb_ops"]
     assert {t["task_key"] for t in ops["tasks"]} == {"graph_fresh", "audit_alerts", "audit_retention"}
     assert doc["resources"]["jobs"]["kb_refresh"]["email_notifications"]["on_failure"] == "${var.alert_emails}"
+
+
+def test_a_graph_with_content_is_never_kept_restored_or_served(tmp_path, monkeypatch):
+    import shutil
+    import subprocess
+
+    from intelgraph.store import Store
+    from kb import service
+
+    def graph(path, body):  # a graph from before map only (body kept) or a map-only one
+        s = Store(path, content=True)
+        s.add_node("conf:1", "page", "Title", text="Title\nSECRETBODY" if body else "Title", acl="confluence:A", page_id="1")
+        s.commit()
+        s.close()
+    vol, content = tmp_path / "vol", tmp_path / "content.db"
+    (vol / "history").mkdir(parents=True)
+    graph(content, True)
+    shutil.copyfile(content, vol / "history" / "graph-20260101T000000Z.db")
+    graph(vol / "graph.db", False)
+    assert ops_checks.stores_content(content) and not ops_checks.stores_content(vol / "graph.db")
+    assert ops_checks.main(["--volume", str(vol), "--restore", "graph-20260101T000000Z.db"]) == 1  # rollback refuses it
+    assert not ops_checks.stores_content(vol / "graph.db") and len(ops_checks.versions(vol, "graph.db")) == 1
+
+    job = _job("build_graph")  # the first map-only build over a published graph with content: no copy into history/
+    shutil.copyfile(content, vol / "graph.db")
+    monkeypatch.setattr(job.assets, "pull", lambda volume, name, local: name == "graph.db" and bool(shutil.copyfile(content, local)))
+    monkeypatch.setattr(job.assets, "pull_dir", lambda *a: 0)
+    monkeypatch.setattr(job.assets, "push", lambda *a: None)
+    monkeypatch.setattr(subprocess, "run", lambda cmd: SimpleNamespace(returncode=0))
+    monkeypatch.setattr(sys, "argv", ["build_graph.py", "--config", "c.toml", "--volume", str(vol)])
+    assert job.main() == 0 and [p.name for p in ops_checks.versions(vol, "graph.db")] == ["graph-20260101T000000Z.db"]
+
+    monkeypatch.setattr(service, "REFUSED", {})  # a deployed app does not take it: no graph, and health says why
+    monkeypatch.setenv("DATABRICKS_APP_NAME", "kb")
+    monkeypatch.setattr(assets, "pull", lambda volume, name, local: bool(shutil.copyfile(content, local)) or True)
+    env = {"KB_SIGNING_KEY": "k", "KB_DATA_DIR": str(tmp_path / "app"), "KB_AGENT_PRINCIPALS": json.dumps({"sp@x": "intake-agent"})}
+    (tmp_path / "app").mkdir()
+    assert service._pull_graph(service.Config({**env, "KB_ASSET_VOLUME": "/Volumes/c/s/v"})) is False
+    assert not list((tmp_path / "app").glob("graph*"))
+    with TestClient(service.create_app(service.Config(env), fetch=lambda *a: None)) as c:  # no volume here: no refresher
+        h = c.get("/api/health").json()
+        assert h["graph"] is False and "only the map may be stored" in h["graph_refused"]
+        assert c.get("/map/api/graph", headers={"X-Forwarded-Email": "me@x"}).json()["detail"] == "no graph published yet"
+    graph(tmp_path / "map.db", False)
+    monkeypatch.setattr(assets, "pull", lambda volume, name, local: bool(shutil.copyfile(tmp_path / "map.db", local)) or True)
+    assert service._pull_graph(service.Config({**env, "KB_ASSET_VOLUME": "/Volumes/c/s/v"})) and not service.REFUSED
+    assert (tmp_path / "app" / "graph.db").exists()

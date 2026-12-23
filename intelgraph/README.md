@@ -174,8 +174,13 @@ one vector per findable thing in the graph file (table `vectors`; `meta` keys `v
 adds the nearest ones as extra seeds, with the reason "close in meaning (0.74)". Link-following, access-list checks and
 bucketing apply to them unchanged: a hidden page or ticket is never returned, named, or used as a stepping stone.
 
-- **What is embedded** (short, never page text): code symbols and files (kind + name split into words), commits (subject and the first
-  line of the body), pull requests, tickets and pages (title only, whatever `index_body` says).
+- **What is embedded** (map data only, by default): code symbols and files (kind + name split into words), commit subjects, pull requests,
+  tickets and pages (title; a page's with its space name). Passages of bodies only in a graph that keeps content (below).
+- **Map only (default).** The graph keeps ids, titles, space names (`space:<key>` nodes, pages `in_space`), links, names, paths,
+  authors, dates and status, never a page body, ticket description, commit/PR/review/chat body or code comment; `Store.add_node` drops
+  them whatever a loader passes (`store.map_form`). `INTELGRAPH_STORE_CONTENT=1` (or `Store(content=True)`) keeps them in a private
+  local graph; refused on Databricks. `index_body = false` narrows a content graph further per source. A build over a graph that
+  holds content strips it (`content_stripped` in the report); `confluence_pages_without_url` counts pages with no link.
 - **Incremental:** a hash of each text is kept; a build re-embeds only changed nodes and deletes vectors of nodes that are gone.
   The build report has `vectors: {embedded, kept, removed, total}`, or `skipped` with the reason when there is no embedder (not an error).
 - **At lookup:** the request (filler words removed) is embedded once; cosine against the vectors, floor 0.68 (tuned on a small sample:

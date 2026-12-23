@@ -86,7 +86,7 @@ def load(store: Store, messages: list[dict], projects: set[str]) -> int:
                        url=m.get("url", ""), decision=bool(DECISION.search(m["text"])))
         for key in keys:
             store.add_node(f"jira:{key}", "issue", key, stub=True)
-            store.add_edge(mid, f"jira:{key}", "mentions", evidence=m["text"][:120])
+            store.add_edge(mid, f"jira:{key}", "mentions", evidence=f"message mentions {key}")  # never the text
         for p, fid in paths.items():
             store.add_edge(mid, fid, "names_code", evidence=f"message names {p}")
         kept += 1

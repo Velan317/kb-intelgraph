@@ -53,7 +53,7 @@ def make(tmp_path, monkeypatch):
         build(tmp_path, with_source)
         cfg = Config({"KB_SIGNING_KEY": "k", "KB_DATA_DIR": str(tmp_path), "KB_AGENT_PRINCIPALS": json.dumps({"sp@example": "intake-agent"})})
         c = TestClient(create_app(cfg))
-        c.store = SettingsStore(tmp_path / "settings")
+        c.store, c.graph = SettingsStore(tmp_path / "settings"), tmp_path / "graph.db"
         return c
     return go
 
@@ -90,7 +90,9 @@ def test_no_source_text_appends_no_code_passage(make, monkeypatch):
 
 def test_closed_jira_hides_ticket_titles_in_passages_and_related(make, monkeypatch):
     monkeypatch.setenv("DATABRICKS_APP_NAME", "kb")
+    from test_map_visibility import person_sees_all
     with make() as c:
+        person_sees_all(monkeypatch, c.graph)
         c.store.save("confluence", clean_source("confluence", {"spaces": ["OPEN"], "titles_open": True}))
         c.store.save("jira", clean_source("jira", {"jql": "project = X"}))  # saved, not opened
         r = c.post("/console/api/ask", json={"question": Q}, headers=ME)

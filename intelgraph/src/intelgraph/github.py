@@ -89,6 +89,6 @@ def load(store: Store, prs: list[dict], name: str, projects: set[str]) -> int:
                            url=c.get("html_url", ""), at=c.get("created_at") or c.get("submitted_at") or "")
             store.add_edge(rid, pid, "part_of")
             if path and store.node(f"file:{name}:{path}"):
-                store.add_edge(rid, f"file:{name}:{path}", "comments_on", evidence=body[:120])
+                store.add_edge(rid, f"file:{name}:{path}", "comments_on", evidence="review comment")  # never the body
     store.commit()
     return len(prs)

@@ -25,7 +25,7 @@ SECRET = ["ORB-9", "Attachment Upload Ticket", "Lumen Scan"]
 
 def build(path):
     from intelgraph.store import Store
-    s = Store(path)
+    s = Store(path, content=True)  # a graph that keeps bodies (a local opt-in)
     s.add_node("repo:orbit-notify", "repo", "orbit-notify", acl="code:orbit-notify", path="/x")
     s.add_node("file:orbit-notify:upload.py", "file", "upload.py", text="upload.py attachment upload", acl="code:orbit-notify",
                repo="orbit-notify", source_file="upload.py", owners=["Dev One"], contributors=[["Dev Two", 4]])
@@ -78,7 +78,7 @@ def make(tmp_path, monkeypatch):
         cfg = Config({"KB_SIGNING_KEY": "k", "KB_DATA_DIR": str(tmp_path),
                       "KB_AGENT_PRINCIPALS": json.dumps({"sp@example": "intake-agent"})})
         c = TestClient(create_app(cfg, fetch=fetch))
-        c.store = SettingsStore(tmp_path / "settings")
+        c.store, c.graph = SettingsStore(tmp_path / "settings"), tmp_path / "graph.db"
         return c
     return go
 
@@ -178,7 +178,9 @@ def test_doc_question_only_adds_fields(make):
 def test_deployed_closed_sources_leak_nothing_in_any_shape(make, monkeypatch):
     monkeypatch.setenv("DATABRICKS_APP_NAME", "kb")
     pages = [OTHER]
+    from test_map_visibility import person_sees_all
     with make(pages) as c:
+        person_sees_all(monkeypatch, c.graph)  # per person: their own tokens see it all, the admin's switches limit
         c.store.save("confluence", clean_source("confluence", {"spaces": ["OPEN"]}))
         c.store.save("jira", clean_source("jira", {"jql": "project = X"}))  # saved, not opened
         shapes = [ask(c, DEV), ask(c, LOCATE)]

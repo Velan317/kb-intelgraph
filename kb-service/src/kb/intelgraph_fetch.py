@@ -12,7 +12,7 @@ Why the vectors: the graph and the search both match words. On questions that pa
 (held-out set 4) the right page was in the graph's top 3 for 17/40 and in the search's 10 for 6/40,
 so it was never fetched for 22/40; merged with the vector pick it is in the 10 fetched for 34/40.
 
-intelgraph stores no page text where data residency forbids it (index_body = false): it
+intelgraph stores no page text (map only; always on Databricks, see intelgraph/store.py): it
 only needs titles and links to pick candidates. Everything returned here then goes through
 the layer's usual scan, rerank, evidence gate and answer guard; nothing is trusted because
 the graph picked it.
@@ -26,6 +26,7 @@ import asyncio
 import hashlib
 import logging
 import os
+import re
 from pathlib import Path
 from typing import Awaitable, Callable
 
@@ -39,6 +40,9 @@ Locate = Callable[[str], Awaitable[dict]]
 FetchByIds = Callable[[list[str], Path], Awaitable[list[dict]]]
 Search = Callable[[str, int, Path], Awaitable[dict]]
 CodeSource = Callable[[dict], Awaitable[str]]
+Rewrite = Callable[[str], Awaitable[list[str]]]
+LiveSearch = Callable[[list[str], Path], Awaitable[tuple[dict, str | None]]]  # (words, the person's token file) -> (seeds, note)
+WORDS = 24  # request + model-search words handed to the live ticket and code searches
 # Graph candidates first, the search fills the rest. Top 3 already held every answer page on the
 # held-out set (40/40); more graph pages only pushed out search pages the lab set needed.
 GRAPH_PAGES = int(os.environ.get("KB_GRAPH_PAGES", "3"))
@@ -67,8 +71,35 @@ def merge(*ranked: list[str], k: int = 10) -> list[str]:
     return sorted(score, key=score.get, reverse=True)  # stable: ties keep the first list's order
 
 
+def _fuse(first: list[dict], extra: list[list[dict]]) -> list[dict]:
+    """The search's pages for the request, fused by rank with the pages of the model-written searches. A page only those
+    found is marked live: it is never kept in a cache beyond this request."""
+    by_id = {p["id"]: p for p in first}
+    for pages in extra:
+        for p in pages:
+            by_id.setdefault(p["id"], p | {"live": True})
+    return [by_id[i] for i in merge([p["id"] for p in first], *[[p["id"] for p in ps] for ps in extra])]
+
+
+def ticket_seeds(issues: list[dict], words: list[str]) -> dict:
+    """Tickets a live text search returned ([{"key", "text"}], text = summary + description, read under the person's token
+    and dropped after this call) -> locate seeds. Words match as whole words, a plural as its singular (as Jira's text search does)."""
+    from intelgraph.query import weigh
+    stem = lambda w: w[:-1] if len(w) > 3 and w.endswith("s") else w  # noqa: E731
+    want = {stem(w): w for w in words}
+    hits = {}
+    for i in issues:
+        got = {want[s] for s in map(stem, re.findall(r"[a-z0-9_]+", i["text"].lower())) if s in want}
+        if got:
+            hits[f"jira:{i['key']}"] = got
+    return weigh(hits, "live ticket search")
+
+
 def graph_first(locate: Locate, fetch_by_ids: FetchByIds, search: Search, code_source: CodeSource | None = None,
-                graph_pages: int = GRAPH_PAGES, code: int = CODE, nearest: Nearest = local_models.nearest_pages):
+                graph_pages: int = GRAPH_PAGES, code: int = CODE, nearest: Nearest = local_models.nearest_pages,
+                rewrite: Rewrite | None = None, tickets: LiveSearch | None = None, code_search: LiveSearch | None = None):
+    """rewrite: request -> a few model-written keyword searches ([] without a model). tickets, code_search: (words, the
+    person's token file) -> (locate seeds, note or None), run live. All three None: exactly the fetch before them."""
     async def near(question: str) -> list[str]:
         try:
             return [str(i) for i in await asyncio.to_thread(nearest, question)]
@@ -76,16 +107,39 @@ def graph_first(locate: Locate, fetch_by_ids: FetchByIds, search: Search, code_s
             log.warning("vector page pick failed, using the graph and the search: %s", exc)
             return []
 
-    async def find(question: str) -> dict:
+    async def find(question: str, seeds: dict) -> dict:
         try:
-            return await locate(question)
+            return await (locate(question, live=seeds) if seeds else locate(question))
         except Exception as exc:  # graph down or misconfigured: answer from the search alone
             log.warning("intelgraph locate failed, using the search alone: %s", exc)
             return {"pages": [], "code": [], "error": f"{type(exc).__name__}: {exc}"[:200]}
 
+    async def live(name: str, run: LiveSearch | None, words: list[str], token_file: Path) -> tuple[dict, str | None]:
+        if run is None:
+            return {}, None
+        try:
+            return await run(words, token_file)
+        except Exception as exc:  # a live search that fails adds nothing; the response says so
+            log.warning("live %s search failed: %s", name, type(exc).__name__)
+            return {}, f"{name} search failed ({type(exc).__name__})"
+
     async def fetch(question: str, max_pages: int, token_file: Path) -> dict:
+        queries = await rewrite(question) if rewrite else []
+        words = []
+        if tickets or code_search:
+            from intelgraph.locate import terms
+            words = list(dict.fromkeys(w for q in [question, *queries] for w in terms(q)))[:WORDS]
         by_vector = await near(question)
-        found, rest = await asyncio.gather(find(question), search(question, max_pages, token_file))
+
+        async def located() -> tuple[dict, dict, str | None, str | None]:  # the live searches, then the lookup they seed
+            (issue_seeds, issue_note), (code_seeds, code_note) = await asyncio.gather(
+                live("ticket", tickets, words, token_file), live("code", code_search, words, token_file))
+            seeds = {**code_seeds, **issue_seeds}
+            return await find(question, seeds), seeds, issue_note, code_note
+        (found, seeds, issue_note, code_note), rest, *extra = await asyncio.gather(
+            located(), search(question, max_pages, token_file), *(search(q, SEARCH_SLOTS, token_file) for q in queries))
+        if extra:
+            rest = {**rest, "pages": _fuse(rest["pages"], [e["pages"] for e in extra])}
         ids = [str(p["page_id"]) for p in found["pages"]]
         # With vectors the graph + vector ids would fill every slot and loosely related pages crowded out the one the words
         # find (held-out H10), so the search always keeps SEARCH_SLOTS. Fusing all three lists instead was measured too:
@@ -108,7 +162,11 @@ def graph_first(locate: Locate, fetch_by_ids: FetchByIds, search: Search, code_s
             pages.append({"id": "issue-" + hashlib.sha256(i["id"].encode()).hexdigest()[:12], "title": f"{i['key']} {i['label']}", "url": None,
                           "body": "\n".join([f"Ticket {i['key']}: {i['label']}"] + [f"{k}: {i[k]}" for k in ("type", "status") if i.get(k)]),
                           "graph": "issue"})
-        return {**rest, "pages": pages, "located": found}
+        notes = {k: v for k, v in (("tickets", issue_note), ("code", code_note), ("pages", rest.get("note"))) if v}
+        if tickets is None:
+            notes["tickets"] = "not searched: no live ticket search under the person's own sign-in on this path"
+        return {**rest, "pages": pages, "located": found,
+                "live": {"seeds": seeds, "notes": notes, **({"queries": queries} if queries else {})}}
     return fetch
 
 
@@ -145,22 +203,23 @@ def http_source(base: str, token: str, lines: int = 60) -> CodeSource:
 
 
 def local_graph(handle, allow_for, lines: int = 60) -> tuple[Locate, CodeSource]:
-    """locate and code source for a graph file on this machine. Pages are chosen as before (the live fetch is the
-    permission check); code, commits and tickets, which are shown to people, come from a lookup under the map's
-    visibility rule (allow_for(store): None = everything, else the access list)."""
+    """locate and code source for a graph file on this machine, under the asking person's rule (allow_for(store, pick):
+    None = everything). Pages are only ids to fetch live (the fetch is the permission check), picked under the pick list;
+    code, commits and tickets, which are shown to people, under the rule itself."""
     from intelgraph import query
     from intelgraph.locate import locate as find
 
-    async def loc(question: str) -> dict:
+    async def loc(question: str, live: dict | None = None) -> dict:
         def look() -> dict:  # in a worker thread, with that thread's own connection (the lookup embeds the request)
             store = handle.get()
-            found = find(store, question, pages=LOCATE_PAGES)
-            allow = allow_for(store)
-            if allow is None:
-                return found
-            token = query.ALLOW.set(allow)
+            allow, pick = allow_for(store), allow_for(store, pick=True)
+            token = query.ALLOW.set(pick)
             try:
-                return found | {k: v for k, v in find(store, question, pages=LOCATE_PAGES).items() if k in ("issues", "changes", "code")}
+                found = find(store, question, pages=LOCATE_PAGES, live=live)
+                if pick != allow:
+                    query.ALLOW.set(allow)
+                    found |= {k: v for k, v in find(store, question, pages=LOCATE_PAGES, live=live).items() if k in ("issues", "changes", "code")}
+                return found
             finally:
                 query.ALLOW.reset(token)
         return await asyncio.to_thread(look)
@@ -169,6 +228,8 @@ def local_graph(handle, allow_for, lines: int = 60) -> tuple[Locate, CodeSource]
         def read() -> str:  # the store is fetched here: a connection belongs to the thread that uses it
             store = handle.get()
             allow = allow_for(store)
+            if allow is not None and ((store.node(f"repo:{item.get('repo')}") or {}).get("attrs") or {}).get("remote"):
+                return ""  # an API-mapped repo's lines would be read with the service's code-host token: never for a person
             token = query.ALLOW.set(allow)
             try:
                 return query.source(store, item["id"], lines)
@@ -180,14 +241,40 @@ def local_graph(handle, allow_for, lines: int = 60) -> tuple[Locate, CodeSource]
     return loc, source
 
 
-def local_nearest(handle, n: int = LOCATE_PAGES) -> Nearest:
+def local_grep(handle, allow_for):
+    """Live code search over the local checkouts the map points at (query.grep), under the map's visibility rule. The token
+    file is taken for the code host variant to come: a local checkout is read with the service's own file access."""
+    from intelgraph import query
+
+    async def code_search(words: list[str], token_file: Path) -> tuple[dict, str | None]:
+        def run():
+            store = handle.get()
+            token = query.ALLOW.set(allow_for(store))
+            try:
+                return query.grep(store, words)
+            finally:
+                query.ALLOW.reset(token)
+        return await asyncio.to_thread(run)
+    return code_search
+
+
+def local_nearest(handle, allow_for=lambda store, pick=False: None, n: int = LOCATE_PAGES) -> Nearest:
     """The pages closest in meaning to the request: from the graph's own title and body-passage vectors (written by the graph
     build, so a deployed app has them without kb.precompute), merged by rank with kb.precompute's vector file when that has
-    any. Neither: [], and the pick is the graph + search as before. Called in a worker thread (handle.get() is per thread)."""
+    any. Neither: [], and the pick is the graph + search as before. Called in a worker thread (handle.get() is per thread).
+    Only pages of the asking person's pick list (allow_for(store, pick=True); None = all): no other space's id is fetched or logged."""
+    from intelgraph import query
     from intelgraph.locate import near_pages
 
     def nearest(question: str) -> list[str]:
-        return merge(near_pages(handle.get(), question, n), local_models.nearest_pages(question, n))[:n]
+        store = handle.get()
+        allow = allow_for(store, pick=True)
+        token = query.ALLOW.set(allow)
+        try:
+            ids = merge(near_pages(store, question, n), local_models.nearest_pages(question, n))
+            return [i for i in ids if allow is None or query.allowed(store.node(f"conf:{i}"))][:n]
+        finally:
+            query.ALLOW.reset(token)
     return nearest
 
 

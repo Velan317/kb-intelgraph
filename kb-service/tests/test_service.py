@@ -64,7 +64,7 @@ def test_a_replay_is_refused_after_a_restart(tmp_path):
     assert call(client(tmp_path), "/api/read", q, ts=ts).status_code == 403  # a new app on the same data dir
 
 
-def test_health_names_failed_graph_sources_and_says_whether_the_audit_chain_is_signed(tmp_path, monkeypatch):
+def test_health_counts_failed_graph_sources_and_says_whether_the_audit_chain_is_signed(tmp_path, monkeypatch):
     from intelgraph.store import Store
     assert client(tmp_path).get("/api/health").json()["audit_signed"] is False
     g = Store(tmp_path / "graph.db")
@@ -72,7 +72,8 @@ def test_health_names_failed_graph_sources_and_says_whether_the_audit_chain_is_s
     g.close()
     monkeypatch.setenv("KB_AUDIT_NOTARY_KEY", "11" * 32)
     h = client(tmp_path).get("/api/health").json()
-    assert h["graph_sources_failed"] == ["confluence", "jira"] and h["audit_signed"] is True
+    assert h["graph_sources_failed"] == 2 and h["audit_signed"] is True  # unauthenticated: a count, never the names
+    assert "confluence" not in json.dumps(h) and "jira" not in json.dumps(h)
     monkeypatch.setenv("KB_AUDIT_NOTARY_KEY", "not a key")
     with pytest.raises(RuntimeError, match="Ed25519"):
         client(tmp_path)

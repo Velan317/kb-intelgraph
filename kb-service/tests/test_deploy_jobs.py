@@ -116,10 +116,23 @@ def test_graph_build_with_sources_scope_needs_no_config_and_bundle_wires_it(monk
     monkeypatch.setattr(sys, "argv", ["build_graph.py", "--sources-scope", "kb-sources", "--volume", "/Volumes/c/s/v"])
     assert job.main() == 1 and str(tmp_path / "intelgraph.toml") in ran[0][0]
     assert pulled[0][0] == "models" and ran[0][1] == str(pulled[0][1])  # the build embeds with the same model files the app loads
-    # the bundle gives build_graph the sources scope and pre_embed the service scope; the app can start the job
+    # the bundle gives build_graph the sources scope; no pre-embed task (it stored page-body vectors); the app can start the job
     bundle = (ROOT / "deploy/databricks/databricks.yml").read_text()
-    assert '"--sources-scope", "${var.sources_scope}"]' in bundle and '"--secret-scope", "${var.secret_scope}"]' in bundle
+    assert '"--sources-scope", "${var.sources_scope}"]' in bundle and "precompute.py" not in bundle
     assert "id: \"${resources.jobs.kb_refresh.id}\"" in bundle and "KB_ADMINS" in bundle and "KB_SOURCES_SCOPE" in bundle
     # every variable is in the bundle: its env list replaces app.yaml's, so a second list there would be dropped
     assert 'value_from: "kb-refresh-job"' in bundle and 'value_from: "kb-signing-key"' in bundle
     assert "env:" not in (ROOT / "deploy/databricks/kb-service/app.yaml").read_text()
+
+
+def test_no_page_body_vectors_are_kept_on_databricks(monkeypatch, tmp_path):
+    from kb import local_models
+    monkeypatch.setenv("KB_VECTOR_DB", str(tmp_path / "vectors.db"))
+    for var in ("DATABRICKS_APP_NAME", "DATABRICKS_RUNTIME_VERSION"):  # a deployed app; job compute
+        monkeypatch.setenv(var, "x")
+        local_models._vector_db.cache_clear()
+        assert local_models._vector_db() is None and not (tmp_path / "vectors.db").exists()
+        monkeypatch.setattr(sys, "argv", ["precompute.py", "--volume", "/Volumes/c/s/v"])
+        assert _job("precompute").main() == 1  # the pre-embed job refuses
+        monkeypatch.delenv(var)
+    local_models._vector_db.cache_clear()

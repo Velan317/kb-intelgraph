@@ -20,6 +20,7 @@ kb_agentic event closes the loop.
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 from typing import Callable
 
@@ -27,6 +28,7 @@ from kb import generation
 from kb.agent_kb_layer import AgentKBLayer, KBContext
 from kb.question import Analysis
 
+log = logging.getLogger(__name__)
 MAX_EXTRA = 2
 # A retry is a second draw at the evidence gate, so it has to clear a higher bar than the first read.
 # At the gate's own 0.30 a retry turned a refused trap question into an answer (best passage 0.35,
@@ -52,6 +54,37 @@ def _rewrite(chat: Callable[..., str], question: str, seen: list[str], tried: li
             + "\n\nEARLIER QUERIES:\n" + "\n".join(f"- {q}" for q in tried))
     lines = chat(SYSTEM, user, max_tokens=40).strip().splitlines()
     return lines[0].strip(" \"'`")[:QUERY_CHARS] if lines else ""
+
+
+SEARCHES = 3  # model-written searches per request (before the first read, not only on a retry)
+SEARCH_TIMEOUT = 20  # seconds; slower = no extra searches, the request goes on as without a model
+SEARCH_SYSTEM = (
+    "You help search an engineering wiki, its tickets and its code. Reply with up to 3 lines, each a different short keyword "
+    "search (2 to 6 words) for the request below, using other words a page, ticket or code about it would use (synonyms, "
+    "the likely page title, component names). Keep any product or system the request names. "
+    "Do not answer the request. No numbering, no quotes, no explanation."
+)
+
+
+def _searches(chat: Callable[..., str], question: str) -> list[str]:
+    lines = chat(SEARCH_SYSTEM, f"REQUEST: {question}", max_tokens=60).strip().splitlines()
+    out = [ln.strip(" -*•\t\"'`").lstrip("0123456789.) ").strip()[:QUERY_CHARS] for ln in lines]
+    return [q for q in dict.fromkeys(out) if q and q.lower() != question.strip().lower()][:SEARCHES]
+
+
+def searches(chat: Callable[..., str] | None = None):
+    """The fetch's rewrite (kb.intelgraph_fetch.graph_first): one model call turns the request into up to SEARCHES keyword
+    searches, run against the live search beside the request itself. No KB_LLM (checked per request), a model error or a
+    timeout: [] and the fetch is exactly what it was without a model."""
+    async def rewrite(question: str) -> list[str]:
+        if chat is None and not os.environ.get("KB_LLM"):
+            return []
+        try:
+            return await asyncio.wait_for(asyncio.to_thread(_searches, chat or generation.chat, question), SEARCH_TIMEOUT)
+        except Exception as exc:  # TimeoutError included: the thread may still finish; its answer is dropped
+            log.warning("model-written searches unavailable (%s): searching with the request alone", type(exc).__name__)
+            return []
+    return rewrite
 
 
 async def read(layer: AgentKBLayer, agent_cert, user: str, question: str, previous: str | None = None,

@@ -1,6 +1,7 @@
 """Opt-in dev fallback: read Confluence with the stored read-only API token when a user has no personal sign-in.
 
-Off unless KB_SHARED_READ=1 (set only in the bundle's dev target). Then, with the Settings page's Atlassian
+Off unless KB_SHARED_READ=1, and refused at start under per-person access (kb.service; always on in a deployed app), so local
+open mode only. Then, with the Settings page's Atlassian
 credentials AND at least one configured Confluence space, a read by someone with no personal sign-in goes to the
 Confluence Cloud REST API under that one shared account, limited to those spaces. Every user of the app can then
 get answers from every page that account sees there, whatever their own rights. A personal sign-in still wins.

@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import base64
 import importlib.util
+import json
 import os
 import shutil
 import sqlite3
@@ -60,11 +61,13 @@ def counts(path: Path) -> dict:
     try:
         con = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=5)
         try:
+            errors = con.execute("SELECT value FROM meta WHERE key = 'source_errors'").fetchone()
             return {"nodes": con.execute("SELECT COUNT(*) FROM nodes").fetchone()[0],
-                    "edges": con.execute("SELECT COUNT(*) FROM edges").fetchone()[0]}
+                    "edges": con.execute("SELECT COUNT(*) FROM edges").fetchone()[0],
+                    "sources_failed": sorted(json.loads(errors[0] or "{}")) if errors else []}  # names: admins only (web_settings)
         finally:
             con.close()
-    except sqlite3.Error:
+    except (sqlite3.Error, ValueError):
         return {"nodes": None, "edges": None}
 
 

@@ -27,7 +27,7 @@ def fake(texts, query=False):
 def graph(tmp_path, monkeypatch):
     monkeypatch.setattr(embed, "meaning_embedder", lambda download=False: fake)
     monkeypatch.setattr(local_models, "nearest_pages", lambda q, n=30: [])  # no kb.precompute vector file
-    s = Store(tmp_path / "graph.db")
+    s = Store(tmp_path / "graph.db", content=True)  # bodies kept: a local opt-in
     s.add_node("conf:7", "page", "Delivery notes", text="Delivery notes\nA failed message is resent with redelivery.", acl="confluence:ORB", page_id="7")
     s.add_node("conf:8", "page", "Billing notes", text="Billing notes\nInvoice totals.", acl="confluence:ORB", page_id="8")
     s.commit()
@@ -53,21 +53,25 @@ def test_a_page_found_only_by_a_synonym_in_its_body_reaches_the_fetch(graph):
 
 
 def test_no_body_at_rest_no_body_vectors_and_health_says_so(graph, tmp_path):
-    t = Store(tmp_path / "t.db")
-    t.add_node("conf:7", "page", "Delivery notes", text="Delivery notes", acl="confluence:ORB", page_id="7")  # index_body = false
+    t = Store(tmp_path / "t.db")  # map only (the default): the body given here is dropped
+    t.add_node("conf:7", "page", "Delivery notes", text="Delivery notes\nA failed message is resent.", acl="confluence:ORB", page_id="7")
     t.commit()
     embed.build_vectors(t, fake)
     t.commit()
-    assert set(t.vector_hashes()) == {"conf:7"}
-    h = _meaning(t.path)
-    assert h["graph_meaning"] is False and h["graph_vectors"] == 1 and "no page-body vectors" in h["graph_meaning_problem"]
+    assert set(t.vector_hashes()) == {"conf:7"} and t.node("conf:7")["text"] == "Delivery notes"
+    h = _meaning(t.path)  # title vectors alone are search by meaning; no content is stored
+    assert h == {"graph_meaning": True, "graph_vectors": 1, "graph_stores_content": False}
 
 
 def test_health_is_on_only_with_body_vectors_of_this_model_and_a_loadable_model(graph, monkeypatch, tmp_path):
-    assert _meaning(tmp_path / "none.db") == {"graph_meaning": False, "graph_vectors": 0, "graph_meaning_problem": "no graph"}
+    assert _meaning(tmp_path / "none.db") == {"graph_meaning": False, "graph_vectors": 0, "graph_meaning_problem": "no graph",
+                                              "graph_stores_content": False}
     embed.build_vectors(graph, fake)
     graph.commit()
-    assert _meaning(graph.path) == {"graph_meaning": True, "graph_vectors": 4}  # two titles, two body passages
+    assert _meaning(graph.path) == {"graph_meaning": True, "graph_vectors": 4, "graph_stores_content": True}  # two titles, two body passages
+    monkeypatch.setenv("DATABRICKS_APP_NAME", "kb-service")  # a deployed app with such a graph says so, loudly
+    assert "only the map may be stored" in _meaning(graph.path)["graph_content_problem"]
+    monkeypatch.delenv("DATABRICKS_APP_NAME")
     monkeypatch.setattr(embed, "meaning_embedder", lambda download=False: None)
     assert "not loadable" in _meaning(graph.path)["graph_meaning_problem"]
     monkeypatch.setattr(embed, "MODEL", "other/model")

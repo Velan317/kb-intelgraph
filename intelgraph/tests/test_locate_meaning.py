@@ -29,7 +29,7 @@ def fake_model(monkeypatch):
 
 
 def graph(tmp_path):
-    s = Store(tmp_path / "g.db")
+    s = Store(tmp_path / "g.db", content=True)
     s.add_node("code:r:ingest", "function", "ingest_attachment()", text="ingest_attachment()", acl="code:r", repo="r", source_file="k.py", line=3)
     s.add_node("git:r:aaa", "commit", "Knowledge: read files sent with a conversation", text="Knowledge: read files sent with a conversation\n\nSECRETBODY\nmore",
                acl="code:r", repo="r", date="2026-11-02T10:00:00+00:00")
@@ -63,7 +63,7 @@ def test_page_body_is_embedded_in_passages_only_when_the_graph_stores_it(tmp_pat
     from intelgraph import confluence
     body = "".join(f"<p>Paragraph {i} about redelivery of failed messages, {'x' * 300}.</p>" for i in range(8))
     page = [{"id": "7", "title": "Delivery Retry Policy", "spaceKey": "ORB", "body": {"storage": {"value": body}}}]
-    s = Store(tmp_path / "g.db")
+    s = Store(tmp_path / "g.db", content=True)
     confluence.load(s, page, index_body=True)
     embed.build_vectors(s, fake)
     ids = set(s.vector_hashes())
@@ -77,7 +77,7 @@ def test_page_body_is_embedded_in_passages_only_when_the_graph_stores_it(tmp_pat
 
 
 def test_changed_page_reembeds_only_its_changed_passages_and_delete_takes_them(tmp_path):
-    s = Store(tmp_path / "g.db")
+    s = Store(tmp_path / "g.db", content=True)
     lines = [f"line {i} " + "y" * 300 for i in range(6)]
     s.add_node("conf:9", "page", "Long page", text="\n".join(["Long page"] + lines), acl="confluence:X", page_id="9")
     embed.build_vectors(s, fake)

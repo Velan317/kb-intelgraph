@@ -28,7 +28,8 @@ def _rows(path: Path, sql: str, args: tuple = ()) -> list[tuple]:
 def user_files(data: Path, user: str) -> list[Path]:
     """The token files of one user: same name rule as AgentKBLayer._token_file (signed API and console)."""
     name = hashlib.sha256(user.encode()).hexdigest()[:32] + ".json"
-    return [p for p in (data / "tokens" / name, data / "console-tokens" / name) if p.exists()]
+    code = name[:-5] + ".code.json"  # kb.web_map.code_token_file: the person's code-host token beside it
+    return [p for p in (data / "tokens" / name, data / "console-tokens" / name, data / "console-tokens" / code) if p.exists()]
 
 
 # The two f-strings that build SQL below only splice in constants and '?' placeholders: bandit B608 is silenced on them.

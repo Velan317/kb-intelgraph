@@ -127,6 +127,6 @@ def gerrit_load(store: Store, changes: list[dict], repo: str, projects: set[str]
                                line=cm.get("line", 0), author=(cm.get("author") or {}).get("name", ""), at=cm.get("updated", ""))
                 store.add_edge(rid, cid, "part_of")
                 if store.node(f"file:{repo}:{path}"):
-                    store.add_edge(rid, f"file:{repo}:{path}", "comments_on", evidence=body[:120])
+                    store.add_edge(rid, f"file:{repo}:{path}", "comments_on", evidence="review comment")  # never the body
     store.commit()
     return len(changes)

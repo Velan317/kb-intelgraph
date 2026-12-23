@@ -19,8 +19,8 @@ OPEN = ["Open Overview Page", "openbody", "https://wiki.invalid/open", "Alice Op
 
 def build_graph(path):
     from intelgraph.store import Store
-    s = Store(path)
-    s.add_node("repo:r1", "repo", "r1", acl="code:r1", path="/x")
+    s = Store(path, content=True)  # bodies kept (a local opt-in): the map must still hide closed ones
+    s.add_node("repo:r1", "repo", "r1", acl="code:r1", path="/x", remote="acme/r1")
     s.add_node("file:r1:a.py", "file", "a.py", text="a.py", acl="code:r1", repo="r1", source_file="a.py")
     s.add_node("code:r1:f", "function", "run", text="run", acl="code:r1", repo="r1", source_file="a.py", line=1)
     s.add_edge("file:r1:a.py", "code:r1:f", "contains")
@@ -59,6 +59,14 @@ async def no_fetch(question, max_pages, token_file):
 def client(tmp_path, monkeypatch):
     build_graph(tmp_path / "graph.db")
     monkeypatch.setattr(web_map, "SETTINGS_TTL", 0)
+
+    async def sees_all(atlassian_file, code_file, site):  # this person's own tokens see everything: only the admin switch limits
+        return frozenset({"OPEN", "SECR"}), frozenset({"OPN", "SEC", "SECX"}), frozenset({"acme/r1"})
+    monkeypatch.setattr(web_map, "lookup", sees_all)
+
+    async def opens_all(atlassian_file, site, ids):  # ... and can open every page and issue in them
+        return set(ids)
+    monkeypatch.setattr(web_map, "confirm", opens_all)
     cfg = Config({"KB_SIGNING_KEY": "k", "KB_DATA_DIR": str(tmp_path), "KB_AGENT_PRINCIPALS": json.dumps({"sp@example": "intake-agent"})})
     with TestClient(create_app(cfg, fetch=no_fetch)) as c:
         c.store = SettingsStore(tmp_path / "settings")
@@ -144,3 +152,24 @@ def test_settings_flags_are_validated_and_stored(client):
     assert "index_body = false" in to_toml(cfg, "/d/g.db", "/d/w")
     cfg["confluence"]["titles_only"] = False
     assert "index_body" not in to_toml(cfg, "/d/g.db", "/d/w")
+
+
+def person_sees_all(monkeypatch, graph):
+    """Per-person access (always on a deployed app) for a person whose own tokens see every space, project and repository of
+    this graph, so only the admin's switches limit. A repository is shown to a person by its code-host name: one is given."""
+    import sqlite3
+    db = sqlite3.connect(graph)
+    db.execute("UPDATE nodes SET attrs = json_set(attrs, '$.remote', 'acme/' || label) WHERE kind = 'repo' AND json_extract(attrs, '$.remote') IS NULL")
+    db.commit()
+    acls = {r[0] for r in db.execute("SELECT DISTINCT acl FROM nodes")}
+    repos = frozenset(r[0] for r in db.execute("SELECT json_extract(attrs, '$.remote') FROM nodes WHERE kind = 'repo'"))
+    db.close()
+
+    async def sees(atlassian_file, code_file, site):
+        keys = lambda pre: frozenset(a.split(":", 1)[1] for a in acls if a.startswith(pre))  # noqa: E731
+        return keys("confluence:"), keys("jira:"), repos
+    monkeypatch.setattr(web_map, "lookup", sees)
+
+    async def opens(atlassian_file, site, ids):  # every page and issue opens for this person
+        return set(ids)
+    monkeypatch.setattr(web_map, "confirm", opens)

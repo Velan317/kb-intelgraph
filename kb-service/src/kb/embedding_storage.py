@@ -53,10 +53,11 @@ def embed(text: str, dim: int = EMBEDDING_DIM) -> list[float]:
     return _hash_embed(text, dim)
 
 
-def embed_many(texts: list[str]) -> list[list[float]]:
-    """Batch passage embedding — one model call instead of one per chunk."""
+def embed_many(texts: list[str], keep: bool = True) -> list[list[float]]:
+    """Batch passage embedding — one model call instead of one per chunk. keep=False: content read live for one request;
+    its vectors are neither cached nor written to the vector file."""
     if embedding_backend() == "local":
-        return local_models.embed_passages(texts)
+        return local_models.embed_passages(texts, keep)
     return [_hash_embed(t) for t in texts]
 
 

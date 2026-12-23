@@ -66,6 +66,24 @@ def snapshot(volume: Path, name: str, keep: int | None = None, now: datetime | N
     return dest
 
 
+def stores_content(path: Path) -> bool:
+    """Does this graph file hold more than the map (Rule 1: only the map may be stored)? Read on a private copy, because
+    opening a graph writes beside it. A file that is not a SQLite database holds no graph at all: False."""
+    import sqlite3
+    from intelgraph.store import Store  # not at import: see the module note
+    with tempfile.TemporaryDirectory() as d:
+        copy = Path(d) / "g.db"
+        shutil.copyfile(path, copy)
+        try:
+            s = Store(copy)
+        except sqlite3.DatabaseError:
+            return False
+        try:
+            return s.stores_content()
+        finally:
+            s.close()
+
+
 def fold_wal(*paths: Path) -> None:
     """Fold each SQLite file's write-ahead log into the file itself, so uploading the one file is complete and consistent.
     The state file is a database of its own (attached by intelgraph, with its own WAL), so it needs this as much as the graph."""
@@ -94,10 +112,15 @@ def restore(volume: Path, version: str) -> Path:
     if not m or not (volume / HISTORY / version).is_file():
         raise ValueError(f"no such kept version: {version!r}")
     pair = paired_state(version)
+    if m[1] + m[3] == "graph.db" and stores_content(volume / HISTORY / version):
+        raise ValueError(f"{version} stores page, ticket or code content (built before map only): it cannot be published again; "
+                         "rebuild instead")
     names = [(m[1] + m[3], version)] + ([(STATE, pair)] if pair and (volume / HISTORY / pair).is_file() else [])
     now = datetime.now(timezone.utc)  # one stamp: the files this restore replaces are kept as a pair too
+    content = (volume / "graph.db").is_file() and stores_content(volume / "graph.db")
     for name, _ in names:
-        snapshot(volume, name, now=now)
+        if not content:  # a published graph with content is replaced, never kept in history
+            snapshot(volume, name, now=now)
     for name, src in names:
         tmp = volume / (name + ".part")
         shutil.copyfile(volume / HISTORY / src, tmp)
@@ -217,7 +240,11 @@ def main(argv=None) -> int:
         ap.error("--volume is required")
     if a.restore is not None:
         if a.restore:
-            print("published", restore(a.volume, a.restore).name, "from", a.restore)
+            try:
+                print("published", restore(a.volume, a.restore).name, "from", a.restore)
+            except ValueError as exc:
+                print(f"refused: {exc}", file=sys.stderr)
+                return 1
             if (pair := paired_state(a.restore)):
                 kept = (a.volume / HISTORY / pair).is_file()
                 print(f"published {STATE} from {pair}" if kept else f"graph only: no {pair} was kept, so {STATE} is unchanged")

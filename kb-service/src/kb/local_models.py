@@ -73,8 +73,8 @@ def _vector_db() -> sqlite3.Connection | None:
     text, so the file must live inside the client environment (data residency) - in production, a
     Delta/AI Search index; this SQLite file is the local stand-in."""
     path = os.environ.get("KB_VECTOR_DB")
-    if not path:
-        return None
+    if not path or os.environ.get("DATABRICKS_APP_NAME") or os.environ.get("DATABRICKS_RUNTIME_VERSION"):
+        return None  # never on Databricks: these vectors are derived from page bodies, and only the map may be stored there
     db = sqlite3.connect(path, check_same_thread=False)
     db.execute("CREATE TABLE IF NOT EXISTS vec (key BLOB PRIMARY KEY, model TEXT, v BLOB)")
     db.execute("CREATE TABLE IF NOT EXISTS passage (key BLOB, page TEXT, PRIMARY KEY (key, page))")
@@ -164,8 +164,10 @@ def nearest_pages(question: str, n: int = 30) -> list[str]:
     return [ids[i] for i in np.argsort(-score)[:n]]
 
 
-def embed_passages(texts: list[str]) -> list[list[float]]:
+def embed_passages(texts: list[str], keep: bool = True) -> list[list[float]]:
     with _LOCK:
+        if not keep:  # read live for one request: embedded, never cached or written
+            return [v.tolist() for v in embedding_model().passage_embed(texts, batch_size=BATCH)] if texts else []
         return _embed_passages(texts)
 
 

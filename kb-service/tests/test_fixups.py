@@ -26,7 +26,7 @@ ORBIT = [{"id": "7", "title": "Delivery Retry Policy", "url": "https://x/wiki/7"
 
 def build(path):
     from intelgraph.store import Store
-    s = Store(path)
+    s = Store(path, content=True)  # this fixture models a graph that keeps bodies (a local opt-in)
     s.add_node("repo:intake-agent", "repo", "intake-agent", acl="code:ra", path="/x")
     for f, line in (("search.py", 3), ("files.py", 1), ("agent.py", 1)):
         s.add_node(f"file:intake-agent:{f}", "file", f, text=f"{f} uploaded files", acl="code:ra", repo="intake-agent", source_file=f)
@@ -111,7 +111,7 @@ def test_model_calls_of_a_development_request(make):
         d = ask(c, DEV, agentic=True)
     print("CALLS", Count.chat, Count.scores, d["retrieval"]["status"])
     assert d["kind"] == "dev_request" and d["outcome"] == "existing_work_found"
-    assert (Count.chat, Count.scores) == (1, 0)  # the analysis only: graph passages are not worth a hosted re-rank
+    assert (Count.chat, Count.scores) == (2, 0)  # the model-written searches and the analysis: graph passages are not worth a hosted re-rank
 
 
 RETRY = "How many times will Orbit Notify try to send a message before giving up?"
@@ -212,11 +212,11 @@ def test_a_dev_request_with_graph_hits_is_not_retried_and_the_analysis_is_asked_
     with make(llm=True, hosted_rerank=True) as c:
         d = ask(c, DEV, agentic=True)
         assert d["retrieval"]["status"] == "refused" and d["outcome"] == "existing_work_found" and d["related"]["code"]
-        assert (Count.chat, Count.scores, Count.rewrite) == (1, 0, 0)  # analysis once; no hosted re-rank; no retry
+        assert (Count.chat, Count.scores, Count.rewrite) == (2, 0, 0)  # searches + analysis once; no hosted re-rank; no retry
         Count.chat = Count.rewrite = 0
         # a subject nothing here is called filters nothing: the search without it finds pages, so no retry and no question
         d = ask(c, "i want to add a retry feature to my zeta service", agentic=True)
-    assert len(d["passes"]) == 1 and Count.rewrite == 0 and Count.chat == 2  # the analysis once, the answer once
+    assert len(d["passes"]) == 1 and Count.rewrite == 0 and Count.chat == 3  # the model-written searches, the analysis, the answer: once each
     assert d["retrieval"]["status"] == "ok" and not d.get("clarify")
 
 

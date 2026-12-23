@@ -248,12 +248,16 @@ class View:
             for n in nodes:
                 counts[n["kind"]] += 1
             links = self._scoped_links(repo, ids)
+        notes = json.loads(self.store.get_meta("notes", "[]"))
+        if query.restricted():  # under an access list: only the notes of repositories on this map (each note names its repo)
+            by_repo = json.loads(self.store.get_meta("notes_by_repo", "{}") or "{}")
+            notes = [n for k, v in by_repo.items() if f"repo:{k}" in self.nodes for n in v]
         out = {"nodes": nodes, "links": links, "counts": counts,
-               "built_at": self.store.get_meta("built_at"), "notes": json.loads(self.store.get_meta("notes", "[]")),
+               "built_at": self.store.get_meta("built_at"), "notes": notes,
                "edges_underlying": sum(l["count"] for l in links) - (self.synthetic if ids is None else
                                                                       sum(1 for l in links if l["source"].startswith("repo:") and l["rels"][0] in ("has_feature", "in_repo")))}
-        if ids is None:
-            out.update(edges_within_file=self.within, edges_unplaced=self.unplaced)
+        if ids is None:  # unplaced edges include edges to hidden nodes: not counted under an access list
+            out.update(edges_within_file=self.within, **({} if query.restricted() else {"edges_unplaced": self.unplaced}))
         else:
             out["repo"] = repo
         return out
@@ -353,11 +357,11 @@ class View:
 
     def _impact(self, nid: str) -> dict:
         """Display nodes affected by a change to a file, symbol or feature."""
+        if nid not in self.nodes and not query.allowed(self.raw.get(nid)):  # hidden or unknown: never walked, as in _expand
+            raise KeyError(nid)
         if nid.startswith("file:"):
             starts = [c["dst"] for c in self.store.edges(src=nid, rel="contains")]
         elif nid.startswith("feature:"):
-            if nid not in self.nodes:  # hidden (or unknown): its code footprint would confirm it exists
-                raise KeyError(nid)
             starts = sorted(query.footprint(self.store, nid))
         else:
             starts = [nid]

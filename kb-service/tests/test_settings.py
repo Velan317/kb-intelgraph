@@ -113,13 +113,22 @@ def test_admin_match_is_case_insensitive_and_state_needs_a_login(tmp_path):
     assert r.status_code == 200 and r.headers["cache-control"] == "no-store" and "KB settings" in r.text
 
 
-def test_non_admin_sees_state_without_the_email(tmp_path):
+def test_non_admin_sees_only_whether_sources_are_connected(tmp_path):
     e = Env(tmp_path)
     e.connect_all()
-    a = e.c.get("/settings/api/state", headers=ADMIN).json()["sources"]["atlassian"]
+    full = e.c.get("/settings/api/state", headers=ADMIN).json()
+    a = full["sources"]["atlassian"]
     u = e.c.get("/settings/api/state", headers=USER).json()
     assert a["email"] == AT["email"] and "email" not in u["sources"]["atlassian"] and u["admin"] is False
-    assert u["sources"]["atlassian"]["token_set"] is True and u["sources"]["github"]["repos"][0]["github"] == "Velan317/kb-intelgraph"
+    assert full["sources"]["github"]["repos"][0]["github"] == "Velan317/kb-intelgraph" and full["sources"]["atlassian"]["url"]
+    s = u["sources"]  # the read-only page keeps its shape; nothing that names what is read, where, or how much
+    assert s["atlassian"]["token_set"] is True and s["confluence"]["connected"] is True and s["github"]["connected"] is True
+    assert s["atlassian"]["url"] == "" and s["confluence"]["spaces"] == [] and s["jira"] == {
+        "jql": "", "project_keys": [], "titles_open": False, "connected": True, "test": None}
+    assert s["github"]["repos"] == [] and "token" not in s["atlassian"]
+    assert u["graph"]["nodes"] is None and u["build"]["message"] == "" and u["agents"] == []
+    for v in (AT["url"], "kb-intelgraph"):
+        assert v not in json.dumps(u), v
 
 
 # ---- validation
@@ -390,7 +399,7 @@ def test_build_success_swaps_the_graph_in(tmp_path):
     ids = {r[0] for r in __import__("sqlite3").connect(live).execute("SELECT id FROM nodes")}
     assert "new:1" in ids and "old:1" not in ids
     g = e.c.get("/settings/api/state", headers=ADMIN).json()["graph"]
-    assert g["exists"] and g["nodes"] == 2 and g["edges"] == 1 and g["modified"]
+    assert g["exists"] and g["nodes"] == 2 and g["edges"] == 1 and g["modified"] and g["sources_failed"] == []  # names: admins only
     assert not list((e.cfg.data / "settings").glob("build-*"))  # temp build dir removed
     assert '"kb_settings_build_finished"' in e.audit()
 

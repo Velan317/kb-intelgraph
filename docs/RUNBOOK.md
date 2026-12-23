@@ -17,9 +17,9 @@ To remove everything the bundle made: `databricks bundle destroy -t <target> -p 
 
 ## Roll back a bad graph
 Every refresh keeps the graph it replaces in `<volume>/history/` (newest 10; `KB_HISTORY_KEEP` or the job's `--keep` changes that).
-Vectors are kept the same way. Not yet run on a real workspace.
+Copies made before map only (2026-12-17) hold page bodies: delete them, do not restore them (deploy README, "Map only"). Not yet run on a real workspace.
 1. List the versions: `databricks bundle run kb_rollback -t <target> -p <profile> <vars> --params restore=` and read the task output.
-2. Publish one: `... --params restore=graph-<stamp>.db` (same for `vectors-<stamp>.db`). The file it replaces is kept too, so a rollback can be undone.
+2. Publish one: `... --params restore=graph-<stamp>.db`. The file it replaces is kept too, so a rollback can be undone.
 3. The app picks the file up within about 5 minutes. Check Settings: "Last built" and the node count.
 
 A refresh that fails or trips the guard never replaces the published graph, so most bad builds need no rollback.
@@ -35,7 +35,6 @@ All three jobs email the addresses in the bundle variable `alert_emails` when a 
 | Job / task | It failed because | Do this |
 |---|---|---|
 | `kb-refresh` / `build_graph` | The build or its guard failed, or the previous graph could not be copied to history. Published graph is unchanged. | Open the run output. A guard trip means a source shrank badly: check the source. A Confluence/Jira login error: see "Rotate the Atlassian token". |
-| `kb-refresh` / `pre_embed` | A real error (not a missing token, which is skipped and printed as `skipped: no KB_PREEMBED_TOKEN`). | Read the output. Vectors stay as they were; the graph is fine. |
 | `kb-ops` / `graph_fresh` | `graph.db` is missing or over 3 hours old, or the Atlassian token is within 14 days of the expiry date entered on Settings (or past it). | Check `kb-refresh` runs (is it paused? failing?). For the token, rotate it. |
 | `kb-ops` / `audit_alerts` | An agent is over its read, distinct-user or denial limit in the last hour, there are many denials from unknown callers, an audit file's hash chain is broken, or there are no audit files. | Read the JSON in the output (counts only). Over a limit: ask who runs that agent; if unexplained, disable it (below). Broken chain: treat as tampering or a damaged upload; keep the file, do not edit it. |
 | `kb-ops` / `audit_retention` | A file older than the retention failed its hash-chain check and was left in place. | Same as a broken chain. The task keeps failing until the file is dealt with. |
@@ -60,10 +59,10 @@ Not yet run on a real workspace for any of these. Secrets are read when the app 
 - Retention: `kb-ops` / `audit_retention` moves files older than 365 days (by the date in the file name) to `<audit volume>/audit/archive/` after verifying each one. Never fewer than 30 days; nothing is deleted. Change the number in `databricks.yml` (the task's `--retention-days`). By hand: `python -m kb.ops_checks --archive-audit <audit folder> --retention-days 365`.
 
 ## Restore from the volume history
-`<volume>/history/` holds `graph-<UTC stamp>.db` and `vectors-<UTC stamp>.db`; the stamp is when the file was replaced. See "Roll back a bad graph". There is no history for the models folder or the audit files.
+`<volume>/history/` holds `graph-<UTC stamp>.db` (and, from before map only, `vectors-<UTC stamp>.db`, to be deleted); the stamp is when the file was replaced. See "Roll back a bad graph". There is no history for the models folder or the audit files.
 
 ## `/api/health` shows `graph_sources_failed`
-A list of the sources the last graph build could not sync (`[]` = all synced). The build was marked `degraded` and the graph was still published, so the app serves what it had for those sources.
+How many sources the last graph build could not sync (`0` = all synced); an admin sees their names on the Settings page (graph section). The build was marked `degraded` and the graph was still published, so the app serves what it had for those sources.
 Open the last `kb-refresh` run output and read `source_errors`; fix the cause (usually the Atlassian token or a changed address) and run `kb-refresh` again. The graph server's own `/health` shows the same list as `source_errors`. Tested locally only.
 
 ## The guard refuses to publish

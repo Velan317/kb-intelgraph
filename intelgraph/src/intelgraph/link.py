@@ -145,9 +145,9 @@ def tune(store: Store, target: float = 0.9, min_reviews: int = 20) -> dict:
 def _code_mentions(store: Store, projects: set[str]) -> int:
     count = 0
     for n in store.nodes(prefix="code:"):
-        for key in keys_in(n["text"], projects):
+        for key in keys_in(n["text"], projects) | {k for k in n["attrs"].get("mentions", []) if k.split("-")[0] in projects}:
             store.add_node(f"jira:{key}", "issue", key, stub=True)
-            store.add_edge(n["id"], f"jira:{key}", "mentions", evidence=n["text"][:200])
+            store.add_edge(n["id"], f"jira:{key}", "mentions", evidence=n["label"][:200])
             count += 1
     return count
 

@@ -16,12 +16,14 @@ Before graph.db / graph.state.db are overwritten the previous published ones are
 graph.state-<same stamp>.db and only the newest --keep (default 10, env KB_HISTORY_KEEP) are kept; if a copy fails the task
 fails and nothing is overwritten.
 Roll back with: python -m kb.ops_checks --volume <volume> --restore <graph file name> (restores the state file of that build too).
-Keep page bodies out of the graph where data residency requires it: `index_body = false` in the config.
-The build also writes the graph's meaning vectors (titles and names; with index_body on, passages of page and ticket bodies)
-with the model in <volume>/models, the same files the app loads, so build and question time run the same model and nothing is
+The graph is map only: titles, space names, links, names, paths, dates, authors; never a page body, ticket description, commit,
+PR, review or chat body, or code comment. intelgraph's Store refuses content on Databricks whatever the config says, and this
+script drops the local opt-in from its environment too. A published graph from before this rule is stripped by the build.
+The build also writes the graph's meaning vectors (titles and names only) with the model in <volume>/models, the same files the app loads, so build and question time run the same model and nothing is
 downloaded. Without that model no vectors are written and the app's /api/health shows graph_meaning false, with the reason.
 """
 import argparse
+import atexit
 import os
 import shutil
 import sqlite3
@@ -37,6 +39,7 @@ sys.path.insert(0, str(Path(_here).resolve().parents[1]))  # bundle root: kb/ an
 from kb import assets, ops_checks  # noqa: E402
 
 os.environ.setdefault("INTELGRAPH_EMBED", "local")  # meaning vectors in the graph: without them lookups are word-only
+os.environ.pop("INTELGRAPH_STORE_CONTENT", None)  # map only on Databricks: the build subprocess inherits this environment
 
 
 def config_from_scope(scope: str, work: Path, workspace=None) -> Path:
@@ -68,6 +71,7 @@ def main() -> int:
     if bool(a.config) == bool(a.sources_scope):
         ap.error("give exactly one of --config or --sources-scope")
     work = Path(tempfile.mkdtemp(prefix="intelgraph-"))
+    atexit.register(shutil.rmtree, work, True)  # Graphify's output (names, code comments) must not outlive the run on the compute's disk
     if a.sources_scope:
         a.config = str(config_from_scope(a.sources_scope, work))
     elif a.secret_scope:  # the intelgraph subprocess below inherits them
@@ -78,6 +82,8 @@ def main() -> int:
     state = db.with_name(Path(ops_checks.STATE).name)  # intelgraph's state_path(db): it finds the pulled file next to the graph
     if not assets.pull(a.volume, "graph.db", db):  # start from the published graph: incremental sync
         print("no published graph yet: full build")
+    # A published graph from before map only (it stores content) is never copied into history/ (Rule 1); this build strips it.
+    keep_old = not (db.exists() and ops_checks.stores_content(db))
     if not assets.pull(a.volume, ops_checks.STATE, state):  # verdicts and the history baseline
         print("no published state file yet: no verdicts, and this build is the history baseline")
     cmd = [shutil.which("intelgraph") or "intelgraph", "--db", str(db), "--config", a.config, "build", "--guard", "--incremental"]
@@ -89,8 +95,10 @@ def main() -> int:
     try:
         ops_checks.fold_wal(*files)
         now = datetime.now(timezone.utc)  # one stamp: the pair of copies of the previous build
-        for p in files:
+        for p in files if keep_old else []:
             ops_checks.snapshot(Path(a.volume), p.name, a.keep, now)  # the volume as a path: /Volumes/... on job compute
+        if not keep_old:
+            print("the previous graph stores content: not kept in history (only the map may be stored)")
     except (OSError, sqlite3.Error) as exc:
         print(f"could not keep the previous graph ({type(exc).__name__}): the published graph is unchanged", file=sys.stderr)
         return 1

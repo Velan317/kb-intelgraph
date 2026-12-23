@@ -3,8 +3,10 @@
 Access control: if INTELGRAPH_ALLOW is set (comma list of acl prefixes, e.g.
 "code:,jira:PAY,confluence:ENG"), nodes outside it are invisible to every query.
 """
+import math
 import os
-from collections import deque
+import subprocess
+from collections import Counter, deque
 from contextvars import ContextVar
 from pathlib import Path, PurePosixPath
 
@@ -16,6 +18,9 @@ IMPACT_RELS = CODE_RELS | {"contains", "defined_in"}  # symbol -> its file -> it
 
 # Per-request access list (central server: set from the caller's token). None = use INTELGRAPH_ALLOW.
 ALLOW: ContextVar[tuple[str, ...] | None] = ContextVar("intelgraph_allow", default=None)
+# Per-request item list (kb-service map, per person): None = off. A set = a Confluence page or Jira issue node is visible
+# only when its id is in it (confirmed live under the caller's own token), on top of ALLOW.
+ITEMS: ContextVar[frozenset | None] = ContextVar("intelgraph_items", default=None)
 
 
 def _allow() -> list[str]:
@@ -33,10 +38,16 @@ def restricted() -> bool:
 def allowed(node: dict | None) -> bool:
     if node is None:
         return False
+    items = ITEMS.get()
+    if items is not None and str(node["id"]).startswith(("conf:", "jira:")) and node["id"] not in items:
+        return False
     allow = _allow()
+    if not allow:
+        return True
+    if not node["acl"]:  # a placeholder no source vouches for: never under a per-request list (one person's)
+        return ALLOW.get() is None
     # An entry matches an acl exactly, or as a ":"-bounded prefix: "jira:PAY" must not admit "jira:PAYX".
-    return not allow or not node["acl"] or any(node["acl"] == a or node["acl"].startswith(a if a.endswith(":") else a + ":")
-                                               for a in allow)
+    return any(node["acl"] == a or node["acl"].startswith(a if a.endswith(":") else a + ":") for a in allow)
 
 
 def visible(store: Store, ids) -> list[dict]:
@@ -130,6 +141,64 @@ def source(store: Store, node_id: str, context: int = 30) -> str:
     start = max(0, n["attrs"].get("line", 1) - 1)
     body = lines[start:start + context]
     return "\n".join(f"{start + i + 1:>5} {line}" for i, line in enumerate(body))
+
+
+SEEDS = 20  # live hits handed to locate per search
+
+
+def weigh(hits: dict[str, set[str]], label: str, cap: int = SEEDS) -> dict:
+    """locate seeds from one live search: {node id: words it matched} -> {node id: [score, reason, words]}. An item scores the
+    rarity (idf over the items found) of the words it matched, normalised to the best item, as locate normalises text matches."""
+    df = Counter(w for ws in hits.values() for w in ws)
+    raw = {i: sum(math.log(1 + len(hits) / df[w]) for w in ws) for i, ws in hits.items()}
+    top = max(raw.values(), default=0.0) or 1.0
+    return {i: [round(raw[i] / top, 3), f"text match {raw[i] / top:.2f} ({label})", sorted(hits[i])]
+            for i in sorted(raw, key=lambda i: (-raw[i], i))[:cap]}
+
+
+def _enclosing(store: Store, repo: str, path: str, line: int, memo: dict) -> str | None:
+    """The map node a matching line falls in: the nearest function, class or module symbol above it in that file, else the file."""
+    fid = f"file:{repo}:{path}"
+    if fid not in memo:
+        kids = [store.node(e["dst"]) for e in store.edges(src=fid, rel="contains")] if store.node(fid) else None
+        memo[fid] = kids and sorted(((k["attrs"].get("line", 1), k["id"]) for k in kids if k and k["kind"] != "rationale"), reverse=True)
+    if memo[fid] is None:
+        return None  # a file the map does not hold (docs, config): nothing to point at
+    return next((i for n, i in memo[fid] if n <= line), fid)
+
+
+def grep(store: Store, words: list[str]) -> tuple[dict, str | None]:
+    """Live code search: each local checkout the map points at is grepped for the words at question time (git grep: no index,
+    nothing written). The matching lines are not kept, only the map nodes they fall in, as locate seeds. -> (seeds, note).
+    A repository mapped through the API is not searched (its code host's search is not built yet), nor a checkout that is not
+    on this machine; the note says so."""
+    words = [w for w in dict.fromkeys(w.lower() for w in words) if len(w) > 2][:24]
+    hits: dict[str, set[str]] = {}
+    memo: dict = {}
+    skipped = []
+    for repo in store.nodes(kind="repo"):
+        a, name = repo["attrs"], repo["label"]
+        if not allowed(repo) or not words:
+            continue
+        if a.get("remote") or not a.get("path") or not Path(a["path"]).is_dir():
+            skipped.append(name)
+            continue
+        cmd = ["git", "-C", a["path"], "grep", "-n", "-o", "-i", "-I", "-F", *[x for w in words for x in ("-e", w)]]
+        try:
+            done = subprocess.run(cmd, capture_output=True, text=True, timeout=10)
+            if done.returncode > 1:  # not a git repository: the same search over the folder's files
+                done = subprocess.run(cmd[:4] + ["--no-index"] + cmd[4:], capture_output=True, text=True, timeout=10)
+        except (OSError, subprocess.TimeoutExpired):
+            skipped.append(name)
+            continue
+        for row in done.stdout.splitlines():
+            path, n, match = row.rsplit(":", 2)  # the words carry no ":"; a path may
+            node = _enclosing(store, name, path, int(n), memo) if n.isdigit() else None
+            if node and allowed(store.node(node)):
+                hits.setdefault(node, set()).add(match.lower())
+    # a count, never names: the note reaches answers about other subjects
+    note = f"code of {len(skipped)} repositories not searched live: no local checkout here (code host search not built yet)" if skipped else None
+    return weigh(hits, "live code search"), note
 
 
 def neighbours(store: Store, node_id: str, limit: int = 40) -> list[str]:

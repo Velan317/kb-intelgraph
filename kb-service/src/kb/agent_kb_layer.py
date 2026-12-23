@@ -164,9 +164,21 @@ class KBContext:
     topic: str = ""  # kb.question: what is asked about the subject
     kind: str = "doc_question"  # kb.question: doc_question | dev_request | locate | vague
     graph_hit: bool = False  # the graph supplied on-subject code, commits or tickets among the passages read (kb.agentic does not retry for a documentation page then)
+    live: dict = field(default_factory=dict)  # the fetch's live searches: {seeds: map ids found live, notes}; ids and scores only, kept out of the sealed context
 
     def as_sources(self) -> dict[str, str]:
         return {s.label: s.text for s in self.sources}
+
+
+def _masked(page: dict) -> dict:
+    """Possible secrets masked and zero-width characters stripped: the same page text always gives the same copy."""
+    clean = lambda t: _ZERO_WIDTH.sub("", redact(t))  # noqa: E731
+    return page | {"title": clean(page["title"]), "body": clean(page["body"])}
+
+
+def _fresh(page: dict) -> bool:
+    """Content read live for this request only: code lines, or a page only a model-written search found (kb.intelgraph_fetch)."""
+    return bool(page.get("code") or page.get("live"))
 
 
 def _artifact(page: dict) -> IngestionArtifact:
@@ -213,7 +225,7 @@ class AgentKBLayer:
         self._token_dir = token_dir
         self._fetch = fetch
         self._memory = memory
-        self._scanned: dict[str, tuple[float, tuple]] = {}  # content sha256 -> (when, _scan result)
+        self._scanned: dict[str, tuple[float, tuple]] = {}  # content sha256 -> (when, (verdict, findings, masked)): no page text
 
     def _agent(self, agent_cert: x509.Certificate, resource: str, action: str) -> str:
         spiffe_id = self._gateway._authorize(agent_cert, resource=resource, action=action)
@@ -233,16 +245,17 @@ class AgentKBLayer:
 
     def _scan(self, page: dict) -> tuple[Verdict, dict, list[str], bool]:
         """Scan a page once per content version: the same bytes get the same verdict, so a
-        page read again within SCAN_TTL reuses it (logged as a reuse, never silently)."""
+        page read again within SCAN_TTL reuses it (logged as a reuse, never silently). Only the verdict is kept:
+        a hit needs the very bytes this person's own fetch just returned, and a masked copy is made again from them."""
         key = hashlib.sha256(_artifact(page).content).hexdigest()
         hit = self._scanned.get(key)
         if hit and time.time() - hit[0] < SCAN_TTL:
-            verdict, kept, findings, masked = hit[1]
+            verdict, findings, masked = hit[1]
             self._audit.append({"event": "scan_reused", "artifact_id": f"confluence-{page['id']}",
                                 "content_sha256": key, "verdict": verdict.value})
-            return verdict, page | {"title": kept["title"], "body": kept["body"]}, findings, masked
+            return verdict, _masked(page) if masked else page, findings, masked
         result = self._scan_now(page)
-        self._scanned[key] = (time.time(), result)
+        self._scanned[key] = (time.time(), (result[0], result[2], result[3]))
         return result
 
     def _scan_now(self, page: dict) -> tuple[Verdict, dict, list[str], bool]:
@@ -254,8 +267,7 @@ class AgentKBLayer:
         result = check(page)
         fixable = lambda f: f.check == "sensitive_data" or f.detail.startswith("zero-width")
         if result.verdict == Verdict.QUARANTINED and all(fixable(f) for f in result.findings):
-            clean = lambda t: _ZERO_WIDTH.sub("", redact(t))
-            masked = page | {"title": clean(page["title"]), "body": clean(page["body"])}
+            masked = _masked(page)
             again = check(masked)
             if again.verdict == Verdict.CLEARED:
                 return again.verdict, masked, [f.detail for f in result.findings], True
@@ -318,7 +330,8 @@ class AgentKBLayer:
             for page in [*attached, *fetched["pages"]]:
                 if self._ocr and page.get("images"):  # figure text joins the page before it is scanned
                     page = page | {"body": with_figure_text(page["body"], page["images"], self._ocr)}
-                verdict, page, findings, was_masked = self._scan(page)
+                # Read live and held for this request only (code lines, pages only a model-written search found): never cached.
+                verdict, page, findings, was_masked = self._scan_now(page) if _fresh(page) else self._scan(page)
                 if verdict == Verdict.CLEARED:
                     cleared.append(page)
                     if was_masked:
@@ -327,7 +340,7 @@ class AgentKBLayer:
                     withheld.append({"id": page["id"], "title": page["title"], "verdict": verdict.value, "findings": findings})
         await asyncio.to_thread(scan_all)
 
-        ctx = KBContext(agent=name, user=user, status="ok", withheld=withheld, masked=masked, question=question,
+        ctx = KBContext(agent=name, user=user, status="ok", withheld=withheld, masked=masked, question=question, live=fetched.get("live") or {},
                         seen=[p["title"] for p in cleared], page_versions={
             source_key(p["title"], p.get("url")): hashlib.sha256(p["body"].encode()).hexdigest() for p in cleared})
         if self._memory is not None:
@@ -420,7 +433,11 @@ class AgentKBLayer:
         page_of = {f"confluence-{p['id']}": p for p in cleared}
         routed = passages(cleared)
         text_by_id = {c.chunk_id: c.text for _, c, _ in routed}
-        for (artifact, chunk, doc_type), vector in zip(routed, embed_many([embedding_text(a, c) for a, c, _ in routed])):
+        fresh = [_fresh(page_of[a.artifact_id]) for a, _, _ in routed]
+        texts = [embedding_text(a, c) for a, c, _ in routed]
+        kept = iter(embed_many([t for t, f in zip(texts, fresh) if not f]))
+        new = iter(embed_many([t for t, f in zip(texts, fresh) if f], keep=False) if any(fresh) else [])  # not cached, not written to a vector file
+        for (artifact, chunk, doc_type), vector in zip(routed, [next(new) if f else next(kept) for f in fresh]):
             store.upsert(chunk.chunk_id, vector, build_payload(artifact, chunk, doc_type))
         bm25.build(route_chunks([(c, d) for _, c, d in routed])[1])
         # The gateway re-checks kb.retrieval/retrieve: RAG is a separate grant from Confluence read.

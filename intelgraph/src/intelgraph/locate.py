@@ -177,7 +177,9 @@ def near_pages(store: Store, text: str, n: int = 30) -> list[str]:
     return out
 
 
-def locate(store: Store, question: str, pages: int = 10, issues: int = 5, code: int = 6, changes: int = 6) -> dict:
+def locate(store: Store, question: str, pages: int = 10, issues: int = 5, code: int = 6, changes: int = 6, live: dict | None = None) -> dict:
+    """live: {node id: [score, reason, ...]} from searches run live at question time (query.weigh): they add to a node's score
+    like a text match and hop the same way, in place of the page, ticket and comment text the map no longer stores."""
     ts = terms(question)
     if not ts:
         return {"terms": [], "pages": [], "issues": [], "code": [], "changes": []}
@@ -194,6 +196,10 @@ def locate(store: Store, question: str, pages: int = 10, issues: int = 5, code: 
         # ("pdf attachment" for "read uploaded files") only just over the floor, and scaled from zero it never survived the hop to its files.
         score[nid] += 0.5 + 0.5 * min(1.0, (sim - MEANING_FLOOR) / (MEANING_TOP - MEANING_FLOOR))
         why[nid].append(f"close in meaning ({sim:.2f})")
+    for nid, (s, reason, *_) in (live or {}).items():
+        if query.allowed(store.node(nid)):
+            score[nid] += s
+            why[nid].append(reason)
     # One hop from the strongest matches; then from the tickets that hop reached, on to the pages that specify them
     # (commit -> ticket it names -> page), at half weight.
     reached = _hop(store, sorted(score, key=score.get, reverse=True)[:30], HOP, 1.0, score, why)

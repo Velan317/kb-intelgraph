@@ -195,6 +195,7 @@ function paint() {
   $("g-info").innerHTML = gr.exists
     ? `<div class="stats"><div><b>${esc(gr.nodes ?? "?")}</b>nodes</div><div><b>${esc(gr.edges ?? "?")}</b>edges</div></div><div class="hint">Last built ${esc(when(gr.modified))}</div>`
     : '<p class="muted">No graph has been built yet.</p>';
+  if ((gr.sources_failed || []).length) $("g-info").innerHTML += `<p class="hint">Did not sync in the last build: ${esc(gr.sources_failed.join(", "))}</p>`;
   if (gr.exists && !s.confluence.connected && !s.jira.connected && !s.github.connected)
     $("g-info").innerHTML += '<p class="hint">This graph was built outside this page (for example the sample graph); no source here is connected to it.</p>';
   const running = b.state === "running";

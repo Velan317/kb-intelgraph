@@ -5,7 +5,11 @@ browser cannot sign): they need the Databricks login the Apps proxy forwards, pl
 makes cross-site posts impossible. Each person's Confluence grant is their own: a token file per
 identity under <data>/console-tokens (never read by the signed /api/read), obtained by an OAuth
 sign-in that cannot open a browser here, so the authorization URL goes back to the page and Atlassian
-redirects to /console/callback on this app.
+redirects to /console/callback on this app. A person may also save their own code-host personal access token
+(beside their Confluence token file, same folder and mode): it decides which repositories they see. It is never
+logged or sent back, and can be removed. On save the code host is asked whose token it is; that login is kept beside the
+token, shown to the person and audited (the code host gives no email to match, so it is recorded, not enforced). An
+Atlassian sign-in must belong to the signed-in person: its owner's email must equal the forwarded email, or it is deleted.
 """
 from __future__ import annotations
 
@@ -29,7 +33,9 @@ from mcp.shared.auth import AuthorizationCodeResult
 from kb import agentic, generation, request_kinds as rk
 from kb.confluence_connector import SIGN_IN, narrow_scope
 from kb.question import fields_problem, on_subject
-from kb.web_map import identity
+from kb.settings_store import clean_token
+from kb.shared_read import token_owner
+from kb.web_map import RULE, code_login, code_token_file, identity
 
 log = logging.getLogger("kb.console")
 TTL = 600  # seconds a started sign-in stays valid
@@ -108,6 +114,16 @@ def register_console(app: FastAPI, cfg, layer, audit, cert, handle) -> None:
         except (OSError, ValueError):
             return False
 
+    def forget(who: str) -> None:  # the person's cached access list (kb.web_map), looked up again on the next request
+        if f := getattr(app.state, "forget_person", None):
+            f(who)
+
+    def saved_login(who: str) -> str | None:
+        try:
+            return json.loads(code_token_file(layer._token_file(who)).read_text()).get("login")
+        except (OSError, ValueError, AttributeError):
+            return None
+
     def ended(task: asyncio.Task) -> None:
         running.discard(task)
         if not task.cancelled() and task.exception():
@@ -132,6 +148,7 @@ def register_console(app: FastAPI, cfg, layer, audit, cert, handle) -> None:
             items = []
         return {"graph": (cfg.data / "graph.db").exists(), "model": os.environ.get("KB_LLM", "").split(":", 1)[-1] or None,
                 "demo": bool(demo), "shared_read": app.state.shared_read(layer._token_file(who)), "signed_in": signed_in(layer._token_file(who)),
+                "code_token": code_token_file(layer._token_file(who)).exists(), "code_login": saved_login(who),
                 "examples": [i["question"] for i in items if i.get("kind") == "answerable"][:4]}
 
     @app.post("/console/api/ask")
@@ -152,17 +169,19 @@ def register_console(app: FastAPI, cfg, layer, audit, cert, handle) -> None:
         drop_stale_registration(layer._token_file(who), uri)
         before, t0 = dict(generation.USAGE), time.perf_counter()
         url_fut = asyncio.get_running_loop().create_future()
+        rule = await app.state.graph_allow_for(who)  # this person's own rule, for the read below and the lists after it
 
         async def read():
             if agentic_on and os.environ.get("KB_LLM"):
                 return await agentic.read(layer, c, who, question, previous=previous)
             ctx = await layer.read(c, who, question, previous=previous)
             return ctx, [{"query": question, "status": ctx.status, "reason": ctx.refusal_reason}]
-        marker = SIGN_IN.set(hooks(who, uri, url_fut))
+        marker, ruled = SIGN_IN.set(hooks(who, uri, url_fut)), RULE.set(rule)
         try:
-            task = asyncio.create_task(read())  # copies the context, so the read sees the hooks
+            task = asyncio.create_task(read())  # copies the context, so the read sees the hooks and the rule
         finally:
             SIGN_IN.reset(marker)
+            RULE.reset(ruled)
         await asyncio.wait({task, url_fut}, return_when=asyncio.FIRST_COMPLETED)
         if url_fut.done():  # no usable token: the read waits for the callback while the page shows the button
             running.add(task)
@@ -181,10 +200,12 @@ def register_console(app: FastAPI, cfg, layer, audit, cert, handle) -> None:
 
         def look():  # in a worker thread with its own connection: the graph lookups never wait on the event loop
             store = handle.get() if (cfg.data / "graph.db").exists() else None
-            allow = app.state.graph_allow(store) if store else None  # display only: the map's visibility rule
-            seen = rk.gather(store, allow, question, ctx.kind, ctx.topic, subject) if store else view
+            allow = rule(store) if store else None  # this person's rule
+            seen = rk.gather(store, allow, question, ctx.kind, ctx.topic, subject, ctx.live.get("seeds")) if store else view
             return seen, rk.clarify(store, allow, ctx, seen["related"])  # a vague request that reads fine as asked, about one subject, is answered
         view, clarify = await asyncio.to_thread(look)
+        live = set(ctx.seen) | {w["title"] for w in ctx.withheld}  # titles the live fetch under this person's token returned
+        view["graph_pages"] = [p for p in view["graph_pages"] if p["title"] in live]  # a map title alone may name a restricted page
         if ctx.subject_terms:  # "picked" means used: a page of another product was set aside as evidence, so it is not listed as picked
             used = {s.title for s in ctx.sources}
             view["graph_pages"] = [p for p in view["graph_pages"] if p["title"] in used or on_subject(ctx.subject_terms, p["title"])]
@@ -224,7 +245,7 @@ def register_console(app: FastAPI, cfg, layer, audit, cert, handle) -> None:
                 "retrieval": {"status": ctx.status, "refusal": ctx.refusal_reason,
                               "sources": [{"label": s.label, "title": s.title, "url": s.url, "relevance": s.relevance, "trust": s.trust, "text": s.text}
                                           for s in ctx.sources]},
-                "passes": passes, "draft": draft, "final": final, "note": note,
+                "passes": passes, **({"live": ctx.live["notes"]} if ctx.live.get("notes") else {}), "draft": draft, "final": final, "note": note,
                 "ms": {"retrieve": round((t1 - t0) * 1000), "answer": round((t2 - t1) * 1000)},
                 "tokens": {"in": used["prompt"], "out": used["out"], "calls": used["calls"]},
                 "model": os.environ.get("KB_LLM", "").split(":", 1)[-1] or None}
@@ -265,6 +286,20 @@ def register_console(app: FastAPI, cfg, layer, audit, cert, handle) -> None:
         path = layer._token_file(who)
         for _ in range(80):  # the exchange runs in the waiting read; wait up to 20 s for the stored token
             if signed_in(path):
+                forget(who)
+                caller = hashlib.sha256(who.encode()).hexdigest()[:16]
+                if "@" in who:  # an email to compare (X-Forwarded-User alone gives none): the account must be this person's
+                    try:
+                        owners = await token_owner(json.loads(path.read_text()).get("tokens"))
+                    except (OSError, ValueError):
+                        owners = set()
+                    if who not in owners:  # another person's account, or an owner that cannot be told: fail closed
+                        path.unlink(missing_ok=True)
+                        audit.append({"event": "kb_console_sign_in", "decision": "deny", "caller": caller, "reason": "account is not the signed-in person's"})
+                        return HTMLResponse(DONE.format(msg="That Atlassian account is not yours (its email is not the one you are "
+                                                            "signed in to Databricks with), so it was not kept. Sign in with your own account"),
+                                            status_code=403)
+                audit.append({"event": "kb_console_sign_in", "decision": "allow", "caller": caller})
                 return HTMLResponse(DONE.format(msg="Signed in, return to the console"))
             await asyncio.sleep(0.25)
         return HTMLResponse(DONE.format(msg="Sign-in received. If the console still asks you to sign in, try again"))
@@ -275,4 +310,36 @@ def register_console(app: FastAPI, cfg, layer, audit, cert, handle) -> None:
         layer._token_file(who).unlink(missing_ok=True)
         for k in [k for k, p in pending.items() if p.user == who]:
             pending.pop(k).fut.cancel()
+        forget(who)
+        return {"ok": True}
+
+    @app.post("/console/api/code-token")
+    async def save_code_token(request: Request):
+        who = posted(request)
+        raw = await request.body()
+        try:
+            if len(raw) > 2048:
+                raise ValueError
+            token = clean_token(json.loads(raw)["token"])
+        except (ValueError, KeyError, TypeError):  # never echo the body: it holds the token
+            raise HTTPException(400, "send {token}: your own code-host personal access token")
+        login = await code_login(token)  # whose token it is; never stored without that
+        caller = hashlib.sha256(who.encode()).hexdigest()[:16]
+        if not login:
+            audit.append({"event": "kb_console_code_token", "decision": "deny", "caller": caller, "reason": "code host did not accept the token"})
+            raise HTTPException(400, "the code host did not accept that token (or could not be reached); nothing was saved")
+        path = code_token_file(layer._token_file(who))
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as f:
+            f.write(json.dumps({"token": token, "login": login}))
+        path.chmod(0o600)
+        forget(who)
+        audit.append({"event": "kb_console_code_token", "decision": "allow", "caller": caller, "login": login})
+        return {"ok": True, "login": login}
+
+    @app.post("/console/api/code-token/remove")
+    async def remove_code_token(request: Request):
+        who = posted(request)
+        code_token_file(layer._token_file(who)).unlink(missing_ok=True)
+        forget(who)
         return {"ok": True}

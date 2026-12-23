@@ -1,6 +1,8 @@
 """/settings: a browser page where an admin connects Confluence, Jira and GitHub, tests each, and starts a graph build.
 
-Trust model: reading the page's state needs only the Databricks login the Apps proxy forwards (web_map.identity).
+Trust model: reading the page's state needs only the Databricks login the Apps proxy forwards (web_map.identity); a
+non-admin gets only whether each source is connected, nothing that names what it reads (spaces, JQL, repositories, site,
+graph totals, build or test messages).
 Every change, test and build also needs the identity to be listed in KB_ADMINS (comma-separated, case-insensitive;
 empty or unset means nobody, so it fails closed) and the X-KB-Console: 1 header the console uses, which a
 cross-site form post cannot send. All input is validated again server-side (settings_store); the probes and
@@ -24,11 +26,12 @@ from kb import ops_checks, settings_probe
 from kb.agent_controls import Disabled
 from kb.settings_build import Builder, counts, run_subprocess
 from kb.settings_store import SOURCES, SettingsStore, clean_source, clean_token
-from kb.web_map import identity
+from kb.web_map import identity, person
 
 PAGE = Path(__file__).with_name("settings.html")
 NO_STORE = {"Cache-Control": "no-store"}
 AUTH_REJECTED = settings_probe._status(401, "atlassian")  # what a rejected token looks like in a test result
+BLANK = {"atlassian": {"url": ""}, "confluence": {"spaces": []}, "jira": {"jql": "", "project_keys": []}, "github": {"repos": []}}
 
 
 def _expiry(value) -> str | None:
@@ -55,7 +58,7 @@ def register_settings(app: FastAPI, cfg, audit, *, store: SettingsStore | None =
     graph_counts: list = [None, {}]  # [mtime, counts]
 
     def is_admin(who: str) -> bool:
-        return bool(who) and who.lower() in {a.strip().lower() for a in os.environ.get("KB_ADMINS", "").split(",") if a.strip()}
+        return bool(who) and person(who) in {person(a) for a in os.environ.get("KB_ADMINS", "").split(",") if a.strip()}
 
     def gate(request: Request, event: str, source: str = "") -> str:
         """The caller's hash when this is an admin's valid request; otherwise an audited refusal."""
@@ -116,9 +119,14 @@ def register_settings(app: FastAPI, cfg, audit, *, store: SettingsStore | None =
         ok, why = builder.availability()
         b = builder.snapshot()
         build = {"state": b["state"], "started": _iso(b["started"]), "finished": _iso(b["finished"]), "message": b["message"]}
+        listed = [{"name": n, "disabled": n in agents.names()} for n in agent_names]
+        if not admin:  # the read-only page: the same shape (the page reads every key), only connected/set flags filled in
+            sources = {n: {**{k: v for k, v in src.items() if k in ("connected", "token_set", "titles_open", "titles_only")},
+                           **BLANK[n], "test": None} for n, src in sources.items()}
+            graph = {"exists": graph["exists"], "modified": graph["modified"], "nodes": None, "edges": None}
+            build["message"], why, listed = "", "", []
         return JSONResponse({"me": who, "admin": admin, "sources": sources, "graph": graph, "build": build,
-                          "build_available": ok, "build_unavailable_reason": why,
-                             "agents": [{"name": n, "disabled": n in agents.names()} for n in agent_names]}, headers=NO_STORE)
+                             "build_available": ok, "build_unavailable_reason": why, "agents": listed}, headers=NO_STORE)
 
     @app.put("/settings/api/sources/{name}")
     async def save(name: str, request: Request):

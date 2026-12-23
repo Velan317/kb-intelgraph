@@ -7,9 +7,10 @@ import sys
 import time
 from pathlib import Path
 
+import httpx
 from fastapi.testclient import TestClient
 
-from kb import generation
+from kb import generation, shared_read
 from kb.confluence_connector import SIGN_IN, FileTokenStorage
 from kb.service import Config, create_app
 from mcp.shared.auth import OAuthToken
@@ -87,8 +88,15 @@ async def signin_fetch(question, max_pages, token_file):
     return {"pages": PAGES}
 
 
+def owned_by(monkeypatch, email):
+    """Atlassian's /me (who a token belongs to), faked: no network."""
+    shared_read.OWNERS.clear()
+    monkeypatch.setattr(shared_read, "TRANSPORT", httpx.MockTransport(lambda r: httpx.Response(200, json={"email": email})))
+
+
 def test_sign_in_round_trip_and_sign_out(tmp_path, monkeypatch):
     monkeypatch.delenv("KB_LLM", raising=False)
+    owned_by(monkeypatch, "Me@X")
     with app_for(tmp_path, signin_fetch) as c:
         d = c.post("/console/api/ask", json={"question": "ledger"}, headers=ME).json()
         assert d["sign_in"].startswith("https://auth.atlassian.com/authorize") and "secret" not in json.dumps(d)
@@ -103,6 +111,18 @@ def test_sign_in_round_trip_and_sign_out(tmp_path, monkeypatch):
         assert c.get("/console/callback", params={"code": "c", "state": "st1"}, headers=ME).status_code == 400  # used once
         assert c.post("/console/api/sign-out", headers=ME).json() == {"ok": True}
         assert not f.exists()
+
+
+def test_a_sign_in_with_someone_elses_atlassian_account_is_not_kept(tmp_path, monkeypatch):
+    monkeypatch.delenv("KB_LLM", raising=False)
+    owned_by(monkeypatch, "other@x")
+    with app_for(tmp_path, signin_fetch) as c:
+        assert "sign_in" in c.post("/console/api/ask", json={"question": "ledger"}, headers=ME).json()
+        r = c.get("/console/callback", params={"code": "c", "state": "st1"}, headers=ME)
+        assert r.status_code == 403 and "not yours" in r.text and "secret-token" not in r.text
+        assert not token_path(tmp_path).exists()  # deleted: the next question asks for a sign-in again
+    audit = "".join(p.read_text() for p in tmp_path.glob("audit-*.jsonl"))
+    assert '"kb_console_sign_in"' in audit and "other@x" not in audit and "secret-token" not in audit
 
 
 def test_expired_sign_in_is_refused(tmp_path, monkeypatch):

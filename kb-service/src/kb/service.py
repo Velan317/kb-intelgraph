@@ -37,6 +37,7 @@ import sqlite3
 import threading
 import time
 from dataclasses import asdict
+from functools import lru_cache
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
@@ -46,6 +47,7 @@ from kb import agent_controls
 from kb import request_kinds as rk
 from kb.question import fields_problem, text_problem
 from kb.settings_store import SettingsStore
+from kb.web_map import forwarded, person
 
 log = logging.getLogger("kb.service")
 MAX_SKEW = 300  # seconds a signed request stays valid (replay window)
@@ -55,7 +57,7 @@ NONCE = re.compile(r"[A-Za-z0-9_-]{8,64}")  # X-KB-Nonce, when a caller sends on
 
 class Config:
     def __init__(self, env=os.environ):
-        self.principals: dict[str, str] = json.loads(env.get("KB_AGENT_PRINCIPALS", "{}"))
+        self.principals: dict[str, str] = {person(k): v for k, v in json.loads(env.get("KB_AGENT_PRINCIPALS", "{}")).items()}
         self.key = env.get("KB_SIGNING_KEY", "").encode()
         keys = json.loads(env.get("KB_AGENT_KEYS", "{}"))  # {agent name: its own signing key}
         if not isinstance(keys, dict) or not all(isinstance(k, str) and isinstance(v, str) and v for k, v in keys.items()):
@@ -138,25 +140,46 @@ def _demo_pages(path: str):
     return by_ids, search
 
 
-def _fetch(graph: Path, allow_for=lambda store: None, store=None):
-    from kb import shared_read
-    from kb.confluence_connector import fetch_by_ids, fetch_pages
+def _demo_tickets(path: str | None):
+    """File-backed stand-in for the live ticket text search (KB_DEMO_JIRA, a Jira export; the local sample demo only): every
+    ticket is a candidate, as an OR-ed `text ~` search would return it, ranked the same way as live results. Unset: nothing."""
+    from kb.intelgraph_fetch import ticket_seeds
+    issues = [{"key": i["key"], "text": f"{i['fields'].get('summary') or ''}\n{i['fields'].get('description') or ''}"}
+              for i in json.loads(Path(path).read_text())["issues"]] if path else []
+
+    async def tickets(words: list[str], tok: Path) -> tuple[dict, str | None]:
+        return ticket_seeds(issues, words), None
+    return tickets
+
+
+def _fetch(graph: Path, allow_for=lambda store, pick=False: None, store=None):
+    """allow_for(store, pick=False): the asking person's rule, read per request (kb.web_map.RULE): every graph lookup, vector
+    pick and live search below runs under it."""
+    from kb import agentic, shared_read
+    from kb.confluence_connector import fetch_by_ids, fetch_pages, search_tickets
     from kb import intelgraph_fetch
-    from kb.intelgraph_fetch import graph_first, local_graph
+    from kb.intelgraph_fetch import graph_first, local_graph, local_grep, ticket_seeds
 
     async def search(q: str, n: int, tok: Path) -> dict:
         return await fetch_pages(q, max_pages=n, token_file=tok)
+
+    async def tickets(words: list[str], tok: Path) -> tuple[dict, str | None]:  # live, under the person's own token file
+        found, note = await search_tickets(words, tok)
+        return ticket_seeds(found, words), note
     if os.environ.get("KB_DEMO_PAGES"):  # off unless set; the console shows a banner while it is on
         if os.environ.get("DATABRICKS_APP_NAME"):  # fixture pages would answer the signed agent API too
             raise RuntimeError("KB_DEMO_PAGES is for the local demo only: unset it in a deployed app")
         fetch_by_ids, search = _demo_pages(os.environ["KB_DEMO_PAGES"])
+        tickets = _demo_tickets(os.environ.get("KB_DEMO_JIRA"))
     handle = GraphHandle(graph)
     # Pages by meaning, from the body vectors the graph build writes: always on, for the demo too. No vectors: [] and the
     # pick is graph + search as before. The search keeps its own slots in graph_first (SEARCH_SLOTS).
-    nearest = {"nearest": intelgraph_fetch.local_nearest(handle)}
+    nearest = {"nearest": intelgraph_fetch.local_nearest(handle, allow_for)}
 
-    loc, code_source = local_graph(handle, allow_for)  # pages, code, commits and tickets; the visibility rule applies to the last three
-    first = graph_first(loc, fetch_by_ids, search, code_source, **nearest)
+    loc, code_source = local_graph(handle, allow_for)  # page ids under the person's pick list; code, commits and tickets under their rule
+    # Live only, nothing stored: model-written searches (with KB_LLM), a ticket text search and a code search at question time.
+    nearest |= {"rewrite": agentic.searches(), "code_search": local_grep(handle, allow_for)}
+    first = graph_first(loc, fetch_by_ids, search, code_source, tickets=tickets, **nearest)
 
     async def fetch(q: str, n: int, tok: Path) -> dict:
         # Chosen per request: the refresher can publish the first graph long after the app started.
@@ -173,20 +196,36 @@ def _fetch(graph: Path, allow_for=lambda store: None, store=None):
     return fetch
 
 
+@lru_cache(maxsize=4)
+def _stores_content(path: str, mtime: float) -> bool:
+    from intelgraph.store import Store
+    s = Store(path)
+    try:
+        return s.stores_content()
+    finally:
+        s.close()
+
+
 def _meaning(graph: Path) -> dict:
-    """Is search by meaning really on for the graph: body-passage vectors stored, of the model this app runs, and that model
-    loadable here? False: pages are picked by their words (and titles' meaning) only; the reason says what to fix."""
+    """Is search by meaning really on for the graph: title and name vectors stored, of the model this app runs, and that model
+    loadable here? False: pages are picked by their words only; the reason says what to fix. Also: does the graph store
+    content (bodies)? The rule is map only; a deployed app refuses such a graph when it pulls it (_pull_graph) and reports, loudly,
+    one that reached its disk another way (the fix is a rebuild)."""
     if not graph.exists():
-        return {"graph_meaning": False, "graph_vectors": 0, "graph_meaning_problem": "no graph"}
+        return {"graph_meaning": False, "graph_vectors": 0, "graph_meaning_problem": "no graph", "graph_stores_content": False}
     from intelgraph import embed
     g = GraphHandle(graph).get()
     rows = g.db.execute("SELECT count(*) FROM vectors").fetchone()[0]
-    body = g.db.execute("SELECT count(*) FROM vectors WHERE id LIKE '%#%'").fetchone()[0]
-    problem = ("the graph has no page-body vectors (build it with INTELGRAPH_EMBED=local, the model in KB_MODEL_CACHE and index_body on)" if not body else
+    content = _stores_content(str(graph), graph.stat().st_mtime)
+    loud = {"graph_content_problem": "this graph stores page, ticket or code content; only the map may be stored. Rebuild it "
+                                     "(the kb-refresh job strips it) and remove the old copies under <volume>/history/ (docs/RUNBOOK.md)"} \
+        if content and os.environ.get("DATABRICKS_APP_NAME") else {}
+    problem = ("the graph has no meaning vectors (build it with INTELGRAPH_EMBED=local and the model in KB_MODEL_CACHE)" if not rows else
                f"the graph's vectors are of {g.get_meta('vec_model')!r}, this app runs {embed.MODEL!r}" if g.get_meta("vec_model") != embed.MODEL else
                f"the model {embed.MODEL} is not loadable here (KB_EMBEDDING_BACKEND=local and the model in KB_MODEL_CACHE)"
                if not embed.meaning_embedder() else "")
-    return {"graph_meaning": not problem, "graph_vectors": rows, **({"graph_meaning_problem": problem} if problem else {})}
+    return {"graph_meaning": not problem, "graph_vectors": rows, **({"graph_meaning_problem": problem} if problem else {}),
+            "graph_stores_content": content, **loud}
 
 
 def _sync_assets(cfg: Config) -> dict:
@@ -195,19 +234,45 @@ def _sync_assets(cfg: Config) -> dict:
     got = {"models": 0, "vectors": False, "graph": False}
     if cfg.volume:
         got["models"] = assets.pull_dir(cfg.volume, "models", cfg.data / "models")
-        got["vectors"] = assets.pull(cfg.volume, "vectors.db", cfg.data / "vectors.db")
-        got["graph"] = assets.pull(cfg.volume, "graph.db", cfg.data / "graph.db")
+        if not os.environ.get("DATABRICKS_APP_NAME"):  # page-body vectors: never onto a deployed app's disk
+            got["vectors"] = assets.pull(cfg.volume, "vectors.db", cfg.data / "vectors.db")
+        got["graph"] = _pull_graph(cfg)
     return got
+
+
+REFUSED: dict[str, str] = {}  # {"graph_refused": why} while a deployed app refuses the published graph; shown by /api/health
+
+
+def _pull_graph(cfg: Config) -> bool:
+    """The published graph onto local disk. A deployed app takes only a map-only graph (Rule 1): one that stores content is
+    removed from this disk before it is ever opened for a request (the volume is untouched), the app keeps what it had (none:
+    "no graph published yet") and health says why."""
+    from kb import assets, ops_checks
+    new = cfg.data / "graph.pull.db"
+    if not assets.pull(cfg.volume, "graph.db", new):
+        return False
+    if os.environ.get("DATABRICKS_APP_NAME") and ops_checks.stores_content(new):
+        new.unlink()
+        REFUSED["graph_refused"] = ("the published graph stores page, ticket or code content; only the map may be stored, so this "
+                                    "app does not load it. Rebuild it (the kb-refresh job strips it); docs/RUNBOOK.md")
+        log.error("published graph refused: it stores content (Rule 1)")
+        return False
+    REFUSED.pop("graph_refused", None)
+    os.replace(new, cfg.data / "graph.db")
+    return True
 
 
 def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
     cfg = cfg or Config()
     cfg.data.mkdir(parents=True, exist_ok=True)
     os.environ.setdefault("KB_MODEL_CACHE", str(cfg.data / "models"))
-    os.environ.setdefault("KB_VECTOR_DB", str(cfg.data / "vectors.db"))
+    if os.environ.get("DATABRICKS_APP_NAME"):  # passage vectors are derived from page text: memory only on a deployed app
+        os.environ.pop("KB_VECTOR_DB", None)
+    else:
+        os.environ.setdefault("KB_VECTOR_DB", str(cfg.data / "vectors.db"))
     synced = _sync_assets(cfg) if fetch is None else {}
 
-    from kb import agentic, generation, shared_read
+    from kb import agentic, generation, shared_read, web_map
     from kb.agent_kb_layer import AgentKBLayer, KBContext, Source
     from kb.audit_log import HashChainLogger
     from kb.confluence_connector import SignInRequired
@@ -229,13 +294,16 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
         notary = os.environ.get("KB_AUDIT_NOTARY_KEY", "").strip()  # optional; unset = an unsigned chain, as before
         audit, audit_signed = HashChainLogger(audit_path, notary_key=_notary_key(notary) if notary else None), bool(notary)
     store = SettingsStore.from_env(cfg.data / "settings")
-    fetch = fetch or _fetch(cfg.data / "graph.db", lambda store: app.state.graph_allow(store), store)  # app: defined below, read per request
+    if shared_read.enabled() and web_map.per_person():  # one stored key reading for everyone cannot be one person's own access
+        raise RuntimeError("KB_SHARED_READ cannot be on with per-person access (always on in a deployed app): unset it")
+    # app: defined below; the rule is the asking person's, read per request
+    fetch = fetch or _fetch(cfg.data / "graph.db", lambda store, pick=False: app.state.request_rule(store, pick), store)
 
     def names(terms):  # None while there is no graph: the layer then keeps the subject as the rules read it
         if not (cfg.data / "graph.db").exists():
             return None
         g = graph.get()
-        return rk.names(g, app.state.graph_allow(g), terms)
+        return rk.names(g, app.state.request_rule(g), terms)  # the asking person's rule: which names exist is theirs to learn
     layer = AgentKBLayer(KBGateway([ca], audit), audit, cfg.data / "tokens", fetch=fetch, names=names)
     certs: dict[str, object] = {}
     # Signed requests already accepted: (timestamp, signature) -> when the pair stops being valid.
@@ -273,7 +341,7 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
                    f"{scope} limit of {limit} per minute", headers={"Retry-After": str(wait)}, scope=scope, **extra)
 
     def agent_of(request: Request, body: bytes) -> str:
-        who = request.headers.get("x-forwarded-email") or request.headers.get("x-forwarded-user") or ""
+        who = forwarded(request)  # the proxy's headers (see web_map.forwarded for the trust assumption)
         name = cfg.principals.get(who)
         ts, sig = request.headers.get("x-kb-timestamp", ""), request.headers.get("x-kb-signature", "")
         nonce = request.headers.get("x-kb-nonce", "")  # optional; part of the signature, so each attempt is distinct
@@ -356,10 +424,10 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
             failed = []
         return {"status": "ok", "malware_scanner": "clamav" if _clamscan_path() else "heuristic (ClamAV unavailable)",
                 "embedding": os.environ.get("KB_EMBEDDING_BACKEND", "hash"), "graph": graph.exists(),
-                **_meaning(graph), "vectors": Path(os.environ["KB_VECTOR_DB"]).exists(), "agents": len(set(cfg.principals.values())),
+                **_meaning(graph), "vectors": Path(os.environ.get("KB_VECTOR_DB") or "/nonexistent").exists(), "agents": len(set(cfg.principals.values())),
                 "agentic": bool(os.environ.get("KB_LLM")), "reranker": os.environ.get("KB_RERANKER") or "local",
                 "assets_synced": synced, "shared_read": app.state.shared_read(),
-                "graph_sources_failed": failed, "audit_signed": audit_signed}
+                "graph_sources_failed": len(failed), "audit_signed": audit_signed, **REFUSED}  # names: admins, on the Settings page
 
     @app.post("/api/read")
     async def read(request: Request):
@@ -375,13 +443,25 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
             files = [(f["name"], base64.b64decode(f["data_b64"])) for f in req.get("files", [])]
         except (ValueError, KeyError, TypeError, AttributeError):
             raise HTTPException(400, "send {user, question} as JSON (files: [{name, data_b64}])")
+        req["user"] = person(req["user"])  # one spelling for the token file, the owner check, the rule cache and the audit hash
         user_hash = hashlib.sha256(req["user"].encode()).hexdigest()[:16]
         limited(request, name, "user", ("user", name, user_hash), cfg.rate_user, user_hash=user_hash)
-        if req.get("atlassian_token") and req["user"].lower() not in await shared_read.token_owner(req["atlassian_token"]):
+        if req.get("atlassian_token") and req["user"] not in await shared_read.token_owner(req["atlassian_token"]):
             # The agent names the user; only the token's own owner may be read for. Unknown owner = refuse.
             refuse(403, "that Atlassian token does not belong to this user", request, "kb_service_call", name, "token owner is not the claimed user", user_hash=user_hash)
+        if not req.get("atlassian_token") and web_map.per_person():
+            # A bare user name is no credential: reading would use whatever token file another request for that name holds now.
+            return JSONResponse({"error": "sign_in_required", "detail": "send the user's own atlassian_token"}, status_code=401)
         token = hold_token(req["user"], req.get("atlassian_token"))
         extra: dict = {}  # only when the request asked for agentic search: the default response is unchanged
+        try:
+            # The map under this person's own rule, looked up now, while the token file exists. Only a user the token-owner
+            # check verified (above) gets one; a bare user name (open mode only) gets the app-wide rule, never a person's.
+            rule = await app.state.graph_allow_for(req["user"] if req.get("atlassian_token") else "", atlassian_file=token)
+        except BaseException:
+            drop_token(token)
+            raise
+        marker = web_map.RULE.set(rule)
         try:
             if req.get("agentic") and os.environ.get("KB_LLM"):
                 def chat(system: str, user: str, max_tokens: int = 400) -> str:
@@ -409,13 +489,14 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
             log.warning("read by %s refused: Atlassian sign-in required for the user", name)
             return JSONResponse({"error": "sign_in_required"}, status_code=401)
         finally:
+            web_map.RULE.reset(marker)
             drop_token(token)
-        out = {**asdict(ctx), "issued_to": name, "issued_at": int(agent_controls.now())}  # the seal covers both
+        out = {**{k: v for k, v in asdict(ctx).items() if k != "live"}, "issued_to": name, "issued_at": int(agent_controls.now())}  # the seal covers both
         if (cfg.data / "graph.db").exists():  # beside the seal, never in it: an agent that ignores these behaves as before
             try:
                 def lists():  # a worker thread's own connection
                     store = graph.get()
-                    return clean_related(rk.api_extras(store, app.state.graph_allow(store), ctx), name)
+                    return clean_related(rk.api_extras(store, rule(store), ctx), name)
                 extra |= await asyncio.to_thread(lists)
             except Exception as exc:  # the lists are a courtesy: the read itself stands
                 log.warning("related lists unavailable: %s", type(exc).__name__)
@@ -457,8 +538,8 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
     from kb.web_map import register_map
     from kb.web_settings import register_settings
     graph = GraphHandle(cfg.data / "graph.db")
-    register_map(app, graph)
     console_layer = AgentKBLayer(KBGateway([ca], audit), audit, cfg.data / "console-tokens", fetch=fetch, names=names)
+    register_map(app, graph, token_file=console_layer._token_file)  # per-person map access: the console's own token files
     register_console(app, cfg, console_layer, audit, lambda: cert("intake-agent"), graph)
     register_settings(app, cfg, audit, store=store, agents=disabled)
     if cfg.volume:
@@ -469,7 +550,8 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
 def _start_refresher(cfg: Config, audit_path: Path | None) -> None:
     """Every REFRESH seconds: pull a newer graph/vector file, push the audit chain to the volume."""
     from kb import assets
-    seen = {n: assets.modified(f"{cfg.volume}/{n}") for n in ("graph.db", "vectors.db")}
+    names = ("graph.db",) if os.environ.get("DATABRICKS_APP_NAME") else ("graph.db", "vectors.db")  # no body vectors on a deployed app
+    seen = {n: assets.modified(f"{cfg.volume}/{n}") for n in names}
 
     def loop():
         while True:
@@ -486,7 +568,7 @@ def _refresh_once(cfg: Config, audit_path: Path | None, seen: dict) -> None:
     from kb import assets
     for n in seen:
         m = assets.modified(f"{cfg.volume}/{n}")
-        if m and m != seen[n] and assets.pull(cfg.volume, n, cfg.data / n):
+        if m and m != seen[n] and (_pull_graph(cfg) if n == "graph.db" else assets.pull(cfg.volume, n, cfg.data / n)):
             seen[n] = m
             if n == "vectors.db":
                 from kb import local_models

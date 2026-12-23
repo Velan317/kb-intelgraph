@@ -3,9 +3,9 @@
 Runs bge-small on the machine via fastembed: no text leaves it and no LLM tokens are spent.
 Off by default; the lexical matcher is used unless this is switched on.
 
-The meaning index (build_vectors): one vector per findable node (its title / name), plus one per passage of the body of each
-page and ticket the graph stores (ids <node>#1, #2, ...). A source built with index_body = false stores no body, so nothing of
-it is embedded but the title.
+The meaning index (build_vectors): one vector per findable node (its title / name; a page's with its space name), plus, only in a
+graph that keeps content (a local opt-in, see store.py), one per passage of the body of each page and ticket (ids <node>#1, #2,
+...). A map-only graph (the default, and always on Databricks) has no body, so nothing but titles and names is embedded.
 """
 import hashlib
 import logging
@@ -80,6 +80,9 @@ def findable_text(n: dict) -> str | None:
     if i.startswith("git:"):
         rest = [l.strip() for l in n["text"].split("\n")[1:] if l.strip()]
         return n["label"] + (". " + rest[0][:200] if rest else "")
+    a = n["attrs"]
+    if i.startswith("conf:") and a.get("space_name") and a["space_name"] != a.get("space"):  # a real space name, not its key
+        return f"{n['label']} ({a['space_name']})"
     if i.startswith(("conf:", "jira:", "pr:")):
         return re.sub(r"^#\d+\s*", "", n["label"])
     return f"{n['kind']} {_words(n['label'])}"
@@ -123,7 +126,7 @@ def build_vectors(store, embed: Callable | None = None, batch: int = 128) -> dic
     for n in store.nodes():
         if (t := findable_text(n)):
             want[n["id"]] = t
-            if n["id"].startswith(("conf:", "jira:")):  # the stored text is "title\nbody"; with index_body = false it is the title alone
+            if n["id"].startswith(("conf:", "jira:")) and store.content:  # a map-only graph (the default) has no body to embed
                 want |= {f"{n['id']}#{k}": p for k, p in enumerate(passages(n["text"].partition("\n")[2]), 1)}
     have = store.vector_hashes()
     h = lambda t: hashlib.sha256(f"{MODEL}\0{t}".encode()).hexdigest()[:16]  # noqa: E731

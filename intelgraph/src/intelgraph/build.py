@@ -149,6 +149,8 @@ def _reconcile(store: Store, report: dict, what: str, nodes: list[dict], ident, 
 
 def run(store: Store, a, cfg: dict | None = None, record: bool = True) -> dict:
     report, started = {}, now()
+    if not store.content and store.stores_content():  # a graph from before map-only (e.g. the published one an incremental build starts from)
+        report["content_stripped"] = store.strip_content()
     if getattr(a, "feedback", None):
         rows = json.loads(Path(a.feedback).read_text())
         for fb in rows:
@@ -181,6 +183,8 @@ def run(store: Store, a, cfg: dict | None = None, record: bool = True) -> dict:
         pages = confluence.read_json(Path(a.confluence_json)) if a.confluence_json else [
             p for s in spaces for p in confluence.fetch(curl, s, since=since)]
         report["confluence_pages"] = confluence.load(store, pages, curl or "", projects, ccfg.get("index_body", True))
+        report["confluence_pages_without_url"] = sum(1 for n in store.nodes(kind="page")  # no base URL or no web link: say so
+                                                     if not n["attrs"].get("stub") and not n["attrs"].get("url"))
         store.set_meta("confluence_synced_at", started)
         if not a.confluence_json:
             for sp in spaces:
@@ -297,6 +301,8 @@ def import_graph(src: Path, db: Path) -> dict:
     live = Store(db)
     try:
         s.backup(live.db)
+        if not live.content and live.stores_content():  # an imported file follows the same rule as a build
+            live.strip_content()
         return history.record(live)
     finally:
         s.close()

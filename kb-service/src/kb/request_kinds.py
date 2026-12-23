@@ -7,7 +7,7 @@
         owners    dev_request: people recorded on those files
     choices(store, allow, topic) -> the clarifying question for a vague request, from repositories and features
 
-Everything runs under the map's visibility rule: `allow` is app.state.graph_allow(store) (None = everything, locally).
+Everything runs under the asking person's rule: `allow` is their app.state.graph_allow_for(...)(store) (None = everything, locally).
 Owners come from file nodes, which carry the code acl; the map shows the same people on a symbol, so a file the
 rule hides contributes nobody and a source the map hides contributes no ticket, page or feature here either.
 """
@@ -110,7 +110,7 @@ _GENERIC = {"file", "files", "module", "modules", "class", "classes", "function"
             "handled", "handling", "define", "defines", "defined", "contain", "contains", "responsible", "implementation", "located", "where"}
 
 
-def on_topic(store, question: str, subject_terms: tuple[str, ...]) -> set[str] | None:
+def on_topic(store, question: str, subject_terms: tuple[str, ...], live: dict | None = None) -> set[str] | None:
     """Ids of the nodes that match the TOPIC on their own: a hit on what the request says besides its subject and its filler,
     or a node close to such a hit; never one that is only near the subject. "invoices" for the intake agent finds nothing there, and the agent's
     upload files, which are about the subject but not the topic, are not listed for it. The words come from the request itself
@@ -120,7 +120,9 @@ def on_topic(store, question: str, subject_terms: tuple[str, ...]) -> set[str] |
     words = [w for w in terms(re.sub(r"\(subject:[^)]*\)", " ", question)) if w.rstrip("s") not in own and w not in _GENERIC]
     if not words:
         return None
-    found = locate(store, " ".join(words), pages=0, issues=100, code=200, changes=200)
+    # a live hit counts for the topic only through a word that is not the subject's (or "orbit" would put every file on topic)
+    seeds = {i: s for i, s in (live or {}).items() if any(w.rstrip("s") not in own and w not in _GENERIC for w in s[2])}
+    found = locate(store, " ".join(words), pages=0, issues=100, code=200, changes=200, live=seeds)
     # a word or meaning hit on the topic, or one step from a strong hit (a file the ticket for the topic is implemented in: FLOOR)
     return {i["id"] for k in ("issues", "code", "changes") for i in found[k]
             if i["score"] >= FLOOR or any(w.startswith(("text match", "close in meaning")) for w in i["why"])}
@@ -158,14 +160,15 @@ def people(store, code: list[dict]) -> list[str]:
     return list(dict.fromkeys(got["owners"] + got["contributors"]))[:SHOW]
 
 
-def gather(store, allow, question: str, kind: str, topic: str = "", subject: str = "") -> dict:
+def gather(store, allow, question: str, kind: str, topic: str = "", subject: str = "", live: dict | None = None) -> dict:
     """The one graph lookup of a request, shaped for its kind. With a subject only items about it are kept (`about`);
     without one, items under FLOOR are dropped: an empty list is better than a misleading one."""
     from intelgraph.locate import locate
     terms = tuple(subject.split())
     with visible(allow):
-        found = locate(store, question, pages=3, issues=40, code=60, changes=60)  # wide, then filtered: off-subject items must not fill the caps
-        direct = on_topic(store, question, terms) if terms else None  # with a subject an item must be about it AND about the topic
+        # live: the read's live search hits (map ids, kb.intelgraph_fetch), weighed like text matches
+        found = locate(store, question, pages=3, issues=40, code=60, changes=60, live=live)  # wide, then filtered: off-subject items must not fill the caps
+        direct = on_topic(store, question, terms, live) if terms else None  # with a subject an item must be about it AND about the topic
         keep = (lambda i: about(terms, i) and (direct is None or i["id"] in direct)) if terms else (lambda i: i["score"] >= FLOOR)
         found["changes"] = [i for i in found["changes"] if keep(i)]
         named = {k for c in found["changes"] for k in c.get("tickets", [])} if terms else set()  # a ticket an on-subject commit names
@@ -288,8 +291,10 @@ def doc_line(subject: str, topic: str) -> str:
 
 def api_extras(store, allow, ctx) -> dict:
     """The optional fields /api/read returns beside the sealed context: related lists, and a clarifying question for a vague request."""
-    view = gather(store, allow, ctx.question, ctx.kind, ctx.topic, " ".join(ctx.subject_terms))
+    view = gather(store, allow, ctx.question, ctx.kind, ctx.topic, " ".join(ctx.subject_terms), ctx.live.get("seeds"))
     out = {"related": view["related"] | {k: view[k] for k in ("touches", "owners") if view.get(k)}}
+    if ctx.live.get("notes"):  # a live search that could not run for this person (no Jira in their sign-in, no checkout here)
+        out["live"] = ctx.live["notes"]
     if asked := clarify(store, allow, ctx, view["related"]):
         out["clarify"] = asked
     return out

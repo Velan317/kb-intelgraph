@@ -11,7 +11,8 @@ read from --secret-scope unless already in the environment.
 No KB_PREEMBED_TOKEN (not in the environment, not in the scope) = this task ends successfully with "skipped: no KB_PREEMBED_TOKEN",
 so a graph that was published is not reported as a failed refresh. Any other error still fails the task.
 Before vectors.db is overwritten the previous one is kept in history/ (newest --keep, default 10).
-Vectors only leave this job; page text is not stored.
+Vectors only leave this job; page text is not stored. The vectors themselves are derived from page bodies, so this job refuses
+to run on Databricks (only the map may be stored there); it is not in the bundle.
 """
 import argparse
 import asyncio
@@ -53,6 +54,9 @@ def main() -> int:
     ap.add_argument("--secret-scope", default="")
     ap.add_argument("--keep", type=int, default=ops_checks.keep_default())
     a = ap.parse_args()
+    if os.environ.get("DATABRICKS_RUNTIME_VERSION") or os.environ.get("DATABRICKS_APP_NAME"):
+        print("refused: page-body vectors may not be stored on Databricks (map only)", file=sys.stderr)
+        return 1
     if a.secret_scope:
         assets.load_secrets(a.secret_scope, "KB_PREEMBED_TOKEN", optional=True)
     if not os.environ.get("KB_PREEMBED_TOKEN"):

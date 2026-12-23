@@ -4,6 +4,7 @@
   python eval/requests/score.py --reranker local                   # the real local cross-encoder (loads a model)
   python eval/requests/score.py --reranker llm --answer            # hosted model re-ranks and writes + guards the answer
   ... --embed local                                                # real bge-small embeddings, graph index and question time
+  ... --map-only                                                   # build the graph as Databricks does: no bodies, no passage vectors
 
 Pages are served through the production path: the graph's candidate search (built from the same pages) fused with a keyword
 search standing in for CQL, fetched by id. fetch_recall: an expected page among the pages fetched before re-ranking.
@@ -48,12 +49,17 @@ def overlap_logits(query, passages):
     return [12.0 * sum(weight[w] for w in q & st) / total - 6.0 for st in stems]
 
 
-def build_graph(root: Path, pages: Path, out: Path, graph_python: str, embed: bool = False) -> None:
+def build_graph(root: Path, pages: Path, out: Path, graph_python: str, embed: bool = False, map_only: bool = False,
+                pages_only: bool = False) -> None:
+    """pages_only (--pages): a graph of the pages alone, no code repository and no tickets."""
     jira = root / "eval/orbit/jira.json"
     cmd = [graph_python, "-c", "import sys; from intelgraph.cli import main; sys.exit(main(sys.argv[1:]))", "--db", str(out), "build",
-           "--repo", f"orbit-notify={root / 'orbit-notify'}", "--confluence-json", str(pages)]
-    if jira.exists():
+           *([] if pages_only else ["--repo", f"orbit-notify={root / 'orbit-notify'}"]), "--confluence-json", str(pages)]
+    if jira.exists() and not pages_only:
         cmd += ["--jira-json", str(jira), "--project-keys", "ORB"]
+    os.environ.pop("INTELGRAPH_STORE_CONTENT", None)
+    if not map_only:  # the fictional sample keeps its bodies unless asked to build as Databricks does (local opt-in, see intelgraph/store.py)
+        os.environ["INTELGRAPH_STORE_CONTENT"] = "1"
     env = {**os.environ, "PYTHONPATH": str(root / "intelgraph/src"), **({"INTELGRAPH_EMBED": "local"} if embed else {})}
     done = subprocess.run(cmd, env=env, capture_output=True, text=True)
     if done.returncode or not out.exists():
@@ -138,6 +144,8 @@ def main(argv=None) -> int:
     ap.add_argument("--out", type=Path, default=Path(tempfile.gettempdir()) / "kb-requests-results.json", help="results file (default: the temp dir)")
     ap.add_argument("--graph-python", help="Python that has intelgraph's dependencies (graphify)")
     ap.add_argument("--embed", choices=("hash", "local"), default="hash", help="local: bge-small for the graph index and the passages")
+    ap.add_argument("--map-only", action="store_true", help="graph without page/ticket/commit bodies or passage vectors, as on Databricks")
+    ap.add_argument("--pages", type=Path, help="another corpus (pages.json in the eval/orbit shape) in place of the sample pages; no code, no tickets")
     args = ap.parse_args(argv)
     root = args.root.resolve()
     gp = args.graph_python
@@ -145,7 +153,8 @@ def main(argv=None) -> int:
         gp = sys.executable if subprocess.run([sys.executable, "-c", "import graphify"], capture_output=True).returncode == 0 \
             else str(MY_REPO / ".venv/graph/bin/python")
     spec = json.loads(args.requests.read_text())
-    known = {p["title"] for f in (root / "eval/orbit/pages.json", HERE / "pages_extra.json") for p in json.loads(f.read_text())}  # Confluence page titles
+    page_files = [args.pages.expanduser()] if args.pages else [root / "eval/orbit/pages.json", HERE / "pages_extra.json"]
+    known = {p["title"] for f in page_files for p in json.loads(f.read_text())}  # Confluence page titles
     reqs = spec["requests"]
     if args.only:
         want = set(args.only.split(","))
@@ -153,14 +162,18 @@ def main(argv=None) -> int:
 
     work = Path(tempfile.mkdtemp(prefix="kb-requests-"))
     pages = work / "pages.json"  # both page files served as one knowledge base
-    pages.write_text(json.dumps(json.loads((root / "eval/orbit/pages.json").read_text()) + json.loads((HERE / "pages_extra.json").read_text())))
+    pages.write_text(json.dumps([p for f in page_files for p in json.loads(f.read_text())]))
     data = work / "data"
     data.mkdir()
-    build_graph(root, pages, data / "graph.db", gp, args.embed == "local")
+    build_graph(root, pages, data / "graph.db", gp, args.embed == "local", args.map_only, pages_only=bool(args.pages))
 
     sys.path[:0] = [str(root / "kb-service/src"), str(root / "intelgraph/src")]
     env = {"KB_DEMO_PAGES": str(pages), "KB_EMBEDDING_BACKEND": args.embed, "KB_NONINTERACTIVE": "1", "KB_POLICY_PATH": str(root / "kb-service/data/zerotrust_policy.json"),
            "KB_MODEL_CACHE": os.environ.get("KB_MODEL_CACHE", str(Path.home() / ".cache/kb-models"))}
+    jira = root / "eval/orbit/jira.json"
+    if jira.exists() and not args.pages:  # the live ticket text search's stand-in reads the tickets at question time (kb.service._demo_tickets)
+        env["KB_DEMO_JIRA"] = str(jira)
+    os.environ.pop("KB_DEMO_JIRA", None)
     for k, v in env.items():
         os.environ[k] = v
     for k in ("DATABRICKS_APP_NAME", "KB_LLM", "KB_RERANKER"):
@@ -191,14 +204,14 @@ def main(argv=None) -> int:
                 resp = c.post("/console/api/ask", json={"question": r["request"]}, headers=ME)  # kinds, related items, the written answer
                 resp.raise_for_status()
                 ask = resp.json()
-                fails = judge(r, spec["products"], read, ask, args.answer, known)
+                fails = judge(r, spec.get("products", {}), read, ask, args.answer, known)
             except Exception as exc:  # one broken request must not hide the others
                 err, fails = f"{type(exc).__name__}: {str(exc)[:200]}", ["error"]
             ctx = read["context"] if read else ask.get("retrieval", {})
             final = ask.get("final") or {}
             seen = set(ctx.get("seen", []))  # every page and graph item fetched, before re-ranking
             results.append({"id": r["id"], "kind": r["kind"], "expect": r["expect"], "request": r["request"], "pass": not fails, "fails": fails,
-                            "status": ctx.get("status"), "sources": sorted({s["title"] for s in ctx.get("sources", [])}),
+                            "status": ctx.get("status"), "refusal": ctx.get("refusal_reason") or ctx.get("refusal"), "sources": sorted({s["title"] for s in ctx.get("sources", [])}),
                             "relevance": {s["title"]: s.get("relevance") for s in ctx.get("sources", []) if s.get("relevance") is not None},
                             "answer_status": final.get("status"), "answer": final.get("answer"),
                             "detected_kind": ask.get("kind"), "outcome": ask.get("outcome"),
@@ -211,7 +224,7 @@ def main(argv=None) -> int:
     by_fail = Counter(f for r in results for f in r["fails"])
     recall = [r["fetched"] for r in results if r["fetched"] is not None]
     recall_rel = [r["fetched_related"] for r in results if r["fetched_related"] is not None]
-    summary = {"mode": f"reranker={args.reranker}{' +answer' if args.answer else ''} embed={args.embed}", "root": root.name, "when": time.strftime("%Y-%m-%d %H:%M"),
+    summary = {"mode": f"reranker={args.reranker}{' +answer' if args.answer else ''} embed={args.embed}{' map-only' if args.map_only else ''}", "root": root.name, "when": time.strftime("%Y-%m-%d %H:%M"),
                "total": total, "passed": passed, "pass_rate": round(passed / total, 3) if total else 0.0, "by_kind": by_kind,
                "failures": dict(by_fail), "wrong_product": by_fail["wrong_product"],
                "fetch_recall": [sum(recall), len(recall)], "fetch_recall_related": [sum(recall_rel), len(recall_rel)]}

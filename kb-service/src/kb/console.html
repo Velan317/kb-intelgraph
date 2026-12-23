@@ -64,6 +64,12 @@
     </div>
     <div class="row" id="examples" hidden></div>
     <p class="hint" id="state"></p>
+    <div class="row hint" id="code">
+      <span id="code-state">Code: no access token saved, so no code is shown to you.</span>
+      <input type="password" id="code-token" placeholder="Your code-host personal access token" autocomplete="off" aria-label="Your code-host personal access token">
+      <button class="link" id="code-save">Save</button>
+      <button class="link" id="code-remove" hidden>Remove</button>
+    </div>
   </section>
   <div id="signin" class="card" hidden>
     <b>Confluence sign-in needed.</b> <span class="muted">Answers are read under your own Confluence access. Sign in in the new tab and this question is asked again when you come back.</span>
@@ -250,7 +256,23 @@ $("signout").onclick = async () => {
   await fetch("/console/api/sign-out", {method: "POST", headers: H});
   $("signout").hidden = true; $("status").textContent = "Signed out of Confluence.";
 };
+function codeState(saved, login) {
+  $("code-state").textContent = saved ? "Code: your access token" + (login ? " (code-host account " + login + ")" : "") + " is saved; you see the repositories it can read." : "Code: no access token saved, so no code is shown to you.";
+  $("code-remove").hidden = !saved;
+}
+$("code-save").onclick = async () => {
+  const token = $("code-token").value.trim();
+  if (!token) return;
+  const r = await fetch("/console/api/code-token", {method: "POST", headers: H, body: JSON.stringify({token})});
+  $("code-token").value = "";
+  const d = await r.json().catch(() => ({}));
+  if (r.ok) codeState(true, d.login); else $("code-state").textContent = d.detail || "Could not save that token.";
+};
+$("code-remove").onclick = async () => {
+  if ((await fetch("/console/api/code-token/remove", {method: "POST", headers: H})).ok) codeState(false);
+};
 fetch("/console/api/state").then(r => r.json()).then(s => {
+  codeState(s.code_token, s.code_login);
   $("demo").hidden = !s.demo;
   $("shared").hidden = !s.shared_read;
   $("signout").hidden = !s.signed_in || s.demo;

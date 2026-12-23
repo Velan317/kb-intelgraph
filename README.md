@@ -81,7 +81,7 @@ Proven (seen working):
 
 Not yet proven:
 
-- A console question answered on Databricks under a person's own Confluence sign-in. The Atlassian organisation restricts which domains may receive that sign-in and the app's domain is not on the list, so the Databricks runs above read with the dev-only shared key (`KB_SHARED_READ`) instead. An admin of the Atlassian organisation must allow the app's address.
+- A console question answered on Databricks under a person's own Confluence sign-in. The Atlassian organisation restricts which domains may receive that sign-in and the app's domain is not on the list, so the Databricks runs above read with the dev-only shared key (`KB_SHARED_READ`) instead. That key is now refused in a deployed app (each person reads only under their own sign-in), so until an admin of the Atlassian organisation allows the app's address the dev app answers nothing from Confluence.
 - Search vectors refreshed on Databricks. The `pre_embed` step needs the secret `KB_PREEMBED_TOKEN` (a Confluence sign-in); without it the step skips, so pages added by a build have no search vectors yet. In a development target the job's schedule is paused.
 - On the workspace: opening a source's titles on the map, a rollback with `kb-rollback`, per-agent keys, and the request limits under a real agent. These are tested locally only.
 - A signed agent call on Databricks from a real agent's service principal, and a graph build that includes a GitHub repository started from the Settings page.

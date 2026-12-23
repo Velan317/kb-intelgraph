@@ -12,6 +12,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+from .gitlog import KEY
 from .store import Store
 
 SKIP_KINDS = {"concept"}  # external imports like `os`: noise for features
@@ -73,9 +74,10 @@ def load(store: Store, graph: dict, repo: Path, name: str, resolve: dict[str, st
         if kind == "code":
             kind = "function" if n.get("_callable") else "symbol"
         src = n.get("source_file", "")
+        keys = {"mentions": sorted({m.group(0) for m in KEY.finditer(n.get("label", ""))})} if kind == "rationale" else {}
         store.add_node(nid, kind, n.get("label", n["id"]), text=n.get("label", ""), acl=acl,
                        repo=name, source_file=src, line=_line(n.get("source_location")),
-                       community=n.get("community"))
+                       community=n.get("community"), **keys)  # a comment's ticket keys: the link outlives its map-only label
         if src:
             fid = f"file:{name}:{src}"
             store.add_node(fid, "file", src, text=src, acl=acl, repo=name, source_file=src)

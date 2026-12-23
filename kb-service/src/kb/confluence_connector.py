@@ -1,6 +1,7 @@
 """Live M1 source: the KB's own MCP client to Atlassian's remote
-MCP server (mcp.atlassian.com). Read-only — only searchConfluence and
-getConfluenceContent are ever called.
+MCP server (mcp.atlassian.com). Read-only — only searchConfluence,
+getConfluenceContent and (for the live ticket search, when the person's
+sign-in includes Jira) searchJiraIssuesUsingJql are ever called.
 
 Auth: OAuth 2.1 + PKCE with dynamic client registration, done once in the
 browser (`python confluence_mcp.py login`). Tokens are kept outside the repo
@@ -36,8 +37,10 @@ from kb.confluence_search import collect_pages, requirement_to_cql, requirement_
 MCP_URL = "https://mcp.atlassian.com/v2/mcp"
 CALLBACK_PORT = 8766
 STATE_FILE = Path.home() / ".kb-rag-demo" / "oauth.json"
-# Least privilege: the KB only reads. No write/delete scopes are ever requested.
-READ_ONLY_SCOPES = "read:me read:account offline_access read:confluence:agent-interface search:confluence:agent-interface"
+# Least privilege: the KB only reads. No write/delete scopes are ever requested. The two Jira scopes let a person's own
+# sign-in list their Jira projects (the map) and run the live ticket search; names from Atlassian's published MCP metadata.
+JIRA_SCOPES = "read:jira:agent-interface search:jira:agent-interface"
+READ_ONLY_SCOPES = f"read:me read:account offline_access read:confluence:agent-interface search:confluence:agent-interface {JIRA_SCOPES}"
 
 class FileTokenStorage(TokenStorage):
     def __init__(self, path: Path = STATE_FILE):
@@ -74,9 +77,37 @@ class SignInRequired(RuntimeError):
 
 
 def _interactive() -> bool:
-    # A deployed service (Databricks Apps sets DATABRICKS_APP_NAME) must never open a browser or wait
-    # on a localhost callback: that would hang the request until the platform times it out.
-    return not (os.environ.get("DATABRICKS_APP_NAME") or os.environ.get("KB_NONINTERACTIVE"))
+    # A deployed service (Databricks Apps sets DATABRICKS_APP_NAME), or any per-person mode (kb.web_map.per_person), must never
+    # open a browser or wait on a localhost callback: that would hang the request, or sign in someone else's account on the host.
+    from kb.web_map import per_person
+    return not (os.environ.get("DATABRICKS_APP_NAME") or os.environ.get("KB_NONINTERACTIVE") or per_person())
+
+
+NO_SCOPE = "not searched: no space or project is both open on the Settings page and visible to this person's sign-in"
+NO_SITE = "not searched: this person's sign-in has no access to the Atlassian site set on the Settings page"
+
+
+def _live_scope():
+    """Per-person mode: (site, spaces, projects) the asking person's rule allows live searches on (kb.web_map.RULE's .live: their
+    own spaces and projects that the admin also opened); None = no live search. Open mode: False = as before (first site, no cap)."""
+    from kb import web_map
+    if not web_map.per_person():
+        return False
+    return getattr(web_map.RULE.get(), "live", None)
+
+
+def _site(resources: list[dict], scope) -> dict | None:
+    """The site to read: open mode the first, per person only the one set on the Settings page (None: no match, no read)."""
+    if scope is False:
+        return resources[0]
+    return next((r for r in resources if scope and scope[0] and str(r.get("url", "")).rstrip("/").lower() == scope[0]), None)
+
+
+def _space_key(hit: dict) -> str | None:
+    """A search hit's space key: content.space.key, else the container's /spaces/<KEY> address; None when neither says."""
+    key = ((hit.get("content") or {}).get("space") or {}).get("key")
+    url = str((hit.get("resultGlobalContainer") or {}).get("displayUrl") or "")
+    return key or (url.split("/spaces/", 1)[1].split("/")[0] if "/spaces/" in url else None)
 
 
 async def _refuse_sign_in(url: str) -> None:
@@ -172,26 +203,38 @@ def _is_transient(exc: BaseException) -> bool:
 async def fetch_pages(requirement: str, max_pages: int = 10, token_file: Path = STATE_FILE) -> dict:
     """Live fetch with bounded retry: a single network blip from the remote MCP
     server used to fail the whole query (seen live mid-evaluation)."""
+    scope = _live_scope()
+    if scope is not False and not (scope and scope[1]):
+        return {"pages": [], "note": NO_SCOPE}
     for attempt in range(1, FETCH_ATTEMPTS + 1):
         try:
-            return await _fetch_pages_once(requirement, max_pages, token_file)
+            return await _fetch_pages_once(requirement, max_pages, token_file, scope)
         except BaseException as exc:
             if attempt == FETCH_ATTEMPTS or not _is_transient(exc):
                 raise
             await asyncio.sleep(attempt)  # 1 s, then 2 s
 
 
-async def _fetch_pages_once(requirement: str, max_pages: int, token_file: Path) -> dict:
-    """Live: the three CQL passes (kb.confluence_search), then each chosen page's full body."""
+async def _fetch_pages_once(requirement: str, max_pages: int, token_file: Path, scope=False) -> dict:
+    """Live: the three CQL passes (kb.confluence_search), then each chosen page's full body. Per person (scope, see
+    _live_scope): only on the Settings page's site, every pass limited to the person's allowed spaces, and a hit from any
+    other space dropped before it is ranked or its body read."""
     async with streamable_http_client(MCP_URL, http_client=create_mcp_http_client(auth=_auth(token_file))) as streams:
         async with ClientSession(streams[0], streams[1]) as session:
             await session.initialize()
             resources = _payload(await session.call_tool("getAccessibleAtlassianResources", {}))
-            site = resources["data"]["resources"][0]
+            site = _site(resources["data"]["resources"], scope)
+            if site is None:
+                return {"pages": [], "note": NO_SITE}
             cloud_id = site["cloudId"]
 
             async def search(cql: str, limit: int) -> dict:
-                return _payload(await session.call_tool("searchConfluence", {"cloudId": cloud_id, "cql": cql, "limit": limit}))
+                if scope is not False:
+                    cql = "space in (" + ",".join(f'"{k}"' for k in sorted(scope[1])) + f") AND {cql}"  # keys validated by Settings
+                got = _payload(await session.call_tool("searchConfluence", {"cloudId": cloud_id, "cql": cql, "limit": limit}))
+                if scope is not False:
+                    got["data"]["results"] = [h for h in got["data"]["results"] if _space_key(h) in scope[1]]
+                return got
 
             async def body(hit: dict) -> dict:
                 c = hit["content"]
@@ -217,22 +260,26 @@ async def _fetch_pages_once(requirement: str, max_pages: int, token_file: Path) 
 async def fetch_by_ids(page_ids: list[str], token_file: Path = STATE_FILE) -> list[dict]:
     """Pages by id (the ones intelgraph located), live under the user's own token. A page the
     user may not open, or that no longer exists, is simply absent: Confluence decides."""
-    if not page_ids:
+    scope = _live_scope()
+    if not page_ids or scope is None:
         return []
     for attempt in range(1, FETCH_ATTEMPTS + 1):
         try:
-            return await _fetch_by_ids_once(page_ids, token_file)
+            return await _fetch_by_ids_once(page_ids, token_file, scope)
         except BaseException as exc:
             if attempt == FETCH_ATTEMPTS or not _is_transient(exc):
                 raise
             await asyncio.sleep(attempt)
 
 
-async def _fetch_by_ids_once(page_ids: list[str], token_file: Path) -> list[dict]:
+async def _fetch_by_ids_once(page_ids: list[str], token_file: Path, scope=False) -> list[dict]:
+    """The ids come from the map under the person's rule; per person they are read only on the Settings page's site."""
     async with streamable_http_client(MCP_URL, http_client=create_mcp_http_client(auth=_auth(token_file))) as streams:
         async with ClientSession(streams[0], streams[1]) as session:
             await session.initialize()
-            site = _payload(await session.call_tool("getAccessibleAtlassianResources", {}))["data"]["resources"][0]
+            site = _site(_payload(await session.call_tool("getAccessibleAtlassianResources", {}))["data"]["resources"], scope)
+            if site is None:
+                return []
             out = []
             for pid in page_ids:
                 result = await session.call_tool("getConfluenceContent", {"cloudId": site["cloudId"], "content_id": pid,
@@ -245,6 +292,54 @@ async def _fetch_by_ids_once(page_ids: list[str], token_file: Path) -> list[dict
                 out.append({"id": str(pid), "title": data.get("title", str(pid)), "url": site["url"] + "/wiki" + webui if webui else None,
                             "match": "graph", "body": _extract_body(full), **_trust_facts(data)})
             return out
+
+
+TICKETS = 50  # tickets one live text search reads (summary + description, memory only)
+NO_JIRA = "not searched: no stored Atlassian sign-in for this person"
+OLD_SIGN_IN = "not searched: this person's Atlassian sign-in predates Jira access; sign out and sign in again to include Jira"
+
+
+async def search_tickets(words: list[str], token_file: Path) -> tuple[list[dict], str | None]:
+    """Live ticket text search under the person's own token (searchJiraIssuesUsingJql, `text ~` per word, OR-ed): ->
+    ([{"key", "text"}], note). The text is summary + description, for ranking in this request only. No token, a token
+    granted without the Jira search scope (signed in before JIRA_SCOPES were asked for) or a refused search: [] and a note,
+    never another key. ponytail: untested against a real site; the result shape is read defensively."""
+    # Never a sign-in from here: no stored token for this person, or one whose granted scope (space-separated, as the
+    # token response gives it) lacks the Jira search scope, ends here with a note, before any client is built (so no
+    # browser, no connection), whatever the interactive setting. A token that states no scope at all is tried: Atlassian decides.
+    try:
+        tokens = json.loads(token_file.read_text()).get("tokens") or {}
+        signed, granted = bool(tokens.get("access_token")), tokens.get("scope")
+    except (OSError, ValueError, AttributeError):
+        signed, granted = False, None
+    if not words:
+        return [], None
+    if not signed:
+        return [], NO_JIRA
+    if isinstance(granted, str) and "search:jira:agent-interface" not in granted.split():
+        return [], OLD_SIGN_IN
+    scope = _live_scope()  # per person: only the person's projects the admin listed on the Settings page (project keys)
+    if scope is not False and not (scope and scope[2]):
+        return [], NO_SCOPE
+    jql = " OR ".join(f'text ~ "{w}"' for w in words if w.replace("_", "").replace("-", "").isalnum())
+    if scope is not False:
+        jql = "project in (" + ",".join(f'"{k}"' for k in sorted(scope[2])) + f") AND ({jql})"  # keys validated by Settings
+    # A refresh that fails mid-request raises SignInRequired (the fetch notes it) instead of starting a sign-in.
+    auth = _auth(token_file, redirect_handler=_refuse_sign_in)
+    async with streamable_http_client(MCP_URL, http_client=create_mcp_http_client(auth=auth)) as streams:
+        async with ClientSession(streams[0], streams[1]) as session:
+            await session.initialize()
+            site = _site(_payload(await session.call_tool("getAccessibleAtlassianResources", {}))["data"]["resources"], scope)
+            if site is None:
+                return [], NO_SITE
+            result = await session.call_tool("searchJiraIssuesUsingJql", {
+                "cloudId": site["cloudId"], "jql": jql, "maxResults": TICKETS, "fields": ["summary", "description"]})
+            if result.is_error:
+                return [], "ticket search refused for this person's sign-in; if it predates Jira access, sign in again to include Jira"
+            got = _payload(result)
+    issues = (got.get("data") or got).get("issues", [])
+    return [{"key": i["key"], "text": f"{(i.get('fields') or {}).get('summary') or ''}\n{(i.get('fields') or {}).get('description') or ''}"}
+            for i in issues if i.get("key") and (scope is False or str(i["key"]).rsplit("-", 1)[0] in scope[2])], None
 
 
 def _trust_facts(data: dict) -> dict:

@@ -17,7 +17,7 @@ PAGES = [
 
 
 def graph(tmp_path, index_body=True):
-    s = Store(tmp_path / "g.db")
+    s = Store(tmp_path / "g.db", content=True)
     s.add_node("code:pay:retry_payment", "function", "retry_payment()", repo="pay", source_file="pay/retry.py", line=4)
     s.add_node("code:pay:unrelated", "function", "render_invoice()", repo="pay", source_file="pay/invoice.py", line=1)
     confluence.load(s, PAGES, "https://acme.atlassian.net", index_body=index_body)
@@ -49,7 +49,7 @@ def test_access_list_filters_every_result(tmp_path):
 
 def test_residency_mode_keeps_titles_and_links_but_no_body(tmp_path):
     s = graph(tmp_path, index_body=False)
-    assert s.node("conf:10")["text"] == "Payment retries"
+    assert s.node("conf:10")["text"] == "Payment retries\nPAY"  # title + space (its key: the fixture has no space name)
     assert not s.search("exponentially")  # body words are not stored or searchable
     assert locate(s, "payment retries")["pages"][0]["page_id"] == "10"
     assert locate(s, "payment retries")["code"][0]["file"] == "pay/retry.py"  # links were read before the body was dropped
@@ -76,7 +76,7 @@ def test_api_route(tmp_path):
 
 
 def test_replacing_a_node_leaves_one_search_entry_and_a_fresh_load_scans_nothing(tmp_path):
-    s = Store(tmp_path / "g.db")
+    s = Store(tmp_path / "g.db", content=True)
     s.add_node("conf:1", "page", "Retry policy", text="alpha backoff")
     s.add_node("conf:1", "page", "Retry policy", text="beta backoff")  # replace: old text must leave the index
     assert [h["id"] for h in s.search("beta")] == ["conf:1"] and s.search("alpha") == []
@@ -87,12 +87,12 @@ def test_replacing_a_node_leaves_one_search_entry_and_a_fresh_load_scans_nothing
 
 
 def test_graph_built_before_rowid_alignment_is_migrated_once(tmp_path):
-    s = Store(tmp_path / "g.db")
+    s = Store(tmp_path / "g.db", content=True)
     s.add_node("conf:1", "page", "Retry policy", text="alpha")
     s.db.executescript("DELETE FROM meta WHERE key='fts_rowid'; DELETE FROM nodes_fts; "
                        "INSERT INTO nodes_fts (rowid, id, label, text) VALUES (999, 'conf:1', 'Retry policy', 'alpha');")
     s.close()  # an older graph: index rowids unrelated to node rowids
-    s = Store(tmp_path / "g.db")
+    s = Store(tmp_path / "g.db", content=True)
     s.add_node("conf:1", "page", "Retry policy", text="beta")
     assert [h["id"] for h in s.search("beta")] == ["conf:1"] and s.search("alpha") == []
     s.close()
