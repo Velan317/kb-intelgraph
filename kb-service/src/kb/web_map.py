@@ -383,6 +383,7 @@ def register_map(app: FastAPI, handle, settings=None, token_file=None) -> None:
         admin = config()  # the live searches' cap (kb.confluence_connector): own spaces and projects the admin listed in Settings
         rule.live = (site, spaces & set((admin.get("confluence") or {}).get("spaces") or []),
                      projects & set((admin.get("jira") or {}).get("project_keys") or []))
+        rule.confirm = lambda ids: confirmed(user, set(ids), atl)  # map titles offered to the retrieval loop's model (kb.agentic.explore)
         return rule
     app.state.graph_allow_for = graph_allow_for
 
@@ -393,14 +394,15 @@ def register_map(app: FastAPI, handle, settings=None, token_file=None) -> None:
         checked.pop(user, None)
     app.state.forget_person = forget_person
 
-    async def confirmed(user: str, ids: set[str]) -> frozenset:
+    async def confirmed(user: str, ids: set[str], own: Path | None = None) -> frozenset:
         """The page and issue ids this person's own Atlassian token can open, of those asked now or within PERSON_TTL. Never a
-        sign-in, never another token; no sign-in, a failed or slow check = nothing new confirmed (and nothing cached)."""
+        sign-in, never another token; no sign-in, a failed or slow check = nothing new confirmed (and nothing cached).
+        own: the person's token file held for this request (the signed API); default their console sign-in."""
         now, mine = time.monotonic(), checked.setdefault(user, {})
         for k in [k for k, (until, _) in mine.items() if until <= now]:
             del mine[k]
         ask = sorted(i for i in ids if i not in mine)[:CONFIRM_MAX]
-        own = Path(token_file(user)) if user and token_file else None
+        own = own or (Path(token_file(user)) if user and token_file else None)
         if ask and own:
             ok = await confirm(own, str((config().get("atlassian") or {}).get("url") or "").rstrip("/").lower(), ask)
             if ok is not None:

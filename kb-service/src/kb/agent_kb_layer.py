@@ -26,6 +26,7 @@ from __future__ import annotations
 import asyncio
 import difflib
 import hashlib
+import logging
 import math
 import os
 import re
@@ -37,7 +38,7 @@ from typing import Awaitable, Callable
 
 from cryptography import x509
 
-from kb import generation, local_models
+from kb import generation, local_models, products, trace
 from kb.audit_log import HashChainLogger
 from kb.embedding_storage import LocalVectorStore, build_payload, embed_many
 from kb.confluence_search import named_titles, quotes, requirement_to_terms, title_hits
@@ -54,7 +55,16 @@ from kb.security_validation import IngestionArtifact, Verdict, validate_artifact
 from kb.understanding import chunk_document, classify_document
 from kb.zerotrust.gateway import AccessDenied, KBGateway
 
+log = logging.getLogger(__name__)
 Fetch = Callable[[str, int, Path], Awaitable[dict]]
+# KB_QUESTION_MODEL=1: one extra model call refines the rules' reading of the request (kb.question). Default off, see read().
+QUESTION_MODEL = "KB_QUESTION_MODEL"
+# Pages read live per request for the retrieval agent: graph + vector picks and the search's slots, their passages ranked in
+# memory. Wider reads find the answer page more often without storing anything: on the 50-question manual the answer page was
+# among the pages read for 31/40 at 10, 34/40 at 20, 37/40 at 30 and 37/40 at 40 (stand-in ranker), so 30.
+READ_PAGES = max(1, int(os.environ.get("KB_READ_PAGES", "30")))
+# KB_RERANK_RETRY=1: a second hosted re-rank on the request's topic words when the first scores nothing over the gate.
+RERANK_RETRY = "KB_RERANK_RETRY"
 SHORTLIST = 20  # hybrid candidates handed to the re-ranker
 GRAPH_LEAD = int(os.environ.get("KB_GRAPH_LEAD", "0"))  # graph's top pages whose every passage is re-ranked
 LEAD_CAP = 60  # bound on those passages (re-ranker prompt size)
@@ -111,7 +121,7 @@ class AgentProfile:
 # Keyed by the last segment of the agent's SPIFFE ID (spiffe://<domain>/agent/<name>).
 # An orchestrating agent is absent on purpose: it does no retrieval.
 PROFILES: dict[str, AgentProfile] = {
-    "intake-agent": AgentProfile(retrieval=True, answer_guard=True),
+    "intake-agent": AgentProfile(retrieval=True, answer_guard=True, max_pages=READ_PAGES),
     "test-agent": AgentProfile(retrieval=False, answer_guard=True),
     "agent-3": AgentProfile(retrieval=False, answer_guard=True),
     "agent-4": AgentProfile(retrieval=False, answer_guard=False),
@@ -142,6 +152,7 @@ class Source:
     relevance: float | None = None  # re-ranker score, retrieval agents only
     trust: str = "normal"  # kb.page_trust level of its page: trusted | normal | doubtful
     on_subject: bool = True  # False: its page is not about the request's subject; the guard drops sentences resting on it
+    section: dict | None = None  # {"text", "anchor", "url"?}: the page section the graph lookup matched, when it matched one
 
 
 @dataclass
@@ -164,6 +175,7 @@ class KBContext:
     topic: str = ""  # kb.question: what is asked about the subject
     kind: str = "doc_question"  # kb.question: doc_question | dev_request | locate | vague
     graph_hit: bool = False  # the graph supplied on-subject code, commits or tickets among the passages read (kb.agentic does not retry for a documentation page then)
+    products: list[str] = field(default_factory=list)  # kb.products: the spaces the evidence came from when it was asked back
     live: dict = field(default_factory=dict)  # the fetch's live searches: {seeds: map ids found live, notes}; ids and scores only, kept out of the sealed context
 
     def as_sources(self) -> dict[str, str]:
@@ -295,9 +307,9 @@ class AgentKBLayer:
         return pages, refused
 
     async def _analyse(self, question: str, previous: str | None, cleared: list[dict]) -> Analysis:
-        """What the request is about (kb.question). Rules always; one short model call only when KB_LLM is set.
+        """What the request is about (kb.question). Rules always; one short model call only with KB_LLM and KB_QUESTION_MODEL=1.
         A follow-up with no subject of its own takes the subject of the earlier request."""
-        chat = generation.chat if os.environ.get("KB_LLM") else None
+        chat = generation.chat if os.environ.get("KB_LLM") and os.environ.get(QUESTION_MODEL, "0") == "1" else None
         ask = lambda q: analyse(_spellfix(q, cleared), chat)  # noqa: E731  (a misspelt subject is fixed against the pages' own words)
         an = await asyncio.to_thread(ask, question) if chat else ask(question)
         if not an.subject_terms and previous:
@@ -324,10 +336,11 @@ class AgentKBLayer:
         fetched = await self._fetch(search_query or query, profile.max_pages, self._token_file(user))
         attached, withheld = self._attach(list(files))
 
-        cleared, masked = [], []
+        masked: list[str] = []
 
-        def scan_all() -> None:  # CPU and subprocess work: off the event loop, so other requests keep moving
-            for page in [*attached, *fetched["pages"]]:
+        def scan_all(pages: list[dict]) -> list[dict]:  # CPU and subprocess work: off the event loop, so other requests keep moving
+            cleared = []
+            for page in pages:
                 if self._ocr and page.get("images"):  # figure text joins the page before it is scanned
                     page = page | {"body": with_figure_text(page["body"], page["images"], self._ocr)}
                 # Read live and held for this request only (code lines, pages only a model-written search found): never cached.
@@ -338,14 +351,24 @@ class AgentKBLayer:
                         masked.append(page["id"])
                 else:
                     withheld.append({"id": page["id"], "title": page["title"], "verdict": verdict.value, "findings": findings})
-        await asyncio.to_thread(scan_all)
+            return cleared
+        with trace.stage("scan"):
+            cleared = await asyncio.to_thread(scan_all, [*attached, *fetched["pages"]])
 
+        an = analysis or (await self._analyse(question, previous, cleared) if profile.retrieval else Analysis())
+        loop: dict = {}
+        if profile.retrieval and search_query is None and an.kind == "doc_question" and fetched.get("explore"):
+            # kb.agentic.explore: a model may open offered items or search again; what it adds is scanned here like any page
+            # and then judged by everything below, unchanged. No model / any failure: nothing added. Development and
+            # locating requests are answered with the graph's lists, and a vague one with a question: no loop for them.
+            from kb import agentic
+            more, loop = await agentic.explore(question, cleared, fetched["explore"], lambda ps: asyncio.to_thread(scan_all, ps))
+            cleared += more
         ctx = KBContext(agent=name, user=user, status="ok", withheld=withheld, masked=masked, question=question, live=fetched.get("live") or {},
                         seen=[p["title"] for p in cleared], page_versions={
             source_key(p["title"], p.get("url")): hashlib.sha256(p["body"].encode()).hexdigest() for p in cleared})
         if self._memory is not None:
             self._memory.drop_stale(name, user, ctx.page_versions)  # a changed page invalidates its facts
-        an = analysis or (await self._analyse(question, previous, cleared) if profile.retrieval else Analysis())
         ctx.subject_terms, ctx.topic, ctx.kind = list(an.subject_terms), an.topic, an.kind
         ctx.unnamed = (an.subject or "").split() if not an.subject_terms else []
         # Files the user attached to this request are named by that act.
@@ -357,6 +380,8 @@ class AgentKBLayer:
         pool = cleared
         if an.subject_terms and not named:
             pool = [p for p in cleared if p.get("attached") or on_subject(an.subject_terms, p["title"], p["body"])]
+        spaces = products.named(query, cleared)  # the request names a product: other products' pages are not evidence
+        pool = products.keep_named(pool, spaces)
         from_graph = lambda p: bool(p.get("code") or p.get("graph"))  # noqa: E731  (code, commit or ticket passage, not a page)
         ctx.graph_hit = any(from_graph(p) for p in pool)
         # Development and locating requests are answered with the lists, never with prose written from these passages, so
@@ -373,7 +398,7 @@ class AgentKBLayer:
             # Retryable (thin_evidence, unless a scan withheld something): the search words, not the request, may
             # have fetched the wrong pages, and kb.agentic proposes other words; a retry still has to clear RETRY_GATE.
             ctx.status, ctx.thin_evidence = "refused", not withheld
-            ctx.refusal_reason = f'no page read is about "{an.subject or " ".join(an.subject_terms)}"'
+            ctx.refusal_reason = f'no page read is about "{an.subject or " ".join(an.subject_terms) or ", ".join(sorted(spaces))}"'
         elif profile.retrieval:
             lead_pages = [p["page_id"] for p in (fetched.get("located") or {}).get("pages", [])[:GRAPH_LEAD]]
             ctx.sources = await asyncio.to_thread(  # embedding and the hosted re-rank call block: never on the event loop
@@ -396,6 +421,9 @@ class AgentKBLayer:
             elif absent:
                 ctx.status, ctx.sources = "refused", []
                 ctx.refusal_reason = f"the request asks about {', '.join(absent)}, which no cleared passage contains"
+            elif not named and not spaces and (mixed := products.mixed(ctx.sources, cleared)):
+                ctx.status, ctx.sources, ctx.products = "refused", [], mixed  # asked back (kb.request_kinds.clarify offers the products)
+                ctx.refusal_reason = f"the evidence comes from more than one product ({', '.join(ctx.products)}): which one is meant?"
         else:
             # Whole pages, but only the ones the request names: an unrelated page must
             # not reach the agent as a success (external lab review, gap 9).
@@ -421,6 +449,7 @@ class AgentKBLayer:
                             "pages": len(fetched["pages"]), "attached": [p["id"] for p in attached], "withheld": [w["id"] for w in withheld], "masked": masked,
                             "sources": [s.title for s in ctx.sources], "reason": ctx.refusal_reason,
                             **({"search_query": search_query} if search_query else {}),
+                            **({"loop": loop} if loop else {}),
                             **({"shared_read": True} if fetched.get("shared_read") else {}),  # fixed marker: the stored key read these pages
                             **({"trust": {"set_aside": [a["title"] for a in ctx.set_aside], "note": bool(ctx.trust_note)}}
                                if ctx.set_aside or ctx.trust_note else {})})
@@ -429,28 +458,27 @@ class AgentKBLayer:
     def _retrieve(self, agent_cert, question: str, cleared: list, top_k: int, named: set[str] = frozenset(),
                   lead_pages: list[str] = (), subject: Analysis | None = None, local: bool = False) -> list[Source]:
         """subject: the request's analysis when it names one (cleared is then already only the pages about it)."""
-        store, bm25 = LocalVectorStore(), BM25Index()
-        page_of = {f"confluence-{p['id']}": p for p in cleared}
-        routed = passages(cleared)
-        text_by_id = {c.chunk_id: c.text for _, c, _ in routed}
-        fresh = [_fresh(page_of[a.artifact_id]) for a, _, _ in routed]
-        texts = [embedding_text(a, c) for a, c, _ in routed]
-        kept = iter(embed_many([t for t, f in zip(texts, fresh) if not f]))
-        new = iter(embed_many([t for t, f in zip(texts, fresh) if f], keep=False) if any(fresh) else [])  # not cached, not written to a vector file
-        for (artifact, chunk, doc_type), vector in zip(routed, [next(new) if f else next(kept) for f in fresh]):
-            store.upsert(chunk.chunk_id, vector, build_payload(artifact, chunk, doc_type))
-        bm25.build(route_chunks([(c, d) for _, c, d in routed])[1])
-        # The gateway re-checks kb.retrieval/retrieve: RAG is a separate grant from Confluence read.
-        shortlist = self._gateway.retrieve(agent_cert, question, store, bm25, top_k=SHORTLIST)
-        if os.environ.get("KB_PROSE_KEYWORDS", "1") == "1":
-            # Prose gets no keyword index (index scope is Java/SQL/YAML), so a passage holding the exact
-            # term the user typed could miss an embedding-only shortlist. Keyword-match every fetched
-            # passage and add the best hits; the re-ranker then judges both lists together.
-            words = BM25Index()
-            words.build([c for _, c, _ in routed])
-            have = {cid for cid, _, _ in shortlist}
-            payload = {c.chunk_id: build_payload(a, c, d) for a, c, d in routed}
-            shortlist += [(cid, 0.0, payload[cid]) for cid, _ in words.search(question, top_k=KEYWORD_EXTRA) if cid not in have]
+        with trace.stage("rank"):  # in memory: passages of every page read, embedded and keyword-indexed, best ones shortlisted
+            store, bm25 = LocalVectorStore(), BM25Index()
+            page_of = {f"confluence-{p['id']}": p for p in cleared}
+            routed = passages(cleared)
+            text_by_id = {c.chunk_id: c.text for _, c, _ in routed}
+            # Every passage was read live for this request: embedded for it only, never cached or written (map-only rule)
+            vectors = embed_many([embedding_text(a, c) for a, c, _ in routed], keep=False)
+            for (artifact, chunk, doc_type), vector in zip(routed, vectors):
+                store.upsert(chunk.chunk_id, vector, build_payload(artifact, chunk, doc_type))
+            bm25.build(route_chunks([(c, d) for _, c, d in routed])[1])
+            # The gateway re-checks kb.retrieval/retrieve: RAG is a separate grant from Confluence read.
+            shortlist = self._gateway.retrieve(agent_cert, question, store, bm25, top_k=SHORTLIST)
+            if os.environ.get("KB_PROSE_KEYWORDS", "1") == "1":
+                # Prose gets no keyword index (index scope is Java/SQL/YAML), so a passage holding the exact
+                # term the user typed could miss an embedding-only shortlist. Keyword-match every fetched
+                # passage and add the best hits; the re-ranker then judges both lists together.
+                words = BM25Index()
+                words.build([c for _, c, _ in routed])
+                have = {cid for cid, _, _ in shortlist}
+                payload = {c.chunk_id: build_payload(a, c, d) for a, c, d in routed}
+                shortlist += [(cid, 0.0, payload[cid]) for cid, _ in words.search(question, top_k=KEYWORD_EXTRA) if cid not in have]
         if lead_pages:
             # The graph's best pages: every passage is a candidate. Passage similarity alone let look-alike
             # passages from other pages crowd the right page out of the shortlist. Only worth it with a
@@ -467,13 +495,18 @@ class AgentKBLayer:
         out = []
         scope = {"subject": subject.subject, "topic": subject.topic} if subject else {}  # the re-ranker scores for THIS subject
         rank = _local_rank if local else rerank
-        ranked = rank(question, shortlist, titled, len(shortlist), **scope)
-        if max((r for _, r, _ in ranked), default=0.0) < EVIDENCE_GATE:
+        with trace.stage("rerank"):
+            ranked = rank(question, shortlist, titled, len(shortlist), **scope)
+        best = max((r for _, r, _ in ranked), default=0.0)
+        hosted = not local and os.environ.get("KB_RERANKER", "").startswith("llm:")  # a retry would be a second model call
+        if best < EVIDENCE_GATE and (not hosted or os.environ.get(RERANK_RETRY, "0") == "1"):
             # An instruction-worded request ("Fix needed: ... Create the fix design from
             # the rate limiting runbook") can score near 0 on the right page; retry on its
             # topic words alone. Only as a fallback: topic-only ranking picked worse
             # passages for requests the full wording already handled (external lab replay).
-            ranked = rank(" ".join(requirement_to_terms(question, max_terms=30)), shortlist, titled, len(shortlist), **scope)
+            with trace.stage("rerank"):
+                ranked = rank(" ".join(requirement_to_terms(question, max_terms=30)), shortlist, titled, len(shortlist), **scope)
+            log.info("re-rank retry on topic words: best %.2f -> %.2f", best, max((r for _, r, _ in ranked), default=0.0))
         # A named page's opening passage says what the page is; a design built "from" it needs it.
         lead: dict[str, str] = {}  # artifact -> its first passage with more than the bare title line
         for a, c, _ in routed:
@@ -509,7 +542,7 @@ class AgentKBLayer:
         ranked = ranked[:top_k]
         for i, (chunk_id, relevance, payload) in enumerate(ranked, 1):
             page = page_of[payload["artifact_id"]]
-            out.append(Source(f"S{i}", page["title"], page.get("url"), text_by_id[chunk_id], round(relevance, 4)))
+            out.append(Source(f"S{i}", page["title"], page.get("url"), text_by_id[chunk_id], round(relevance, 4), section=page.get("section")))
         return out
 
     def guard(self, agent_cert: x509.Certificate, answer: str, context: KBContext) -> GroundingResult:

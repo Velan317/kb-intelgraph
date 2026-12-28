@@ -16,7 +16,7 @@ import logging
 import math
 import os
 
-from kb import local_models
+from kb import local_models, trace
 
 
 def rerank(
@@ -36,10 +36,12 @@ def rerank(
     mode = os.environ.get("KB_RERANKER", "")
     if mode.startswith("llm:"):  # hosted LLM scores the shortlist (kb.llm_rerank); local model if it fails
         from kb import llm_rerank
+        trace.count("model_calls")
         try:
             # subject/topic only when the request has one: scores() stays callable as before otherwise
             relevance = llm_rerank.scores(mode[4:], query, texts, **({"subject": subject, "topic": topic} if subject else {}))
         except Exception as exc:
+            trace.count("model_failures")
             logging.getLogger(__name__).warning("LLM re-rank failed, using the local cross-encoder: %s", exc)
     local = [1 / (1 + math.exp(-logit)) for logit in local_models.cross_encode(query, texts)]
     # The LLM scores in whole steps (many passages tie at 6/10 or 10/10 on broad requests, and ties fell

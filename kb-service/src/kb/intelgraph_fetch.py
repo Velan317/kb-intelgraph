@@ -32,7 +32,7 @@ from typing import Awaitable, Callable
 
 import httpx
 
-from kb import local_models
+from kb import local_models, trace
 
 log = logging.getLogger(__name__)
 
@@ -42,6 +42,7 @@ Search = Callable[[str, int, Path], Awaitable[dict]]
 CodeSource = Callable[[dict], Awaitable[str]]
 Rewrite = Callable[[str], Awaitable[list[str]]]
 LiveSearch = Callable[[list[str], Path], Awaitable[tuple[dict, str | None]]]  # (words, the person's token file) -> (seeds, note)
+Outline = Callable[[list[str], bool], Awaitable[list[dict]]]  # (page ids, spread to their neighbours and space) -> rows
 WORDS = 24  # request + model-search words handed to the live ticket and code searches
 # Graph candidates first, the search fills the rest. Top 3 already held every answer page on the
 # held-out set (40/40); more graph pages only pushed out search pages the lab set needed.
@@ -50,6 +51,9 @@ CODE = 3
 CHANGES = 3  # commits / pull requests added as passages; like the code they come after the pages, never in place of them
 ISSUES = 2   # ticket titles added as passages
 SEARCH_SLOTS = 3  # page slots the keyword search keeps when the vectors pick too. ponytail: set on the fictional sample; re-check on a real corpus
+# Page reads run at most this many at a time (each a batch of ids under the person's token): bounded, so a wide read never
+# opens one connection per page. ponytail: one session per batch; a gather inside one session would save its set-up calls.
+READ_POOL = max(1, int(os.environ.get("KB_READ_POOL", "4")))
 LOCATE_PAGES = 30  # graph candidates asked for when they are merged with the vector pick (10 lost 2 answer pages of 40)
 Nearest = Callable[[str], list[str]]
 # Code, commits and tickets scoring under this are not shown and not read as passages when the request names no subject
@@ -81,6 +85,19 @@ def _fuse(first: list[dict], extra: list[list[dict]]) -> list[dict]:
     return [by_id[i] for i in merge([p["id"] for p in first], *[[p["id"] for p in ps] for ps in extra])]
 
 
+async def read_pages(fetch_by_ids: FetchByIds, ids: list[str], token_file: Path) -> list[dict]:
+    """fetch_by_ids over up to READ_POOL batches at once, results in the ids' order. Counted in the request's trace."""
+    if not ids:
+        return []
+    size = -(-len(ids) // READ_POOL)
+    parts = [ids[i:i + size] for i in range(0, len(ids), size)]
+    with trace.stage("live_read"):
+        got = [p for batch in await asyncio.gather(*(fetch_by_ids(part, token_file) for part in parts)) for p in batch]
+    trace.count("live_calls", len(parts))
+    trace.count("pages_read", len(got))
+    return got
+
+
 def ticket_seeds(issues: list[dict], words: list[str]) -> dict:
     """Tickets a live text search returned ([{"key", "text"}], text = summary + description, read under the person's token
     and dropped after this call) -> locate seeds. Words match as whole words, a plural as its singular (as Jira's text search does)."""
@@ -97,19 +114,24 @@ def ticket_seeds(issues: list[dict], words: list[str]) -> dict:
 
 def graph_first(locate: Locate, fetch_by_ids: FetchByIds, search: Search, code_source: CodeSource | None = None,
                 graph_pages: int = GRAPH_PAGES, code: int = CODE, nearest: Nearest = local_models.nearest_pages,
-                rewrite: Rewrite | None = None, tickets: LiveSearch | None = None, code_search: LiveSearch | None = None):
+                rewrite: Rewrite | None = None, tickets: LiveSearch | None = None, code_search: LiveSearch | None = None,
+                outline: Outline | None = None, spaces: Callable[[list[str]], dict] | None = None):
     """rewrite: request -> a few model-written keyword searches ([] without a model). tickets, code_search: (words, the
-    person's token file) -> (locate seeds, note or None), run live. All three None: exactly the fetch before them."""
+    person's token file) -> (locate seeds, note or None), run live. All three None: exactly the fetch before them.
+    outline: page ids -> map rows the person may see (local_outline). The result's "explore" is the retrieval loop's tools
+    (kb.agentic.explore): the map slice to offer, open by id, live searches; every one under the person's token and rule."""
     async def near(question: str) -> list[str]:
         try:
-            return [str(i) for i in await asyncio.to_thread(nearest, question)]
+            with trace.stage("graph_lookup"):
+                return [str(i) for i in await asyncio.to_thread(nearest, question)]
         except Exception as exc:  # no vector store, or its model failed to load: graph + search as before
             log.warning("vector page pick failed, using the graph and the search: %s", exc)
             return []
 
     async def find(question: str, seeds: dict) -> dict:
         try:
-            return await (locate(question, live=seeds) if seeds else locate(question))
+            with trace.stage("graph_lookup"):
+                return await (locate(question, live=seeds) if seeds else locate(question))
         except Exception as exc:  # graph down or misconfigured: answer from the search alone
             log.warning("intelgraph locate failed, using the search alone: %s", exc)
             return {"pages": [], "code": [], "error": f"{type(exc).__name__}: {exc}"[:200]}
@@ -117,11 +139,20 @@ def graph_first(locate: Locate, fetch_by_ids: FetchByIds, search: Search, code_s
     async def live(name: str, run: LiveSearch | None, words: list[str], token_file: Path) -> tuple[dict, str | None]:
         if run is None:
             return {}, None
+        trace.count("live_calls")
         try:
-            return await run(words, token_file)
+            with trace.stage("live_search"):
+                return await run(words, token_file)
         except Exception as exc:  # a live search that fails adds nothing; the response says so
             log.warning("live %s search failed: %s", name, type(exc).__name__)
             return {}, f"{name} search failed ({type(exc).__name__})"
+
+    async def searched(q: str, n: int, token_file: Path) -> dict:  # one live search; the pages it returns were read
+        trace.count("live_calls")
+        with trace.stage("live_search"):
+            got = await search(q, n, token_file)
+        trace.count("pages_read", len(got.get("pages", [])))
+        return got
 
     async def fetch(question: str, max_pages: int, token_file: Path) -> dict:
         queries = await rewrite(question) if rewrite else []
@@ -136,8 +167,11 @@ def graph_first(locate: Locate, fetch_by_ids: FetchByIds, search: Search, code_s
                 live("ticket", tickets, words, token_file), live("code", code_search, words, token_file))
             seeds = {**code_seeds, **issue_seeds}
             return await find(question, seeds), seeds, issue_note, code_note
+        # With vectors the graph and vector ids fill all but SEARCH_SLOTS slots, so the search reads only twice that (room for
+        # pages the ids already hold) instead of max_pages bodies it would mostly throw away; without them it fills the read.
+        wanted = min(max_pages, 2 * SEARCH_SLOTS) if by_vector else max_pages
         (found, seeds, issue_note, code_note), rest, *extra = await asyncio.gather(
-            located(), search(question, max_pages, token_file), *(search(q, SEARCH_SLOTS, token_file) for q in queries))
+            located(), searched(question, wanted, token_file), *(searched(q, SEARCH_SLOTS, token_file) for q in queries))
         if extra:
             rest = {**rest, "pages": _fuse(rest["pages"], [e["pages"] for e in extra])}
         ids = [str(p["page_id"]) for p in found["pages"]]
@@ -145,9 +179,12 @@ def graph_first(locate: Locate, fetch_by_ids: FetchByIds, search: Search, code_s
         # find (held-out H10), so the search always keeps SEARCH_SLOTS. Fusing all three lists instead was measured too:
         # one more wrong-product source with the hosted re-ranker.
         ids = merge(ids, by_vector)[:max(1, max_pages - SEARCH_SLOTS)] if by_vector else ids[:min(graph_pages, max_pages)]
-        pages = await fetch_by_ids(ids, token_file) if ids else []  # pages this user can't open are absent
+        pages = await read_pages(fetch_by_ids, ids, token_file)  # pages this user can't open are absent
         stale = {str(p["page_id"]) for p in found["pages"] if p.get("stale")}  # code changed after the page was edited
         pages = [p | {"graph_stale": True} if p["id"] in stale else p for p in pages]
+        # the heading the lookup matched on a page (intelgraph's map holds section headings): its link is cited with the page
+        section = {str(p["page_id"]): p["section"] for p in found["pages"] if p.get("section")}
+        pages = [p | {"section": section[p["id"]]} if p["id"] in section else p for p in pages]
         seen = {p["id"] for p in pages}
         pages += [p for p in rest["pages"] if p["id"] not in seen][:max_pages - len(pages)]
         found = {**found, **{k: [i for i in found.get(k, []) if i.get("score", 1) >= FLOOR] for k in ("code", "changes", "issues")}}
@@ -162,11 +199,52 @@ def graph_first(locate: Locate, fetch_by_ids: FetchByIds, search: Search, code_s
             pages.append({"id": "issue-" + hashlib.sha256(i["id"].encode()).hexdigest()[:12], "title": f"{i['key']} {i['label']}", "url": None,
                           "body": "\n".join([f"Ticket {i['key']}: {i['label']}"] + [f"{k}: {i[k]}" for k in ("type", "status") if i.get(k)]),
                           "graph": "issue"})
+        if spaces:  # each page's space from the map (kb.products): which product it documents
+            got = await asyncio.to_thread(spaces, [p["id"] for p in pages if not (p.get("code") or p.get("graph"))])
+            pages = [p | got[p["id"]] if p["id"] in got else p for p in pages]
         notes = {k: v for k, v in (("tickets", issue_note), ("code", code_note), ("pages", rest.get("note"))) if v}
         if tickets is None:
             notes["tickets"] = "not searched: no live ticket search under the person's own sign-in on this path"
-        return {**rest, "pages": pages, "located": found,
+        candidates = list(dict.fromkeys([*(str(p["page_id"]) for p in found["pages"]), *by_vector, *(p["id"] for p in rest["pages"])]))
+        return {**rest, "pages": pages, "located": found, "explore": explorer(question, token_file, candidates, found),
                 "live": {"seeds": seeds, "notes": notes, **({"queries": queries} if queries else {})}}
+
+    def explorer(question: str, token_file: Path, candidates: list[str], found: dict) -> dict:
+        """The loop's tools. Rows are {"id", "title", "kind": page|code|ticket, ...}; pages and code may be opened, tickets are
+        shown only. Page titles come from the map under the person's rule (outline), or from a live fetch or search."""
+        held: dict[str, dict] = {}  # pages a live search returned: opened without a second fetch, dropped with the request
+
+        def graph_rows(got: dict) -> list[dict]:
+            return ([{"id": c["id"], "title": f"{c['repo']}/{c['file']} {c['label']}", "kind": "code", "item": c}
+                     for c in got.get("code", []) if c.get("score", 1) >= FLOOR] if code_source else []) + \
+                   [{"id": i["id"], "title": f"{i['key']} {i['label']}", "kind": "ticket"} for i in got.get("issues", []) if i.get("score", 1) >= FLOOR]
+
+        async def offer() -> list[dict]:
+            return (await outline(candidates, True) if outline else []) + graph_rows(found)
+
+        async def open_(rows: list[dict]) -> list[dict]:
+            ids = [r["id"] for r in rows if r["kind"] == "page" and r["id"] not in held]
+            out = [held[r["id"]] for r in rows if r["kind"] == "page" and r["id"] in held]
+            out += await fetch_by_ids(ids, token_file) if ids else []  # pages this person can't open are absent
+            for r in rows:
+                if r["kind"] == "code" and (text := await code_source(r["item"])).strip():
+                    c = r["item"]
+                    out.append({"id": "code-" + hashlib.sha256(c["id"].encode()).hexdigest()[:12], "title": r["title"], "url": None, "body": text, "code": True})
+            return [p | {"live": True} for p in out]  # read for this request only: never cached
+
+        async def find_(kind: str, q: str) -> list[dict]:
+            if kind == "pages":
+                got = (await search(q, SEARCH_SLOTS, token_file))["pages"]
+                held.update({p["id"]: p for p in got})
+                return [{"id": p["id"], "title": p["title"], "kind": "page"} for p in got]
+            from intelgraph.locate import terms
+            seeds, _ = await live(kind, tickets if kind == "tickets" else code_search, terms(q), token_file)
+            got = await find(q, seeds) if seeds else {}
+            ids = [str(p["page_id"]) for p in got.get("pages", [])]
+            return (await outline(ids, False) if outline and ids else []) + graph_rows(got)
+
+        kinds = ["pages"] + [k for k, f in (("tickets", tickets), ("code", code_search)) if f]
+        return {"offer": offer, "open": open_, "search": find_, "kinds": kinds}
     return fetch
 
 
@@ -276,6 +354,75 @@ def local_nearest(handle, allow_for=lambda store, pick=False: None, n: int = LOC
         finally:
             query.ALLOW.reset(token)
     return nearest
+
+
+def local_spaces(handle) -> Callable[[list[str]], dict]:
+    """page ids -> {id: {"space", "space_name"}} from the map, for pages the person has just read live (their own token opened
+    them, so their space is theirs to see). Called in a worker thread (handle.get() is per thread)."""
+    def spaces(ids: list[str]) -> dict:
+        store, out = handle.get(), {}
+        for i in ids:
+            a = ((store.node(f"conf:{i}") or {}).get("attrs") or {})
+            if a.get("space"):
+                out[i] = {"space": a["space"], "space_name": a.get("space_name") or a["space"]}
+        return out
+    return spaces
+
+
+OUTLINE_CHARS = 16000  # map rows shown to the loop's model (~4k tokens): a 235-section manual's whole contents fit
+OUTLINE_SCAN = 3000  # pages looked at per request to fill that. ponytail: a space beyond this shows its first 3000 pages only
+
+
+def local_outline(handle, allow_for=lambda store, pick=False: None, confirm=None, chars: int = OUTLINE_CHARS) -> Outline:
+    """The slice of the map the loop's model is shown: page titles under the person's own rule (allow_for(store), the one
+    titles are shown under, not the wider pick list) and, per person, only ids their own token can open (confirm: node ids
+    -> the confirmed ones; None = no per-person check). spread: the candidates first, then their parent, siblings and
+    children, then the rest of their spaces in the map's order, until `chars`; shown in the map's order, like a contents page."""
+    from intelgraph import query
+
+    def rows(ids: list[str], spread: bool) -> list[dict]:
+        store = handle.get()
+        token = query.ALLOW.set(allow_for(store))
+        try:
+            picked: dict[str, dict] = {}
+
+            def add(nid: str) -> None:
+                n = None if nid in picked or len(picked) >= OUTLINE_SCAN else store.node(nid)
+                if n and n["kind"] == "page" and not n["attrs"].get("stub") and query.allowed(n):
+                    picked[nid] = n
+            for i in ids:
+                add(f"conf:{i}")
+            if spread:
+                for nid in list(picked):
+                    for e in store.edges(src=nid, rel="child_of"):
+                        for s in [e["dst"], *(x["src"] for x in store.edges(dst=e["dst"], rel="child_of"))]:
+                            add(s)
+                    for e in store.edges(dst=nid, rel="child_of"):
+                        add(e["src"])
+            order = {}
+            for sp in dict.fromkeys(n["attrs"].get("space", "") for n in list(picked.values())):
+                for e in store.edges(dst=f"space:{sp}", rel="in_space"):
+                    order.setdefault(e["src"], len(order))
+                    if spread:
+                        add(e["src"])
+            out, used = [], 0
+            for nid, n in picked.items():  # priority order: the budget keeps the candidates
+                used += len(n["label"]) + 12
+                if used > chars:
+                    break
+                out.append({"id": str(n["attrs"].get("page_id") or nid.split(":", 1)[1]), "title": n["label"],
+                            "space": n["attrs"].get("space", ""), "kind": "page", "_node": nid})
+            return sorted(out, key=lambda r: order.get(r["_node"], len(order)))
+        finally:
+            query.ALLOW.reset(token)
+
+    async def outline(ids: list[str], spread: bool = True) -> list[dict]:
+        got = await asyncio.to_thread(rows, ids, spread)
+        if confirm is not None:
+            ok = await confirm([r["_node"] for r in got])
+            got = [r for r in got if r["_node"] in ok]
+        return [{k: v for k, v in r.items() if k != "_node"} for r in got]
+    return outline
 
 
 def from_env(search: Search, fetch_by_ids: FetchByIds):

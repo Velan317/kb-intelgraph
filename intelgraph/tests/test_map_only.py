@@ -79,3 +79,26 @@ def test_sample_map_only_lists_every_page_and_space_with_its_link(tmp_path):
     bodies = [p["body"]["storage"]["value"] for p in json.loads((ORBIT / "pages.json").read_text())]
     dump = everything(tmp_path / "g.db")
     assert not any(line in dump for b in bodies for line in b.splitlines() if len(line) > 40)  # no body line is in the file
+
+
+def test_headings_are_kept_as_map_data_and_a_long_one_is_dropped(tmp_path):
+    long = "Why " + "x" * 130
+    html = (f"<h2>Retry <strong>limits</strong></h2><p>{B}</p><h3>{long}</h3>"
+            "<ac:structured-macro><ac:plain-text-body><![CDATA[# not a heading]]></ac:plain-text-body></ac:structured-macro>")
+    s = Store(tmp_path / "g.db")
+    confluence.load(s, [{"id": "1", "title": "Retry policy", "spaceKey": "ORB", "body": {"storage": {"value": html}}},
+                        {"id": "2", "title": "Queues", "spaceKey": "ORB", "_links": {"webui": "/p/2"}, "body": {"storage": {"value": f"## Dead letters\n{B}\n```\n# code\n```"}}}],
+                    "https://kb.local")
+    s.commit()
+    assert s.node("conf:1")["attrs"]["headings"] == [{"text": "Retry limits", "anchor": "Retry-limits"}]  # over-long one dropped, not cut
+    assert s.node("conf:2")["attrs"]["headings"] == [{"text": "Dead letters", "anchor": "Dead-letters"}]
+    assert not s.stores_content()
+    hit = locate(s, "where do dead letters go")["pages"][0]
+    assert hit["page_id"] == "2" and hit["section"] == {"text": "Dead letters", "anchor": "Dead-letters", "url": "https://kb.local/wiki/p/2#Dead-letters"}
+    s.add_node("conf:3", "page", "P", text="P", headings=[{"text": long, "anchor": ""}] * 2 + [{"text": f"h{i}", "anchor": ""} for i in range(99)])
+    assert [h["text"] for h in s.node("conf:3")["attrs"]["headings"]] == [f"h{i}" for i in range(60)]  # capped at 60
+    s.db.execute("UPDATE nodes SET attrs=? WHERE id='conf:3'", (json.dumps({"headings": [{"text": long, "anchor": ""}]}),))
+    assert s.stores_content() and s.strip_content() and s.node("conf:3")["attrs"]["headings"] == [] and not s.stores_content()
+    s.close()
+    dump = everything(tmp_path / "g.db")
+    assert "SECRETBODY" not in dump and "x" * 130 not in dump and "not a heading" not in dump and "# code" not in dump

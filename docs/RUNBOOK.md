@@ -78,3 +78,23 @@ Optional. Create an Ed25519 private key (PEM, or 64 hex characters), put it in t
 
 ## `/api/read` answers 403 "that Atlassian token does not belong to this user"
 The agent sent an Atlassian token, and the service asked Atlassian (`GET /me`) who it belongs to; the owner is not the `user` named in the request, or Atlassian could not be asked (the service then refuses). Check that the agent sends the token of the person it names, and that the token has the `read:me` scope. The audit log records "token owner is not the claimed user". The result is cached for 5 minutes. Not yet tried against real Atlassian.
+
+## Look up one request (a person or an agent quotes a request id)
+Every `/api/read` and console question has a request id. People see it under the answer ("How this was answered"); agents get
+`request_id` in the body and the `X-Request-Id` header. Tested locally only.
+1. App logs (the app's Logs tab, stdout): search for the id. The line is `{"event": "kb_request", "request_id": ...}` with the
+   outcome (`answered`, `question_back`, `not_found`, `refused`, `error`), the HTTP status, the stages with milliseconds and the
+   counts (`live_calls`, `pages_read`, `model_calls`, `model_failures`). It never holds the question or any page text.
+2. Audit files: every entry of that request carries `"request": "<id>"`. For example
+   `grep '"request":"<id>"' <audit volume>/audit/*.jsonl`. The `kb_layer_read` entry says which sources were returned and why
+   a read was refused.
+3. Reading the result: `model_failures` above 0 means the model endpoint did not answer for part of the request (the service
+   fell back: local re-ranker, or evidence shown without a written answer). `error` with status 500 is a bug: keep the id and
+   the log line.
+
+## Metrics
+`GET /api/metrics` (Prometheus text; an admin identity in `KB_ADMINS`, or a signed agent request with an empty body) and the
+`requests` block on `/api/health`. **Counters are per process and reset when the app restarts**; the app runs one process.
+Watch `kb_model_failures_total` against `kb_model_calls_total` (the hosted endpoint stalls about 60 s beyond about 3
+concurrent calls) and the share of `outcome="error"`. p50/p95 on `/api/health` are bucket upper bounds; `null` means no
+requests yet or above 120 s. Nothing scrapes these yet: no alert is wired to them. Tested locally only.

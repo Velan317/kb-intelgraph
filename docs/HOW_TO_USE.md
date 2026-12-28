@@ -105,17 +105,27 @@ The result is a short sentence made from the status code (for example "Atlassian
 
 **Confluence sign-in (for people asking questions).** Answers are read from Confluence under each person's own access. The first time, the console shows **Sign in to Confluence**. A new tab opens; approve there, return to the console, and the question runs again. The sign-in is per person and lasts until Atlassian expires it; **Sign out of Confluence** deletes it. This is separate from the Atlassian API token above, which is only for building the graph.
 
+**What is stored, and what each person sees.**
+
+- The graph holds the map only: ids, titles, space names, links, file paths and symbol names, authors, dates, status, the links between items, and each page's own section headings. It never holds page, ticket, commit, review or chat text, or code. A deployed app refuses a graph that holds any.
+- Page and ticket text is read live at question time, under the asking person's own token, and is kept in memory only for that question.
+- Live searches run at question time and store nothing: the live page search (plus up to 3 model-written searches with `KB_MODEL_SEARCHES=1`; off by default, see `docs/DATA_FLOW.md` for the measured trade), a ticket text search when the person's sign-in includes Jira, and a code search of local checkouts.
+- Each person sees only what their own Atlassian sign-in and their own code-host token can see, capped by what the admin opened on Settings. This applies on the map, in console answers and through the agent API. The sign-in asks for read-only Confluence and Jira scopes (read and search), nothing that writes.
+- A person's spaces, projects and repositories are looked up once and reused for 5 minutes (process memory only). A right taken away in Atlassian or on the code host can still show for up to 5 minutes; signing out, or saving or removing a code token, clears it at once.
+- Code: a person pastes their own code-host personal access token in the console. It decides which repositories they see. It is kept beside their Confluence sign-in file (mode 0600), never logged or sent back, and can be removed.
+
 ---
 
 ## C. Developer: call the agent API
 
-Three routes serve agents. All need a caller the service recognises and a signed request.
+Three routes serve agents. All need a caller the service recognises and a signed request. One `/api/read` is meant to be enough: it returns the evidence, the related code, changes and tickets, a question back for a vague request, or a refusal with the reason. `/api/guard` is optional, to check your own model's answer.
 
 | Route | What it does |
 |---|---|
 | `POST /api/read` | Returns the cleared sources `S1..Sn` for a question, or a refusal with the reason, plus `context_sig`. |
 | `POST /api/guard` | Checks your model's answer against that same context and removes unsupported sentences. |
-| `GET /api/health` | Status: scanner in use, embedding backend, whether the graph and vectors exist, number of agents, whether a model is set. |
+| `GET /api/health` | Status: scanner in use, embedding backend, whether the graph and vectors exist, number of agents, whether a model is set, and `requests` (counts by outcome, model failures, p50/p95 latency of this process since it started). No login check, no names. |
+| `GET /api/metrics` | Prometheus text: requests by route and outcome, model calls and failures, live calls, pages read, a latency histogram. For an admin (`KB_ADMINS`) or a signed agent request with an empty body. |
 
 **Who may call.** On Databricks the platform authenticates the caller and forwards its identity. The service maps that identity to an agent name through `KB_AGENT_PRINCIPALS` (a JSON object, service principal to agent name). Unmapped callers are refused before any work. What the agent may read is then decided by the zero-trust policy file (`kb-service/data/zerotrust_policy.json`, default deny). Give the agent's service principal `CAN USE` on the app.
 
@@ -126,6 +136,7 @@ Three routes serve agents. All need a caller the service recognises and a signed
 | `X-KB-Timestamp` | Unix seconds. Accepted within 300 seconds of the service's clock. |
 | `X-KB-Signature` | Hex HMAC-SHA256, with your signing key (the shared `KB_SIGNING_KEY`, or your own key when the operator listed you in `KB_AGENT_KEYS`), over `"<ts>.<body>"`, or over `"<ts>.<nonce>.<body>"` when you send a nonce. |
 | `X-KB-Nonce` (optional) | A fresh random value per attempt, 8 to 64 characters of `A-Z a-z 0-9 _ -`. |
+| `X-Request-Id` (optional, not signed) | Your own id for the request, 1 to 64 characters of `A-Z a-z 0-9 . _ : -`. Anything else is replaced by a new id. |
 
 A signed request is accepted once. The timestamp has one-second resolution, so a retry with the same body in the same second is refused as a replay. Send a new nonce on every attempt. Any refusal for identity, signature, age or replay is a 403 with one message.
 
@@ -144,7 +155,7 @@ sig = hmac.new(key, f"{ts}.{nonce}.".encode() + body, hashlib.sha256).hexdigest(
 r = httpx.post("<app url>/api/read", content=body, headers={
     "Authorization": "Bearer <Databricks OAuth token of the agent's service principal>",
     "X-KB-Timestamp": ts, "X-KB-Nonce": nonce, "X-KB-Signature": sig})
-read = r.json()                                      # {"context": {...}, "context_sig": "..."}
+read = r.json()                                      # {"context": {...}, "context_sig": "...", "request_id": "...", "trace": {...}}
 ```
 
 **Limits on a misbehaving or compromised agent.** These apply after the caller is recognised; unrecognised callers still get the plain 403.
@@ -172,6 +183,8 @@ It prints JSON (per agent: reads, distinct users, refused/denied requests, rate-
 
 **Response.** `context.status` is `ok` or `refused`. With `ok`, `context.sources` holds `label` (`S1`...), `title`, `url`, `text`, `relevance` and `trust`. `refusal_reason` says why when refused. Also returned: `withheld` (pages a scan quarantined), `masked`, `set_aside` and `trust_note` (outdated-looking pages passed over, and why), `thin_evidence`. The full field list is in `kb-service/deploy/databricks/README.md`.
 
+**Request id and trace.** Every response carries `request_id` (also in the `X-Request-Id` header, errors included) and `trace`: `ms`, `stages` (each `{"stage", "ms"}`, with `"error"` when a stage failed) and `counts` (such as `live_calls`, `pages_read`, `model_calls`, `model_failures`). The trace holds stage names and numbers only. Log the id on your side: the service's log line and audit records for the request carry the same id, so support can find them without the question text.
+
 **Then write the answer with your own model, citing `[S1]`, `[S2]`...** and guard it:
 
 ```python
@@ -183,7 +196,7 @@ guard_body = json.dumps({"context": read["context"], "context_sig": read["contex
 
 Pass `context` and `context_sig` back exactly as received. If the context was changed or was not issued by this service, `/api/guard` answers 400.
 
-**Optional fields beside the context.** `/api/read` also returns, outside `context` (so the seal and `/api/guard` are unchanged; ignore them and nothing differs): `related`, the graph's `code`, `changes` and `issues` for the request (same trimmed items as the console; for a development request also `touches`, with `dependents`, `files` and `features`, and `owners`), and, when the request is vague or names no product while the passages come from two or more products, `clarify` (`{"question", "choices": [{"subject", "label", "detail"}]}`). To act on a choice, read again with ` (subject: <subject>)` appended to the question. All of it is filtered by the same visibility rule as the map. `context.kind` is `doc_question`, `dev_request`, `locate` or `vague`.
+**Optional fields beside the context.** `/api/read` also returns, outside `context` (as are `request_id` and `trace`) (so the seal and `/api/guard` are unchanged; ignore them and nothing differs): `related`, the graph's `code`, `changes` and `issues` for the request (same trimmed items as the console; for a development request also `touches`, with `dependents`, `files` and `features`, and `owners`), and, when the request is vague or names no product while the passages come from two or more products, `clarify` (`{"question", "choices": [{"subject", "label", "detail"}]}`). To act on a choice, read again with ` (subject: <subject>)` appended to the question. All of it is filtered by the same visibility rule as the map. `context.kind` is `doc_question`, `dev_request`, `locate` or `vague`.
 
 **Errors.** 403: caller not recognised, agent switched off, signature bad or stale, request replayed, the policy denies the read, or (guard) the context was issued to another agent. 429: over a request limit (see `Retry-After`). 401 `{"error": "sign_in_required"}`: the user's Atlassian token is missing or expired; send the user through sign-in and retry. 400 from `/api/guard`: altered context, or one older than the age limit. 503 from `/api/guard`: the model that checks answers did not respond, so the answer was not checked; retry later. `/api/guard` needs a model (`KB_LLM`, or a local Ollama) for every sentence whose names and numbers are in the cited source; `/api/read` needs none.
 
@@ -267,14 +280,18 @@ Every line of a draft must cite its file; lines the check cannot confirm are dro
 | A signed API call returns 403 | Unknown caller, wrong signature, a timestamp more than 300 seconds off, a replayed request, or the agent was switched off. | Check the key (an agent listed in `KB_AGENT_KEYS` must use its own, not the shared one), the clock, and that every retry has a new nonce. Ask an admin whether the agent is disabled (Settings, step 6); the audit log says which. |
 | A signed API call returns 429 | The agent or the (agent, user) pair went over its per-minute limit. | Wait `Retry-After` seconds. If the limit is too low for real traffic, an operator raises `KB_RATE_AGENT_PER_MIN` / `KB_RATE_USER_PER_MIN`. |
 | `/api/guard` returns 403 "not issued to the calling agent" or 400 "too old" | The context came from another agent's read, or is older than `KB_CONTEXT_MAX_AGE_SEC` (default 15 minutes). | Guard with the same agent that read, soon after the read; otherwise read again. |
+| A person says an answer was wrong or failed | Any cause. | Ask for the request id shown under the answer ("How this was answered"). Find its log line (`"request_id"`) in the app's logs and its audit entries (`"request"`); see `docs/RUNBOOK.md`, "Look up one request". |
 | The service will not start: "KB_SIGNING_KEY is required ... or a KB_AGENT_KEYS entry for every agent" | An agent in `KB_AGENT_PRINCIPALS` has neither its own key nor a shared key. | Set `KB_SIGNING_KEY`, or give every agent a key. |
 
 ---
 
 ## Known limits and open items
 
-- Accuracy has been measured only on a lab knowledge base, not on real company content (see `docs/solution.html` and `eval/orbit/OBSERVATIONS.md`).
-- Not yet proven on Databricks: a console question end to end, a build from Settings with real tokens, a run of the refresh job, Test connection against a real Atlassian site.
+- Accuracy has been measured only on fictional data and on one public manual (NIST SP 800-82r3), not on real company content (`eval/README.md`, `docs/solution.html`, `eval/orbit/OBSERVATIONS.md`).
+- No console answer has been seen on a deployed app since each person reads under their own sign-in: the Atlassian organisation does not yet allow the app's domain to receive that sign-in.
+- Code lines are not yet read per person on the deployed app (it has no checkouts to search); code shows there as map rows filtered by the person's code-host token.
+- The app runs one worker process, and the hosted model endpoint stalls beyond about 3 concurrent calls. Bursts of questions queue.
+- Metrics and the counts on `/api/health` are per process and reset when the app restarts.
 - When a correct page and an outdated one both exist, the page-trust check sets aside pages that look outdated (title markers, labels, same-title pages, stale code). Two pages that both look clean but disagree are not told apart.
 - The Confluence page read does not return labels today, so the label signal of page trust is unused.
 - Malware scanning on Databricks uses the built-in check; the ClamAV scanner is not available there.

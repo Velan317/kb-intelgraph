@@ -1,0 +1,610 @@
+{
+ "Q01": {
+  "style": "direct",
+  "question": "Which three tiers make up the Industry IoT Consortium's architecture model for IIoT systems?",
+  "answer": "The edge tier, the platform tier and the enterprise tier.",
+  "evidence": [
+   {
+    "page_title": "2.3.8 Industrial Internet of Things",
+    "quote": "the edge tier, platform tier, and enterprise tier",
+    "pdf_page": 43
+   }
+  ]
+ },
+ "Q02": {
+  "style": "direct",
+  "question": "What are the three ways an OT control system can be configured?",
+  "answer": "Open loop, closed loop and manual mode.",
+  "evidence": [
+   {
+    "page_title": "2 OT Overview",
+    "quote": "Closed loop: The output affects the input in such a way as to maintain the desired control objective.",
+    "pdf_page": 25
+   }
+  ]
+ },
+ "Q03": {
+  "style": "direct",
+  "question": "What is a safety instrumented function (SIF) typically made of?",
+  "answer": "Sensors, logic solvers and final control elements (e.g. actuators), which bring the system to a safe state when predetermined thresholds are violated.",
+  "evidence": [
+   {
+    "page_title": "2.3.7 Safety Systems",
+    "quote": "An SIF is an engineered system that is typically comprised of sensors, logic solvers, and final control elements",
+    "pdf_page": 42
+   }
+  ]
+ },
+ "Q04": {
+  "style": "direct",
+  "question": "Which versions of TLS should be considered for secure remote access?",
+  "answer": "TLS 1.2 or above.",
+  "evidence": [
+   {
+    "page_title": "6.2.10 Remote Access",
+    "quote": "Only TLS 1.2 or above should be considered.",
+    "pdf_page": 139
+   }
+  ]
+ },
+ "Q05": {
+  "style": "direct",
+  "question": "How long is the lifetime of deployed OT technology typically?",
+  "answer": "Often 10 to 15 years, sometimes longer.",
+  "evidence": [
+   {
+    "page_title": "2.4 Comparing OT and IT System Security (part 1)",
+    "quote": "the lifetime of the deployed technology is often in the order of 10 to 15 years and sometimes longer",
+    "pdf_page": 47
+   }
+  ]
+ },
+ "Q06": {
+  "style": "direct",
+  "question": "Which FIPS standard must federal organizations comply with when they choose cryptography?",
+  "answer": "FIPS 140-3 (and the Cryptographic Module Validation Program).",
+  "evidence": [
+   {
+    "page_title": "6.2.3 Data Security (PR.DS)",
+    "quote": "Federal organizations are required to comply with FIPS 140-3",
+    "pdf_page": 126
+   }
+  ]
+ },
+ "Q07": {
+  "style": "direct",
+  "question": "In the Categorize step, which of the three security objectives is generally the greatest concern for OT?",
+  "answer": "Availability.",
+  "evidence": [
+   {
+    "page_title": "4.3.2 Categorize",
+    "quote": "availability is generally the greatest concern for an OT",
+    "pdf_page": 76
+   }
+  ]
+ },
+ "Q08": {
+  "style": "direct",
+  "question": "What is the difference between IPsec transport mode and tunnel mode?",
+  "answer": "Transport mode encrypts only the payload and leaves the header untouched; the more secure tunnel mode adds a new header and encrypts both the original header and the payload.",
+  "evidence": [
+   {
+    "page_title": "6.2.10 Remote Access",
+    "quote": "Transport mode encrypts only the data portion (i.e., payload) of each packet while leaving the packet header untouched.",
+    "pdf_page": 139
+   },
+   {
+    "page_title": "6.2.10 Remote Access",
+    "quote": "The more secure tunnel mode adds a new header to each packet and encrypts both the original header and the payload.",
+    "pdf_page": 139
+   }
+  ]
+ },
+ "Q09": {
+  "style": "direct",
+  "question": "In what order does an OT environment prioritise safety, availability, integrity and confidentiality?",
+  "answer": "Safety first, then availability, integrity, and confidentiality.",
+  "evidence": [
+   {
+    "page_title": "3.3 OT Cybersecurity Program Content",
+    "quote": "which instead prioritizes safety, followed by availability, integrity, and confidentiality",
+    "pdf_page": 54
+   }
+  ]
+ },
+ "Q10": {
+  "style": "direct",
+  "question": "With a Purdue model architecture, which levels must Level 4 devices be prevented from communicating with directly?",
+  "answer": "Levels 2, 1 and 0.",
+  "evidence": [
+   {
+    "page_title": "5.2.3.1 Network Architecture",
+    "quote": "prevent Level 4 devices from directly communicating with Level 2, 1, or 0 devices",
+    "pdf_page": 90
+   }
+  ]
+ },
+ "Q11": {
+  "style": "direct",
+  "question": "Where should patches be tested before they are deployed to a production OT system?",
+  "answer": "On a sandbox (test environment) system.",
+  "evidence": [
+   {
+    "page_title": "5.2.5.2 Patching",
+    "quote": "patches should be tested on a sandbox system (i.e., test environment) to ensure that they do not cause problems before being deployed into a production system",
+    "pdf_page": 94
+   }
+  ]
+ },
+ "Q12": {
+  "style": "direct",
+  "question": "What policy should organizations enforce on network isolation devices where possible?",
+  "answer": "A deny-all, permit-by-exception policy.",
+  "evidence": [
+   {
+    "page_title": "6.2.1.3 Network Segmentation and Isolation (PR.AC-5)",
+    "quote": "Organizations should enforce a deny-all, permit-by-exception policy where possible",
+    "pdf_page": 119
+   }
+  ]
+ },
+ "Q13": {
+  "style": "direct",
+  "question": "How much did the NotPetya malware cost Maersk in repairs and recovery?",
+  "answer": "Over $300 million.",
+  "evidence": [
+   {
+    "page_title": "C.3.1 Adversarial Events",
+    "quote": "costing the company over $300 million in repairs and recovery efforts",
+    "pdf_page": 199
+   }
+  ]
+ },
+ "Q14": {
+  "style": "direct",
+  "question": "Why can a data diode not be programmed to pass traffic in both directions?",
+  "answer": "Because the hardware is incapable of two-way flow, unlike a firewall.",
+  "evidence": [
+   {
+    "page_title": "E.1.2 Unidirectional Gateways",
+    "quote": "Unlike a firewall, data diodes cannot be programmed to allow data to flow in both directions because the hardware is incapable.",
+    "pdf_page": 224
+   }
+  ]
+ },
+ "Q15": {
+  "style": "direct",
+  "question": "To which Purdue model levels does the document suggest applying zero trust architecture?",
+  "answer": "Levels 3, 4 and 5 and the OT DMZ (the functionally higher levels).",
+  "evidence": [
+   {
+    "page_title": "5.2.3.4 Zero Trust Architecture (ZTA)",
+    "quote": "Purdue model Levels 3, 4, 5, and the OT DMZ",
+    "pdf_page": 92
+   }
+  ]
+ },
+ "Q16": {
+  "style": "direct",
+  "question": "What fine did NERC impose in 2019 on a U.S. energy company for cybersecurity violations?",
+  "answer": "$10 million (for violations between 2015 and 2018).",
+  "evidence": [
+   {
+    "page_title": "C.3.4 Accidental Events",
+    "quote": "In 2019, a U.S. energy company was fined $10 million by NERC for cybersecurity violations that took place between 2015 and 2018.",
+    "pdf_page": 201
+   }
+  ]
+ },
+ "Q17": {
+  "style": "direct",
+  "question": "At what example intervals does a SCADA control center poll field devices?",
+  "answer": "At defined intervals such as 5 seconds or 60 seconds.",
+  "evidence": [
+   {
+    "page_title": "2.3.2 SCADA Systems",
+    "quote": "polls field devices for data at defined intervals (e.g., 5 seconds, 60 seconds)",
+    "pdf_page": 33
+   }
+  ]
+ },
+ "Q18": {
+  "style": "direct",
+  "question": "What value is the final security category of the SCADA system for integrity and availability in the FIPS 199 power plant example?",
+  "answer": "HIGH for both integrity and availability (confidentiality MODERATE).",
+  "evidence": [
+   {
+    "page_title": "4.3.2 Categorize",
+    "quote": "SC SCADA system = {(confidentiality, MODERATE), (integrity, HIGH), (availability, HIGH)}",
+    "pdf_page": 76
+   }
+  ]
+ },
+ "Q19": {
+  "style": "direct",
+  "question": "What should an incident response plan include?",
+  "answer": "Roles and responsibilities of personnel, the IR workflow, incident type and severity classification, contacts of critical personnel and external entities, information sharing policy, and internal and external communication.",
+  "evidence": [
+   {
+    "page_title": "3.3.8 Develop an Incident Response Capability",
+    "quote": "The plan includes the roles and responsibilities of personnel, the incident response workflow, incident type and severity classification",
+    "pdf_page": 59
+   }
+  ]
+ },
+ "Q20": {
+  "style": "direct",
+  "question": "How much damage did the ping sweep on an ICS network cause in the fabrication plant incident?",
+  "answer": "$50,000 worth of wafers were destroyed.",
+  "evidence": [
+   {
+    "page_title": "C.3.4 Accidental Events",
+    "quote": "This test resulted in the destruction of $50,000 worth of wafers.",
+    "pdf_page": 201
+   }
+  ]
+ },
+ "Q21": {
+  "style": "reworded",
+  "question": "The control box we just bought still has the factory login on it. Is that a problem and what should we do?",
+  "answer": "Yes; change all default passwords in OT components.",
+  "evidence": [
+   {
+    "page_title": "6.2.1.4.5 Password Authentication",
+    "quote": "Change all default passwords in OT components.",
+    "pdf_page": 124
+   }
+  ]
+ },
+ "Q22": {
+  "style": "reworded",
+  "question": "Why do the clocks on all our plant equipment have to agree with each other?",
+  "answer": "Because inaccurate clocks produce inaccurate timestamps, which breaks event and log correlation and other time-dependent OT functions.",
+  "evidence": [
+   {
+    "page_title": "6.2.12 Time Synchronization",
+    "quote": "Synchronizing the internal clocks of OT systems and devices is critical for cyber event correlation and other OT functions",
+    "pdf_page": 143
+   }
+  ]
+ },
+ "Q23": {
+  "style": "reworded",
+  "question": "Where should I keep spare copies of the controller programs so one storm cannot wipe out both the controller and its copy?",
+  "answer": "In an alternate secondary, geographically diverse (off-site) location, so the same incident cannot destroy both.",
+  "evidence": [
+   {
+    "page_title": "6.2.4.3 Backups (PR.IP-4)",
+    "quote": "Establish an alternate secondary storage location for additional copies of backups",
+    "pdf_page": 129
+   }
+  ]
+ },
+ "Q24": {
+  "style": "reworded",
+  "question": "Can an outside vendor engineer just dial into our plant systems whenever they like?",
+  "answer": "No; remote access should be provided only if justified and limited to the business need, and must not circumvent safety or security controls.",
+  "evidence": [
+   {
+    "page_title": "6.2.10 Remote Access",
+    "quote": "Remote access should be provided only if justified and limited to what is required for the business need.",
+    "pdf_page": 140
+   }
+  ]
+ },
+ "Q25": {
+  "style": "reworded",
+  "question": "Why can't we install every software update the minute it comes out on the plant servers?",
+  "answer": "Patches can break control applications or add production/safety risk, so they must be tested (e.g. offline) and applied during planned outages.",
+  "evidence": [
+   {
+    "page_title": "6.2.11 Flaw Remediation and Patch Management",
+    "quote": "A patch may remove a vulnerability, but it can also introduce a greater risk from a production or safety perspective.",
+    "pdf_page": 142
+   }
+  ]
+ },
+ "Q26": {
+  "style": "reworded",
+  "question": "Is it fine to keep the plant networks apart using virtual LANs, or do we need separate hardware?",
+  "answer": "VLANs are acceptable and cost-effective, but physically separate switches should be considered for high-criticality devices such as safety systems.",
+  "evidence": [
+   {
+    "page_title": "6.2.1.3 Network Segmentation and Isolation (PR.AC-5)",
+    "quote": "While VLANs can be a cost-effective solution for OT network segmentation, organizations should consider utilizing physically separate switches for segmenting high-criticality devices",
+    "pdf_page": 119
+   }
+  ]
+ },
+ "Q27": {
+  "style": "reworded",
+  "question": "What are the practical headaches of using chip-based ID badges to log in?",
+  "answer": "Logistics: issuing cards, replacing lost or stolen ones, identification, revocation, cost and card distribution/retrieval.",
+  "evidence": [
+   {
+    "page_title": "6.2.1.4.3 Smart Card Authentication",
+    "quote": "Most issues regarding the use of smart cards are logistical and focus on issuing cards, particularly replacing lost or stolen cards.",
+    "pdf_page": 122
+   }
+  ]
+ },
+ "Q28": {
+  "style": "reworded",
+  "question": "Before we put radio networking into the factory, what should we check on site first, and why?",
+  "answer": "Perform a wireless survey to identify antenna locations and signal strength, to ensure coverage and limit interference and eavesdropping exposure.",
+  "evidence": [
+   {
+    "page_title": "6.2.9 Wireless Communications",
+    "quote": "Prior to installation, a wireless survey should be performed to identify antenna locations and signal strength",
+    "pdf_page": 137
+   }
+  ]
+ },
+ "Q29": {
+  "style": "reworded",
+  "question": "Why might putting a virus scanner on a machine that runs the process cause trouble?",
+  "answer": "It can hurt time-critical control processes and use significant CPU during scans and signature updates; test offline and scan/update when the system is not critical.",
+  "evidence": [
+   {
+    "page_title": "6.3.2.3 Malicious Code Detection (DE.CM-4)",
+    "quote": "antivirus software may negatively impact the time-critical control processes of an ICS",
+    "pdf_page": 149
+   }
+  ]
+ },
+ "Q30": {
+  "style": "reworded",
+  "question": "What should be planned for if the mains electricity goes down at the site?",
+  "answer": "Consider alternate backup power for orderly shutdown, or a long-term self-contained supply if operation must continue; the power monitoring and control systems themselves need cyber protection.",
+  "evidence": [
+   {
+    "page_title": "5.3.2.2 Primary and Alternate Power Sources",
+    "quote": "if the OT systems need a graceful degradation or orderly shutdown, then an alternate backup power may be considered",
+    "pdf_page": 97
+   }
+  ]
+ },
+ "Q31": {
+  "style": "reworded",
+  "question": "After an attack, what has to come ahead of getting production going again?",
+  "answer": "Human safety and environmental safety.",
+  "evidence": [
+   {
+    "page_title": "3.3.9 Develop a Recovery and Restoration Capability",
+    "quote": "the recovery capability shall prioritize human safety and environmental safety prior to restarting the OT operation",
+    "pdf_page": 59
+   }
+  ]
+ },
+ "Q32": {
+  "style": "reworded",
+  "question": "Which systems in a building can one automation setup manage together?",
+  "answer": "HVAC, fire, electrical, lighting, physical access control, physical security and other utility systems.",
+  "evidence": [
+   {
+    "page_title": "2.3.5 Building Automation Systems",
+    "quote": "heating, ventilation, and air conditioning (HVAC); fire; electrical; lighting; physical access control; physical security",
+    "pdf_page": 39
+   }
+  ]
+ },
+ "Q33": {
+  "style": "reworded",
+  "question": "How do we stop unknown programs from starting on a plant computer?",
+  "answer": "Use application allowlisting, which restricts which applications may execute.",
+  "evidence": [
+   {
+    "page_title": "5.2.5 Layer 5 – Software Security / 5.2.5.1 Application Allowlisting",
+    "quote": "restricting which applications are allowed to execute",
+    "pdf_page": 94
+   }
+  ]
+ },
+ "Q34": {
+  "style": "reworded",
+  "question": "What should we do with old equipment before it is thrown away?",
+  "answer": "Implement an asset disposal program: wipe, sanitize or destroy critical data and media, including removable media and mobile devices.",
+  "evidence": [
+   {
+    "page_title": "6.2.3 Data Security (PR.DS)",
+    "quote": "an asset disposal program should be implemented, including considerations for wiping, sanitizing, or otherwise destroying critical data and media prior to disposal",
+    "pdf_page": 126
+   }
+  ]
+ },
+ "Q35": {
+  "style": "reworded",
+  "question": "Who should be on the call list when something goes wrong at the plant?",
+  "answer": "An incident commander, operations leadership, safety, on-call OT and IT staff, physical security, admin, procurement, PR and legal, plus external partners such as vendors and integrators.",
+  "evidence": [
+   {
+    "page_title": "6.4.2 Response Communications (RS.CO)",
+    "quote": "Designated Incident Commander",
+    "pdf_page": 152
+   }
+  ]
+ },
+ "Q36": {
+  "style": "two_section",
+  "question": "Which factors can a federal PIV card combine for authentication, and what are the general kinds of authentication factors?",
+  "answer": "PIV supports one to three factors (Card-Only, Card+PIN, Card+PIN+Biometric); factors in general are something you know, something you have and something you are.",
+  "evidence": [
+   {
+    "page_title": "6.2.1.4.3 Smart Card Authentication",
+    "quote": "Card-Only, Card+PIN,",
+    "pdf_page": 122
+   },
+   {
+    "page_title": "6.2.1.4.4 Multi-Factor Authentication",
+    "quote": "something you have (e.g., key, dongle, smart card)",
+    "pdf_page": 123
+   }
+  ]
+ },
+ "Q37": {
+  "style": "two_section",
+  "question": "When an old OT component cannot be patched, what extra protection can be used, and which components should be patched first?",
+  "answer": "Use compensating controls such as WAF/IPS or bump-in-the-wire devices; prioritise patching components in DMZ environments and those with availability, integrity or unauthorized-remote-access impact.",
+  "evidence": [
+   {
+    "page_title": "5.2.5.2 Patching",
+    "quote": "Whenever possible, organizations should prioritize patching components within DMZ environments",
+    "pdf_page": 95
+   },
+   {
+    "page_title": "6.2.11 Flaw Remediation and Patch Management",
+    "quote": "how to select compensating controls to limit exposure of the vulnerable system when patching is delayed",
+    "pdf_page": 142
+   }
+  ]
+ },
+ "Q38": {
+  "style": "two_section",
+  "question": "How should backups be verified, and what backup capability must the recovery plan establish?",
+  "answer": "Test restoration as part of contingency plan testing; recovery capability must back up OT state, data, configuration files and programs at regular intervals.",
+  "evidence": [
+   {
+    "page_title": "6.2.4.3 Backups (PR.IP-4)",
+    "quote": "Test the restoration process from backup data as part of contingency plan testing.",
+    "pdf_page": 130
+   },
+   {
+    "page_title": "3.3.9 Develop a Recovery and Restoration Capability",
+    "quote": "Establish backup systems and processes to back up the relevant OT systems’ state, data, configuration files, and programs at regular intervals",
+    "pdf_page": 59
+   }
+  ]
+ },
+ "Q39": {
+  "style": "two_section",
+  "question": "How does a VLAN separate traffic, and when should separate physical switches be used instead?",
+  "answer": "A VLAN logically separates traffic by switch port on one physical switch; physically separate switches should be considered for high-criticality devices, e.g. safety systems.",
+  "evidence": [
+   {
+    "page_title": "E.1.3 Virtual Local Area Networks (VLANs)",
+    "quote": "VLANs are implemented on modern network switching equipment that logically separates network traffic based on switch ports",
+    "pdf_page": 224
+   },
+   {
+    "page_title": "6.2.1.3 Network Segmentation and Isolation (PR.AC-5)",
+    "quote": "organizations should consider utilizing physically separate switches for segmenting high-criticality devices",
+    "pdf_page": 119
+   }
+  ]
+ },
+ "Q40": {
+  "style": "two_section",
+  "question": "What does the guidance say about multi-factor authentication for remote access, and when might a lower standard be acceptable?",
+  "answer": "MFA should be considered (and is an accepted best practice) for remote access; local access may only need user ID and password where physical access controls mitigate the risk.",
+  "evidence": [
+   {
+    "page_title": "6.2.10 Remote Access",
+    "quote": "Multi-factor authentication should be considered for remote access to the OT system.",
+    "pdf_page": 140
+   },
+   {
+    "page_title": "6.2.1.4.4 Multi-Factor Authentication",
+    "quote": "remote access to the OT environment may require MFA, while local access may only require a user ID and password",
+    "pdf_page": 123
+   }
+  ]
+ },
+ "Q41": {
+  "style": "unanswerable",
+  "question": "What is the maximum number of days a critical OT patch may wait before it must be applied?",
+  "answer": "NOT COVERED: the document states no such value or recommendation.",
+  "evidence": [],
+  "searched_terms": [
+   "days"
+  ]
+ },
+ "Q42": {
+  "style": "unanswerable",
+  "question": "What minimum password length in characters does the document require?",
+  "answer": "NOT COVERED: the document states no such value or recommendation.",
+  "evidence": [],
+  "searched_terms": [
+   "characters"
+  ]
+ },
+ "Q43": {
+  "style": "unanswerable",
+  "question": "What percentage of packet loss is tolerated on OT control networks?",
+  "answer": "NOT COVERED: the document states no such value or recommendation.",
+  "evidence": [],
+  "searched_terms": [
+   "packet loss"
+  ]
+ },
+ "Q44": {
+  "style": "unanswerable",
+  "question": "Which AES key length is required for VPN tunnels in OT environments?",
+  "answer": "NOT COVERED: the document states no such value or recommendation.",
+  "evidence": [],
+  "searched_terms": [
+   "256-bit",
+   "key length"
+  ]
+ },
+ "Q45": {
+  "style": "unanswerable",
+  "question": "Which firewall brand does the document recommend for OT networks?",
+  "answer": "NOT COVERED: the document states no such value or recommendation.",
+  "evidence": [],
+  "searched_terms": [
+   "Cisco",
+   "Palo Alto",
+   "Fortinet"
+  ]
+ },
+ "Q46": {
+  "style": "unanswerable",
+  "question": "For how many years must audit logs be retained?",
+  "answer": "NOT COVERED: the document states no such value or recommendation.",
+  "evidence": [],
+  "searched_terms": [
+   "retention period",
+   "years"
+  ]
+ },
+ "Q47": {
+  "style": "unanswerable",
+  "question": "What does an OT security assessment typically cost per site?",
+  "answer": "NOT COVERED: the document states no such value or recommendation.",
+  "evidence": [],
+  "searched_terms": [
+   "cost per",
+   "assessment cost"
+  ]
+ },
+ "Q48": {
+  "style": "unanswerable",
+  "question": "What availability percentage, such as 99.99 percent, must SCADA servers meet?",
+  "answer": "NOT COVERED: the document states no such value or recommendation.",
+  "evidence": [],
+  "searched_terms": [
+   "99.9",
+   "uptime"
+  ]
+ },
+ "Q49": {
+  "style": "unanswerable",
+  "question": "How often per year must operators complete cybersecurity awareness training?",
+  "answer": "NOT COVERED: the document states no such value or recommendation.",
+  "evidence": [],
+  "searched_terms": [
+   "annually",
+   "once a year"
+  ]
+ },
+ "Q50": {
+  "style": "unanswerable",
+  "question": "Which historian product does the document recommend buying?",
+  "answer": "NOT COVERED: the document states no such value or recommendation.",
+  "evidence": [],
+  "searched_terms": [
+   "historian product",
+   "recommended product"
+  ]
+ }
+}

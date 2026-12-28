@@ -179,3 +179,16 @@ def test_near_pages_finds_a_page_by_its_body_alone_and_locate_is_unchanged(tmp_p
         assert "2" not in near_pages(s, "how is a payment made")  # under an access list, a page outside it is not offered
     finally:
         query.ALLOW.reset(token)
+
+
+def test_a_heading_vector_finds_its_page_and_names_the_section(tmp_path):
+    s = Store(tmp_path / "g.db")  # map only
+    s.add_node("conf:5", "page", "Gamma notes", text="Gamma notes", acl="confluence:OPEN", page_id="5", url="https://kb.local/p/5",
+               headings=[{"text": "Beta", "anchor": "Beta"}, {"text": "Invoice handling", "anchor": "Invoice-handling"}])
+    s.commit()
+    embed.build_vectors(s, fake)
+    assert {"conf:5", "conf:5@h1", "conf:5@h2"} <= set(s.vector_hashes()) and not s.stores_content()
+    hit = locate(s, "payment")["pages"][0]  # no word of the title or the headings: the heading vector's meaning
+    assert hit["id"] == "conf:5" and hit["section"]["url"] == "https://kb.local/p/5#Invoice-handling"
+    s.delete_node("conf:5")
+    assert not s.vector_hashes()

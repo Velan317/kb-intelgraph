@@ -37,6 +37,7 @@
   .no { color: var(--bad); text-decoration: line-through; }
   .chip { font: inherit; font-size: 13px; color: var(--accent); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; cursor: pointer; text-align: left; }
   .err { color: var(--bad); }
+  #howcard { margin-top: 8px; font-size: 13px; } #howcard summary { cursor: pointer; }
   .note { background: var(--warnbg); color: var(--warn); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; }
   @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } main { padding: 16px; } }
 </style>
@@ -104,11 +105,20 @@
       <div class="card"><h2 id="evhead">Evidence the model saw</h2><div id="sources"></div></div>
     </div>
     <footer class="muted" id="foot"></footer>
+    <details class="muted" id="howcard"><summary>How this was answered · request id <code id="rid"></code></summary>
+      <p class="hint">Quote the request id to support: it finds this question's log line and audit records, never its text.</p>
+      <ul class="plain" id="how"></ul></details>
   </div>
 </main>
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+// The page section the graph lookup matched: its own link, or the page link with the heading's anchor; https only.
+const sectionLink = s => {
+  const sec = s.section; if (!sec || !sec.text) return "";
+  const url = sec.url || (s.url && sec.anchor ? s.url.split("#")[0] + "#" + encodeURIComponent(sec.anchor) : "");
+  return url.startsWith("https:") ? ` <a class="muted" href="${esc(url)}" target="_blank" rel="noopener">§ ${esc(sec.text)}</a>` : ` <span class="muted">§ ${esc(sec.text)}</span>`;
+};
 const H = {"Content-Type": "application/json", "X-KB-Console": "1"};  // the custom header blocks cross-site posts
 const withCites = t => esc(t).replace(/\[(S\d+)\]/g, '<a class="cite" data-s="$1">[$1]</a>');
 
@@ -229,7 +239,7 @@ function show(d) {
   $("withheld").innerHTML = d.withheld.map(w => `<li>${esc(w.title)} <span class="muted">(${esc(w.verdict)})</span></li>`).join("") || '<li class="muted">None</li>';
   $("setaside").innerHTML = (d.set_aside || []).map(a => `<li>${esc(a.title)}<div class="why">${esc(a.reasons.join("; "))} · instead: ${esc(a.in_favour_of.join(", "))}</div></li>`).join("") || '<li class="muted">None</li>';
   $("trustnote").hidden = !d.trust_note; $("trustnote").textContent = d.trust_note ? "Check this answer: " + d.trust_note : "";
-  $("sources").innerHTML = d.retrieval.sources.map(s => `<div class="src" id="src-${esc(s.label)}"><div class="top"><b>${esc(s.label)}</b><span>${esc(s.title)}${s.url ? "" : ' <span class="muted">(from the graph)</span>'}${s.trust && s.trust !== "normal" ? ` <span class="muted">(${esc(s.trust)})</span>` : ""}</span>
+  $("sources").innerHTML = d.retrieval.sources.map(s => `<div class="src" id="src-${esc(s.label)}"><div class="top"><b>${esc(s.label)}</b><span>${esc(s.title)}${sectionLink(s)}${s.url ? "" : ' <span class="muted">(from the graph)</span>'}${s.trust && s.trust !== "normal" ? ` <span class="muted">(${esc(s.trust)})</span>` : ""}</span>
     <span class="bar"><i style="width:${Math.round((s.relevance || 0) * 100)}%"></i></span><span class="why score">${(s.relevance ?? 0).toFixed(2)}</span></div>
     <pre>${esc(s.text)}</pre></div>`).join("") || `<p class="muted">No evidence passed: ${esc(d.retrieval.refusal || "")}</p>`;
   $("claimcard").hidden = !f;  // no answer was written: nothing was checked
@@ -238,6 +248,10 @@ function show(d) {
     || '<p class="muted">Nothing to check.</p>' : '<p class="muted">No answer was written.</p>';
   $("foot").textContent = `${d.ms.retrieve} ms to retrieve, ${d.ms.answer} ms to answer and check · ${d.tokens.calls} model calls, ${d.tokens.in} tokens in, ${d.tokens.out} out`
     + (d.model ? ` · model ${d.model}` : "") + ((d.passes || []).length > 1 ? ` · ${d.passes.length} search passes` : "");
+  $("rid").textContent = d.request_id || "";
+  const tr = d.trace || {stages: [], counts: {}};
+  $("how").innerHTML = tr.stages.map(s => `<li>${esc(s.stage)}: ${esc(s.ms)} ms${s.error ? " (failed: " + esc(s.error) + ")" : ""}</li>`).join("")
+    + Object.entries(tr.counts).map(([k, v]) => `<li>${esc(k.replace(/_/g, " "))}: ${esc(v)}</li>`).join("") + `<li>total: ${esc(tr.ms)} ms</li>`;
   document.querySelectorAll(".cite").forEach(a => a.onclick = () => {
     document.querySelectorAll(".src").forEach(x => x.classList.remove("hl"));
     const el = $("src-" + a.dataset.s); if (el) { el.classList.add("hl"); el.scrollIntoView({behavior: "smooth", block: "center"}); }

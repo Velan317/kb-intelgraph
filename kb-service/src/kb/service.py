@@ -41,17 +41,19 @@ from functools import lru_cache
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 
-from kb import agent_controls
+from kb import agent_controls, obs, trace
 from kb import request_kinds as rk
 from kb.question import fields_problem, text_problem
 from kb.settings_store import SettingsStore
 from kb.web_map import forwarded, person
+from kb.fetch_route import GraphHandle, _fetch  # noqa: F401  (GraphHandle re-exported for callers)
 
 log = logging.getLogger("kb.service")
 MAX_SKEW = 300  # seconds a signed request stays valid (replay window)
 REFRESH = 300  # seconds between checks for a newer graph / vector file on the volume
+TRACED = ("/api/read", "/console/api/ask")  # the question routes: one request id, log line and metrics entry each
 NONCE = re.compile(r"[A-Za-z0-9_-]{8,64}")  # X-KB-Nonce, when a caller sends one
 
 
@@ -93,24 +95,6 @@ def sign(key: bytes, ts: str, body: bytes, nonce: str = "") -> str:
     return hmac.new(key, ".".join(filter(None, (ts, nonce))).encode() + b"." + body, hashlib.sha256).hexdigest()
 
 
-class GraphHandle:
-    """intelgraph's graph file, reopened when the build job publishes a new one.
-
-    One SQLite connection per thread: a connection shared by the event loop and the worker threads corrupted
-    cursors under concurrent requests (InterfaceError, rows of one query read by another). A thread whose
-    store is outdated drops it (closed when collected) and opens the new file; requests holding the old one finish on it."""
-
-    def __init__(self, path: Path):
-        self.path, self._local = path, threading.local()
-
-    def get(self):
-        from intelgraph.store import Store
-        m = self.path.stat().st_mtime
-        if getattr(self._local, "store", None) is None or m != self._local.mtime:
-            self._local.store, self._local.mtime = Store(self.path), m
-        return self._local.store
-
-
 def _notary_key(raw: str):
     """KB_AUDIT_NOTARY_KEY: an Ed25519 private key, as PEM or as 64 hex characters (the raw 32 bytes). The value is never put in a message."""
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -122,78 +106,6 @@ def _notary_key(raw: str):
     if not isinstance(key, Ed25519PrivateKey):
         raise RuntimeError("KB_AUDIT_NOTARY_KEY must be an Ed25519 private key (PEM or 64 hex characters)")
     return key
-
-
-def _demo_pages(path: str):
-    """File-backed stand-ins for Confluence (KB_DEMO_PAGES, the local sample demo only): page ids and a word-overlap search."""
-    import re
-    pages = [{"id": str(p["id"]), "title": p["title"], "url": "https://example.invalid/wiki" + p.get("_links", {}).get("webui", ""),
-              "body": p["body"]["storage"]["value"]} for p in json.loads(Path(path).read_text())]
-    words = lambda t: set(re.findall(r"[a-z0-9]{3,}", t.lower()))  # noqa: E731
-
-    async def by_ids(ids: list[str], tok: Path) -> list[dict]:
-        return [p for i in ids for p in pages if p["id"] == str(i)]
-
-    async def search(q: str, n: int, tok: Path) -> dict:
-        w = words(q)
-        return {"pages": sorted(pages, key=lambda p: -len(w & words(p["title"] + " " + p["body"])))[:n]}
-    return by_ids, search
-
-
-def _demo_tickets(path: str | None):
-    """File-backed stand-in for the live ticket text search (KB_DEMO_JIRA, a Jira export; the local sample demo only): every
-    ticket is a candidate, as an OR-ed `text ~` search would return it, ranked the same way as live results. Unset: nothing."""
-    from kb.intelgraph_fetch import ticket_seeds
-    issues = [{"key": i["key"], "text": f"{i['fields'].get('summary') or ''}\n{i['fields'].get('description') or ''}"}
-              for i in json.loads(Path(path).read_text())["issues"]] if path else []
-
-    async def tickets(words: list[str], tok: Path) -> tuple[dict, str | None]:
-        return ticket_seeds(issues, words), None
-    return tickets
-
-
-def _fetch(graph: Path, allow_for=lambda store, pick=False: None, store=None):
-    """allow_for(store, pick=False): the asking person's rule, read per request (kb.web_map.RULE): every graph lookup, vector
-    pick and live search below runs under it."""
-    from kb import agentic, shared_read
-    from kb.confluence_connector import fetch_by_ids, fetch_pages, search_tickets
-    from kb import intelgraph_fetch
-    from kb.intelgraph_fetch import graph_first, local_graph, local_grep, ticket_seeds
-
-    async def search(q: str, n: int, tok: Path) -> dict:
-        return await fetch_pages(q, max_pages=n, token_file=tok)
-
-    async def tickets(words: list[str], tok: Path) -> tuple[dict, str | None]:  # live, under the person's own token file
-        found, note = await search_tickets(words, tok)
-        return ticket_seeds(found, words), note
-    if os.environ.get("KB_DEMO_PAGES"):  # off unless set; the console shows a banner while it is on
-        if os.environ.get("DATABRICKS_APP_NAME"):  # fixture pages would answer the signed agent API too
-            raise RuntimeError("KB_DEMO_PAGES is for the local demo only: unset it in a deployed app")
-        fetch_by_ids, search = _demo_pages(os.environ["KB_DEMO_PAGES"])
-        tickets = _demo_tickets(os.environ.get("KB_DEMO_JIRA"))
-    handle = GraphHandle(graph)
-    # Pages by meaning, from the body vectors the graph build writes: always on, for the demo too. No vectors: [] and the
-    # pick is graph + search as before. The search keeps its own slots in graph_first (SEARCH_SLOTS).
-    nearest = {"nearest": intelgraph_fetch.local_nearest(handle, allow_for)}
-
-    loc, code_source = local_graph(handle, allow_for)  # page ids under the person's pick list; code, commits and tickets under their rule
-    # Live only, nothing stored: model-written searches (with KB_LLM), a ticket text search and a code search at question time.
-    nearest |= {"rewrite": agentic.searches(), "code_search": local_grep(handle, allow_for)}
-    first = graph_first(loc, fetch_by_ids, search, code_source, tickets=tickets, **nearest)
-
-    async def fetch(q: str, n: int, tok: Path) -> dict:
-        # Chosen per request: the refresher can publish the first graph long after the app started.
-        if store is not None and shared_read.enabled() and not shared_read.personal_sign_in(tok):
-            # KB_SHARED_READ (dev only): no personal sign-in, so the stored key reads. Any failure falls through
-            # to today's path, which ends as sign-in required. Only the exception type is logged.
-            try:
-                if reader := await asyncio.to_thread(shared_read.Reader.from_store, store):
-                    via = graph_first(loc, reader.by_ids, reader.search, code_source, **nearest) if graph.exists() else reader.search
-                    return {**await via(q, n, tok), "shared_read": True}
-            except Exception as exc:
-                log.warning("shared read failed, asking for sign-in instead: %s", type(exc).__name__)
-        return await (first if graph.exists() else search)(q, n, tok)
-    return fetch
 
 
 @lru_cache(maxsize=4)
@@ -293,6 +205,7 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
     else:  # local chain, copied to the volume by the refresher (local disk is lost on restart)
         notary = os.environ.get("KB_AUDIT_NOTARY_KEY", "").strip()  # optional; unset = an unsigned chain, as before
         audit, audit_signed = HashChainLogger(audit_path, notary_key=_notary_key(notary) if notary else None), bool(notary)
+    audit = obs.Traced(audit)  # every entry written during a request carries its id ("request")
     store = SettingsStore.from_env(cfg.data / "settings")
     if shared_read.enabled() and web_map.per_person():  # one stored key reading for everyone cannot be one person's own access
         raise RuntimeError("KB_SHARED_READ cannot be on with per-person access (always on in a deployed app): unset it")
@@ -328,6 +241,21 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
         r.headers.setdefault("Referrer-Policy", "no-referrer")
         if "content-security-policy" not in r.headers:  # /map sets its own full policy
             r.headers["Content-Security-Policy"] = "frame-ancestors 'none'"
+        return r
+
+    @app.middleware("http")
+    async def traced(request: Request, call_next):
+        # One id per question (the caller's X-Request-Id when it is a plain short token): in the response body and header,
+        # the stdout log line and every audit entry of the request (kb.obs). Counted in the metrics.
+        if request.url.path not in TRACED:
+            return await call_next(request)
+        t, status = obs.begin(request.headers.get("x-request-id")), 500
+        try:
+            r = await call_next(request)
+            status = r.status_code
+        finally:
+            obs.finish(t, request.url.path, status)
+        r.headers["X-Request-Id"] = t["id"]
         return r
 
     def refuse(code: int, message: str, request: Request, event: str, name: str, reason: str, headers=None, **extra):
@@ -427,7 +355,16 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
                 **_meaning(graph), "vectors": Path(os.environ.get("KB_VECTOR_DB") or "/nonexistent").exists(), "agents": len(set(cfg.principals.values())),
                 "agentic": bool(os.environ.get("KB_LLM")), "reranker": os.environ.get("KB_RERANKER") or "local",
                 "assets_synced": synced, "shared_read": app.state.shared_read(),
-                "graph_sources_failed": len(failed), "audit_signed": audit_signed, **REFUSED}  # names: admins, on the Settings page
+                "graph_sources_failed": len(failed), "audit_signed": audit_signed, **REFUSED,  # names: admins, on the Settings page
+                "requests": obs.snapshot()}  # this process since it started: counts and latency, no names
+
+    @app.get("/api/metrics")
+    def metrics(request: Request):
+        # Prometheus text. An admin (KB_ADMINS, the Settings page's rule) or a signed agent request (empty body).
+        who = forwarded(request)
+        if not (who and person(who) in {person(a) for a in os.environ.get("KB_ADMINS", "").split(",") if a.strip()}):
+            agent_of(request, b"")
+        return Response(obs.prometheus(), media_type="text/plain; version=0.0.4")
 
     @app.post("/api/read")
     async def read(request: Request):
@@ -445,19 +382,22 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
             raise HTTPException(400, "send {user, question} as JSON (files: [{name, data_b64}])")
         req["user"] = person(req["user"])  # one spelling for the token file, the owner check, the rule cache and the audit hash
         user_hash = hashlib.sha256(req["user"].encode()).hexdigest()[:16]
+        obs.note(agent=name, user_hash=user_hash)
         limited(request, name, "user", ("user", name, user_hash), cfg.rate_user, user_hash=user_hash)
         if req.get("atlassian_token") and req["user"] not in await shared_read.token_owner(req["atlassian_token"]):
             # The agent names the user; only the token's own owner may be read for. Unknown owner = refuse.
             refuse(403, "that Atlassian token does not belong to this user", request, "kb_service_call", name, "token owner is not the claimed user", user_hash=user_hash)
         if not req.get("atlassian_token") and web_map.per_person():
             # A bare user name is no credential: reading would use whatever token file another request for that name holds now.
+            obs.note(outcome="refused", reason="sign_in_required")
             return JSONResponse({"error": "sign_in_required", "detail": "send the user's own atlassian_token"}, status_code=401)
         token = hold_token(req["user"], req.get("atlassian_token"))
         extra: dict = {}  # only when the request asked for agentic search: the default response is unchanged
         try:
             # The map under this person's own rule, looked up now, while the token file exists. Only a user the token-owner
             # check verified (above) gets one; a bare user name (open mode only) gets the app-wide rule, never a person's.
-            rule = await app.state.graph_allow_for(req["user"] if req.get("atlassian_token") else "", atlassian_file=token)
+            with trace.stage("access"):
+                rule = await app.state.graph_allow_for(req["user"] if req.get("atlassian_token") else "", atlassian_file=token)
         except BaseException:
             drop_token(token)
             raise
@@ -471,11 +411,13 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
                         log.warning("agentic rewrite failed (%s): returning the first read", type(exc).__name__)
                         extra["agentic"] = "unavailable: model call failed"
                         return ""  # no new query: the loop stops
-                ctx, passes = await agentic.read(layer, cert(name), req["user"], req["question"],
-                                                 previous=req.get("previous"), files=files, chat=chat)
+                with trace.stage("read"):
+                    ctx, passes = await agentic.read(layer, cert(name), req["user"], req["question"],
+                                                     previous=req.get("previous"), files=files, chat=chat)
                 extra = {"agentic": True, **extra, "passes": passes}
             else:
-                ctx = await layer.read(cert(name), req["user"], req["question"], previous=req.get("previous"), files=files)
+                with trace.stage("read"):
+                    ctx = await layer.read(cert(name), req["user"], req["question"], previous=req.get("previous"), files=files)
                 if req.get("agentic"):
                     extra = {"agentic": "unavailable: no model configured",
                              "passes": [{"query": req["question"], "status": ctx.status, "reason": ctx.refusal_reason}]}
@@ -487,6 +429,7 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
             if isinstance(exc, ExceptionGroup) and exc.subgroup(SignInRequired) is None:
                 raise
             log.warning("read by %s refused: Atlassian sign-in required for the user", name)
+            obs.note(outcome="refused", reason="sign_in_required")
             return JSONResponse({"error": "sign_in_required"}, status_code=401)
         finally:
             web_map.RULE.reset(marker)
@@ -497,10 +440,13 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
                 def lists():  # a worker thread's own connection
                     store = graph.get()
                     return clean_related(rk.api_extras(store, rule(store), ctx), name)
-                extra |= await asyncio.to_thread(lists)
+                with trace.stage("related"):
+                    extra |= await asyncio.to_thread(lists)
             except Exception as exc:  # the lists are a courtesy: the read itself stands
                 log.warning("related lists unavailable: %s", type(exc).__name__)
-        return {"context": out, "context_sig": context_sig(out), **extra}
+        obs.note(outcome=obs.outcome_of(ctx, clarify=bool(extra.get("clarify"))), sources=len(ctx.sources))
+        # beside the seal, never in it: the id to quote to support, and how the read went (stage names and numbers only)
+        return {"context": out, "context_sig": context_sig(out), **extra, "request_id": trace.current()["id"], "trace": obs.summary()}
 
     @app.post("/api/guard")
     async def guard(request: Request):

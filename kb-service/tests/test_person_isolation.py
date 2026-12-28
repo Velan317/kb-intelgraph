@@ -259,3 +259,24 @@ def test_map_hides_a_restricted_page_inside_a_listed_space(env):
     assert len(env.checks) == n  # confirmed once, reused within the expiry
     env.post("/console/api/sign-out", headers=B)
     assert "Beta Retry Design" not in env.get("/map/api/graph", headers=B).text  # no sign-in: nothing confirmed, nothing shown
+
+
+def test_retrieval_loop_offers_and_opens_only_the_persons_own(env, monkeypatch):
+    """The model of kb.agentic.explore is shown map titles and opens items: per person, both stay inside their own set (page
+    22 is in B's space but B's token cannot open it, so its title is never offered)."""
+    from kb import agentic
+    views = []
+
+    def model(system, user, max_tokens=400):  # a model that opens everything it is offered
+        views.append(user)
+        return "OPEN " + ", ".join(re.findall(r"^([pc]\d+) ", user, re.M)) + "\nDONE"
+    monkeypatch.setattr(agentic, "_loop_chat", lambda: model)
+    monkeypatch.setenv("KB_LOOP_ROUNDS", "3")  # the loop is opt-in (default off)
+    for headers, mine, theirs, ids in ((A, A_ONLY, B_ONLY, {"11"}), (B, B_ONLY, A_ONLY, {"21", "22"})):
+        views.clear()
+        env.asked.clear()
+        _, text = ask(env, headers)
+        assert views and any(s in views[0] for s in mine)
+        for s in theirs + NOBODY:
+            assert s not in "".join(views) and s not in text, s
+        assert {i for _, got in env.asked for i in got} <= ids

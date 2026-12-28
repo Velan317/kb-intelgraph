@@ -13,6 +13,7 @@ the caller's access list; the live fetch that follows is still the real permissi
 import re
 import threading
 from collections import defaultdict
+from urllib.parse import quote
 
 from . import embed, query
 from .store import Store
@@ -135,20 +136,34 @@ def _sims(store: Store, text: str):
     return ids, matrix @ (q / norm)
 
 
-def _near(store: Store, ts: list[str]) -> list[tuple[str, float]]:
-    """The visible nodes closest in meaning to the request: [(id, cosine)], best first. Empty unless the graph has vectors of
-    the model this process can run: then the lookup is word-only, exactly as before. Titles and names only: body passages
-    (ids with "#") are for near_pages."""
+def _near(store: Store, ts: list[str]) -> list[tuple[str, float, int | None]]:
+    """The visible nodes closest in meaning to the request: [(id, cosine, heading index or None)], best first. Empty unless the
+    graph has vectors of the model this process can run: then the lookup is word-only, exactly as before. Titles, names and a
+    page's headings (ids with "@h": they count for their page, with the heading that matched); body passages (ids with "#")
+    are for near_pages."""
     if not (got := _sims(store, " ".join(ts))):
         return []
     ids, sims = got
-    out = []
+    out, seen = [], set()
     for i in (-sims).argsort():
         if sims[i] < MEANING_FLOOR or len(out) >= NEAREST:
             break
-        if "#" not in ids[i] and query.allowed(store.node(ids[i])):  # a hidden node is dropped here, before it can seed anything
-            out.append((ids[i], float(sims[i])))
+        nid = embed.node_of(ids[i])
+        if "#" not in ids[i] and nid not in seen and query.allowed(store.node(nid)):  # a hidden node is dropped here, before it can seed anything
+            seen.add(nid)
+            out.append((nid, float(sims[i]), embed.heading_of(ids[i])))
     return out
+
+
+def _section(n: dict, ts: list[str], k: int | None = None) -> dict | None:
+    """The stored heading of a page that matched the request: the one its heading vector picked (k), else the one sharing the
+    most request words (5-letter stems, as the stand-in ranker compares words); None when no heading shares a word."""
+    hs = n["attrs"].get("headings") or []
+    if k is not None and k < len(hs):
+        return hs[k]
+    want = {t[:5] for t in ts}
+    best = max(hs, key=lambda h: len(want & {w[:5] for w in terms(h["text"])}), default=None)
+    return best if best and want & {w[:5] for w in terms(best["text"])} else None
 
 
 def near_pages(store: Store, text: str, n: int = 30) -> list[str]:
@@ -191,11 +206,14 @@ def locate(store: Store, question: str, pages: int = 10, issues: int = 5, code: 
         s = -h["score"] / top
         score[h["id"]] += s
         why[h["id"]].append(f"text match {s:.2f}")
-    for nid, sim in _near(store, ts):  # same scoring from here on; a word hit and a meaning hit on one node add up
+    heading: dict[str, int] = {}
+    for nid, sim, k in _near(store, ts):  # same scoring from here on; a word hit and a meaning hit on one node add up
         # At the floor it counts as half a top word hit, at MEANING_TOP and over as a whole one: bge-small puts a real paraphrase
         # ("pdf attachment" for "read uploaded files") only just over the floor, and scaled from zero it never survived the hop to its files.
         score[nid] += 0.5 + 0.5 * min(1.0, (sim - MEANING_FLOOR) / (MEANING_TOP - MEANING_FLOOR))
-        why[nid].append(f"close in meaning ({sim:.2f})")
+        why[nid].append(f"close in meaning ({sim:.2f})" + (" by a section heading" if k is not None else ""))
+        if k is not None:
+            heading[nid] = k
     for nid, (s, reason, *_) in (live or {}).items():
         if query.allowed(store.node(nid)):
             score[nid] += s
@@ -220,6 +238,8 @@ def locate(store: Store, question: str, pages: int = 10, issues: int = 5, code: 
         if b == "pages":
             item |= {"page_id": a.get("page_id") or nid.split(":", 1)[1], "url": a.get("url", ""), "space": a.get("space", ""),
                      "stale": bool(a.get("stale"))}
+            if sec := _section(n, ts, heading.get(nid)):  # the section to cite: heading text, its anchor and a link to it
+                item["section"] = sec | ({"url": f"{item['url']}#{quote(sec['anchor'])}"} if item["url"] and sec["anchor"] else {})
         elif b == "issues":
             item |= {"key": a.get("key") or nid.split(":", 1)[1], "status": a.get("status", ""), "type": n["kind"], "url": a.get("url", "")}
         elif b == "changes":

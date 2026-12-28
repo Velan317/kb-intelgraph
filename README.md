@@ -1,16 +1,16 @@
 # kb-intelgraph
 
-kb-intelgraph answers questions from a team's Confluence pages for people and for AI agents. It does not copy the pages into a search index: it uses a graph of code, tickets and pages to pick a few pages, reads them live under the asking person's own Confluence sign-in, and shows the passages it used. It works out what each request is about (a documentation question, a development request, a "where is it" question, or too vague) and shows matching code, commits and tickets from the graph beside the pages. It checks every sentence of the answer against those passages, and it refuses when the pages do not hold the answer.
+kb-intelgraph answers questions from a team's Confluence pages for people and for AI agents. It does not copy the pages into a search index: it keeps only a map (a graph of ids, titles, links and section headings of code, tickets and pages), uses it to pick a few pages, reads them live under the asking person's own Confluence sign-in, and shows the passages it used. It works out what each request is about (a documentation question, a development request, a "where is it" question, or too vague) and shows matching code, commits and tickets from the graph beside the pages. It checks every sentence of the answer against those passages, and it refuses when the pages do not hold the answer.
 
 ```
  build time (hourly job, or "Build" on the Settings page)
-   GitHub  Jira  Confluence --> intelgraph build --> graph.db  --+
-                    pages  --> pre-embed (passages) -> vectors.db +--> read by the service
- question time                                                   |
-   question --> authorise --> what is it about (subject, kind) --> pick pages (graph + meaning + keywords)
-            --> fetch live from Confluence as the user --> scan --> rank + evidence gate
-            --> page trust --> model writes an answer --> answer guard --> audit log
-            --> checked answer with sources, or a refusal with the reason
+   GitHub  Jira  Confluence --> intelgraph build --> graph.db (the map only: no page, ticket or code text)
+ question time (one request id: response, log line, audit entries)
+   question --> authorise --> the person's own rights --> what is it about (subject, kind)
+            --> pick pages (graph + meaning + live searches) --> one batch of live reads as the person
+            --> scan --> rank in memory + evidence gate --> page trust
+            --> model writes an answer --> answer guard --> audit log
+            --> checked answer with sources, a question back, or "not found" with the reason
 ```
 
 ## Quick start (2 minutes, no accounts)
@@ -33,8 +33,8 @@ Two recordings, both without sound:
 | `kb-service/` | The service: a FastAPI app with the question console (`/`), the graph map (`/map`), the Settings page (`/settings`) and the signed agent API (`/api/read`, `/api/guard`, `/api/health`). Deploys as a Databricks App from `kb-service/deploy/databricks/`. |
 | `intelgraph/` | Builds one SQLite graph of code, Jira tickets and Confluence pages, and serves its own map with one window per repository. |
 | `orbit-notify/` | A small fictional repository used as sample data. |
-| `eval/` | Question sets, checkers, recorded results and `eval/orbit/OBSERVATIONS.md` (what was measured and what is open). `eval/requests/` is a scored set of 50 fictional requests (see its README). |
-| `docs/` | `HOW_TO_USE.md` (task guide) and `solution.html` (the full solution document, functional and technical). |
+| `eval/` | Question sets, the scorer and recorded results. `eval/README.md` has the table of sets, how to run each and the latest numbers: `eval/requests/` (fictional requests: sample, held-out, reworded) and `eval/manual/` (questions on a public NIST manual). |
+| `docs/` | `HOW_TO_USE.md` (task guide), `DATA_FLOW.md` (what travels and rests where), `THREAT_MODEL.md`, `RUNBOOK.md`, and `solution.html` (the full solution document). |
 | `demo.sh` | The one-command local demo. |
 
 ## Run the tests
@@ -51,7 +51,16 @@ cd .. && python3.12 -m venv .venv/graph && .venv/graph/bin/pip install -e "./int
 cd intelgraph && ../.venv/graph/bin/python -m pytest
 ```
 
-In an activated environment these are `cd kb-service && pytest` and `cd intelgraph && pytest`. If ClamAV is installed on your machine its daemon must be running for the service tests, or the run stops with a message that says how to start it or how to run without it. `.github/workflows/tests.yml` runs the same two commands in CI; it skips `tests/test_reranking.py` because that test downloads models. `.github/workflows/quality.yml` scores the 50 requests in `eval/requests/` weekly with the local re-ranker and fails below 90% (or on any answer from another product's page); it has not been run in GitHub Actions yet.
+In an activated environment these are `cd kb-service && pytest` and `cd intelgraph && pytest`. If ClamAV is installed on your machine its daemon must be running for the service tests, or the run stops with a message that says how to start it or how to run without it. `.github/workflows/tests.yml` runs the same two commands in CI; it skips `tests/test_reranking.py` because that test downloads models. `.github/workflows/quality.yml` scores the sample (gate 90%) and held-out (gate 75%) request sets weekly with the local re-ranker, map-only, and fails on any answer from another product's page; the reworded set runs as a report because it fails today (17/30, 2 wrong-product answers on 2026-12-24). It has not been run in GitHub Actions yet.
+
+## Since 2026-12-17
+
+- **Map only.** The graph keeps ids, titles, space names, links, file paths, symbol names, authors, dates, status and each page's own section headings. No page, ticket, commit, review or chat text, and no code. A deployed app refuses a graph that holds any. Text is read live per question and held in memory for that question only.
+- **Live search.** At question time, nothing stored: the live page search (30 pages read by default, `KB_READ_PAGES`), up to 3 model-written searches (opt-in, `KB_MODEL_SEARCHES=1`), a ticket text search under the person's token, and a code search of local checkouts.
+- **Per-person access.** Each person sees only what their own Atlassian sign-in (read-only Confluence and Jira scopes) and their own code-host token can see, capped by what the admin opened on Settings: on the map, in answers and through the agent API. Rights are looked up once per person and reused for 5 minutes.
+- **One call for agents.** `/api/read` returns the evidence, related code, changes and tickets, a question back, or a refusal, with a `request_id` and a `trace` (stages, milliseconds, counts). See `kb-service/deploy/databricks/README.md`.
+- **Observability.** One JSON log line per question on stdout (no question or page text), the request id in every audit entry, metrics at `/api/metrics` (admin or signed agent) and a summary on `/api/health`. Counters are per process and reset on restart.
+- **Evals.** `eval/README.md`: four sets, how to run them, the latest numbers, and a weekly CI run with the local re-ranker.
 
 ## Guides
 
@@ -82,10 +91,12 @@ Proven (seen working):
 Not yet proven:
 
 - A console question answered on Databricks under a person's own Confluence sign-in. The Atlassian organisation restricts which domains may receive that sign-in and the app's domain is not on the list, so the Databricks runs above read with the dev-only shared key (`KB_SHARED_READ`) instead. That key is now refused in a deployed app (each person reads only under their own sign-in), so until an admin of the Atlassian organisation allows the app's address the dev app answers nothing from Confluence.
-- Search vectors refreshed on Databricks. The `pre_embed` step needs the secret `KB_PREEMBED_TOKEN` (a Confluence sign-in); without it the step skips, so pages added by a build have no search vectors yet. In a development target the job's schedule is paused.
+- Code lines read per person on the deployed app. The live code search greps local checkouts and the app has none, so there code shows only as map rows filtered by the person's code-host token.
+- Throughput under real load. The app runs a single worker process, and the hosted model endpoint stalls (about 60 s) beyond about 3 concurrent calls.
+- The request id, log line and metrics on a workspace (tested locally only).
 - On the workspace: opening a source's titles on the map, a rollback with `kb-rollback`, per-agent keys, and the request limits under a real agent. These are tested locally only.
 - A signed agent call on Databricks from a real agent's service principal, and a graph build that includes a GitHub repository started from the Settings page.
-- Accuracy on real company content. Nothing has been measured on any.
+- Accuracy on real company content. Nothing has been measured on any: the numbers are from fictional data and one public manual (`eval/README.md`).
 - Telling apart two pages that both look clean but disagree.
 - A question that names no product, when two products cover the topic: it can be answered from the wrong product's page. The scored set has one such case with the stand-in ranker.
 - Mapping of pull requests: no GitHub repository with pull requests has been built into a graph.

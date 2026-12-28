@@ -16,10 +16,10 @@ Before graph.db / graph.state.db are overwritten the previous published ones are
 graph.state-<same stamp>.db and only the newest --keep (default 10, env KB_HISTORY_KEEP) are kept; if a copy fails the task
 fails and nothing is overwritten.
 Roll back with: python -m kb.ops_checks --volume <volume> --restore <graph file name> (restores the state file of that build too).
-The graph is map only: titles, space names, links, names, paths, dates, authors; never a page body, ticket description, commit,
+The graph is map only: titles, space names, a page's own section headings (capped), links, names, paths, dates, authors; never a page body, ticket description, commit,
 PR, review or chat body, or code comment. intelgraph's Store refuses content on Databricks whatever the config says, and this
 script drops the local opt-in from its environment too. A published graph from before this rule is stripped by the build.
-The build also writes the graph's meaning vectors (titles and names only) with the model in <volume>/models, the same files the app loads, so build and question time run the same model and nothing is
+The build also writes the graph's meaning vectors (titles, names and page headings only) with the model in <volume>/models, the same files the app loads, so build and question time run the same model and nothing is
 downloaded. Without that model no vectors are written and the app's /api/health shows graph_meaning false, with the reason.
 """
 import argparse

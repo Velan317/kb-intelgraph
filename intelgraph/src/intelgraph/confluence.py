@@ -22,6 +22,9 @@ MD_CODE = re.compile(r"```[^\n]*\n(.*?)```|`([^`\n]+)`", re.S)  # pages exported
 CODE_PATH = re.compile(r"(?<![\w/.-])((?:[\w.-]+/)*[\w.-]+\.(?:py|ts|tsx|js|jsx|go|java|kt|rb|rs|cs|sql|tf|ya?ml|sh))\b")
 CODE_NAME = re.compile(r"\b(?:def |class |func |function )?([A-Za-z_][A-Za-z0-9_]{3,})\s*\(|\b(?:def|class|func|function) ([A-Za-z_][A-Za-z0-9_]{3,})")
 PY_MODULE = re.compile(r"^\s*(?:from|import)\s+([A-Za-z_][\w]*(?:\.[A-Za-z_]\w*)+)", re.M)
+HTML_HEADING = re.compile(r"<h([1-6])\b[^>]*>(.*?)</h\1\s*>", re.S | re.I)
+MD_HEADING = re.compile(r"^#{1,6}[ \t]+(.+?)[ \t#]*$", re.M)
+FENCE = re.compile(r"```.*?(?:```|\Z)|<ac:plain-text-body>.*?</ac:plain-text-body>", re.S)  # a "# comment" in code is no heading
 COMMON = set(dir(builtins)) | {"self", "this", "return", "print", "assert", "range", "super", "main", "test", "init", "setup"}
 
 
@@ -111,6 +114,15 @@ def storage_text(html: str) -> str:
     return re.sub(r"\n\s*\n+", "\n", "".join(p.out)).strip()
 
 
+def headings(html: str) -> list[dict]:
+    """The page's own section headings (storage h1-h6, or Markdown # lines outside code), in order, each with the anchor
+    Confluence gives it (spaces as "-"). Caps are the store's (store.map_headings): an over-long one is dropped there."""
+    body = FENCE.sub("", html)
+    found = [storage_text(m.group(2)) for m in HTML_HEADING.finditer(body)] + MD_HEADING.findall(body)
+    texts = dict.fromkeys(t for t in (" ".join(x.split()) for x in found) if t)
+    return [{"text": t, "anchor": t.replace(" ", "-")} for t in texts]
+
+
 def jira_refs(html: str) -> set[str]:
     return set(MACRO_KEY.findall(html)) | set(BROWSE.findall(html))
 
@@ -125,7 +137,7 @@ def code_refs(html: str) -> dict:
 
 def load(store: Store, pages: list[dict], base_url: str = "", projects: set[str] | None = None, index_body: bool = True) -> int:
     """The body is read for links, then dropped unless the store keeps content (a local opt-in; see store.py) and
-    index_body is on. What stays: title, space name, link, authors, dates, links. Readers fetch the page live under
+    index_body is on. What stays: title, space name, section headings, link, authors, dates, links. Readers fetch the page live under
     their own permission. One space:<key> node per space (name, link), each page -> in_space -> it."""
     base = base_url.rstrip("/")
     for p in pages:
@@ -136,8 +148,9 @@ def load(store: Store, pages: list[dict], base_url: str = "", projects: set[str]
         webui = (p.get("_links") or {}).get("webui", "")
         store.add_node(f"space:{space}", "space", space_name, acl=f"confluence:{space}", key=space,
                        url=f"{base}/wiki{p.get('spaceWebui') or '/spaces/' + space}" if base else "")
-        text = "\n".join(x for x in (p.get("title", ""), space_name, storage_text(html) if index_body else "") if x)
-        store.add_node(pid, "page", p.get("title", p["id"]), text=text,  # title + space name are map data, findable
+        heads = headings(html)
+        text = "\n".join(x for x in (p.get("title", ""), space_name, *(h["text"] for h in heads), storage_text(html) if index_body else "") if x)
+        store.add_node(pid, "page", p.get("title", p["id"]), text=text, headings=heads,  # title, space name, headings: map data, findable
                        acl=f"confluence:{space}", space=space, space_name=space_name, page_id=str(p["id"]),
                        modified=(p.get("version") or {}).get("createdAt", ""), code_refs=code_refs(html),
                        created_by=p.get("authorName") or p.get("authorId", ""), created_at=p.get("createdAt", ""),

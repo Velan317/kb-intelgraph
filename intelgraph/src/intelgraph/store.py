@@ -64,6 +64,23 @@ FEEDBACK_COLS = ("src", "dst", "rel", "verdict", "by", "at", "note", "conf", "me
 
 
 CONTENT_LABELS = ("review", "message", "rationale")  # kinds whose label is cut from the body (or a code comment), not a name
+HEADINGS, HEADING_CHARS = 60, 120  # a page's own section headings are map data, within these caps
+
+
+def map_headings(hs) -> list[dict]:
+    """A page's section headings as map data: at most HEADINGS of {"text", "anchor"}, each at most HEADING_CHARS on one line.
+    A longer "heading" is dropped, never cut, so body text cannot pass as one."""
+    out = []
+    for h in hs if isinstance(hs, list) else []:
+        t, a = (h.get("text"), h.get("anchor", "")) if isinstance(h, dict) else (None, "")
+        if isinstance(t, str) and isinstance(a, str) and t.strip() and len(t) <= HEADING_CHARS and len(a) <= HEADING_CHARS \
+                and "\n" not in t + a:
+            out.append({"text": t, "anchor": a})
+    return out[:HEADINGS]
+
+
+def _headings_off(attrs: dict) -> bool:
+    return "headings" in attrs and map_headings(attrs["headings"]) != attrs["headings"]
 
 
 def on_databricks() -> bool:
@@ -78,7 +95,7 @@ def map_form(kind: str, label: str, text: str, attrs: dict) -> tuple[str, str]:
     if kind in CONTENT_LABELS:
         where = attrs.get("source_file") or attrs.get("path") or attrs.get("channel") or ""
         label = f"{kind} {where}:{attrs['line']}" if where and attrs.get("line") else f"{kind} {where}".strip()
-    keep = {label} | {v for v in attrs.values() if isinstance(v, str) and v}
+    keep = {label} | {v for v in attrs.values() if isinstance(v, str) and v} | {h["text"] for h in map_headings(attrs.get("headings"))}
     return label, "\n".join(ln for ln in text.split("\n") if ln in keep)
 
 
@@ -147,6 +164,8 @@ class Store:
             elif pre == "module" and ":" in rest:  # module:<repo>:<key>; a shared module:<key> spans repos and keeps none
                 acl = f"code:{rest.split(':')[0]}"
         if not self.content:
+            if "headings" in attrs:
+                attrs["headings"] = map_headings(attrs["headings"])
             label, text = map_form(kind, label, text, attrs)
         # Index rows share the node's rowid. Deleting by id would scan the whole text index (fts5 has
         # no index on it): that made a 121k-node repository load quadratic - 18 h and unfinished.
@@ -159,12 +178,13 @@ class Store:
         self.db.execute("INSERT INTO nodes_fts (rowid, id, label, text) VALUES (?,?,?,?)", (cur.lastrowid, id, label, text))
 
     def stores_content(self) -> bool:
-        """True when the graph holds more than the map: a body, a label cut from a body, or body-passage vectors."""
+        """True when the graph holds more than the map: a body, a label cut from a body, headings over the caps, or body-passage vectors."""
         if self.db.execute("SELECT 1 FROM vectors WHERE id LIKE '%#%' LIMIT 1").fetchone():
             return True
         rows = self.db.execute(f"SELECT kind, label, text, attrs FROM nodes WHERE (text <> '' AND text <> label) "
-                               f"OR kind IN ({','.join('?' * len(CONTENT_LABELS))})", CONTENT_LABELS)
-        return any(map_form(r["kind"], r["label"], r["text"], json.loads(r["attrs"])) != (r["label"], r["text"]) for r in rows)
+                               f"OR kind IN ({','.join('?' * len(CONTENT_LABELS))}) OR attrs LIKE '%\"headings\"%'", CONTENT_LABELS)
+        return any(map_form(r["kind"], r["label"], r["text"], a := json.loads(r["attrs"])) != (r["label"], r["text"]) or _headings_off(a)
+                   for r in rows)
 
     def strip_content(self) -> int:
         """Rewrite a graph built before map-only to its map form, in place: node text and labels, body-passage vectors, evidence
@@ -172,7 +192,13 @@ class Store:
         Returns the number of nodes rewritten."""
         changed = 0
         for r in self.db.execute("SELECT rowid AS rid, * FROM nodes").fetchall():
-            label, text = map_form(r["kind"], r["label"], r["text"], json.loads(r["attrs"]))
+            attrs = json.loads(r["attrs"])
+            label, text = map_form(r["kind"], r["label"], r["text"], attrs)
+            if _headings_off(attrs):
+                attrs["headings"] = map_headings(attrs["headings"])
+                self.db.execute("UPDATE nodes SET attrs=? WHERE rowid=?", (json.dumps(attrs, default=str), r["rid"]))
+                self.db.execute(r"DELETE FROM vectors WHERE id LIKE ? ESCAPE '\'", (_like(r["id"] + "@h"),))
+                changed += (label, text) == (r["label"], r["text"])
             if (label, text) == (r["label"], r["text"]):
                 continue
             self.db.execute("UPDATE nodes SET label=?, text=? WHERE rowid=?", (label, text, r["rid"]))
@@ -309,7 +335,8 @@ class Store:
 
     def delete_node(self, id: str) -> None:
         self.db.execute("DELETE FROM edges WHERE src=? OR dst=?", (id, id))
-        self.db.execute(r"DELETE FROM vectors WHERE id = ? OR id LIKE ? ESCAPE '\'", (id, _like(id + "#")))  # its passage vectors hold its text
+        self.db.execute(r"DELETE FROM vectors WHERE id = ? OR id LIKE ? ESCAPE '\' OR id LIKE ? ESCAPE '\'",
+                        (id, _like(id + "#"), _like(id + "@h")))  # its passage vectors hold its text; @h: its heading vectors
         self.db.execute("DELETE FROM nodes_fts WHERE rowid IN (SELECT rowid FROM nodes WHERE id=?)", (id,))
         self.db.execute("DELETE FROM nodes WHERE id=?", (id,))
 

@@ -28,6 +28,7 @@ async def _by_ids(ids, tok):
 
 
 def test_model_written_searches_widen_the_page_search_and_fall_back_without_a_model(monkeypatch):
+    monkeypatch.setenv("KB_MODEL_SEARCHES", "1")  # opt-in
     log = []
     asked = agentic.searches(lambda system, user, max_tokens: "1. rate limit tenant\n- do not disturb\nadd throttling feature")
     out = asyncio.run(graph_first(_no_locate, _by_ids, _search(log), rewrite=asked, nearest=lambda q: [])("add throttling feature", 10, TOK))

@@ -5,7 +5,8 @@ Off by default; the lexical matcher is used unless this is switched on.
 
 The meaning index (build_vectors): one vector per findable node (its title / name; a page's with its space name), plus, only in a
 graph that keeps content (a local opt-in, see store.py), one per passage of the body of each page and ticket (ids <node>#1, #2,
-...). A map-only graph (the default, and always on Databricks) has no body, so nothing but titles and names is embedded.
+...). A map-only graph (the default, and always on Databricks) has no body, so nothing but titles, names and a page's own section
+headings (ids <page>@h1, @h2, ..., each embedded with its page title) is embedded.
 """
 import hashlib
 import logging
@@ -106,9 +107,18 @@ def passages(text: str) -> list[str]:
     return [p for p in out + [cur] if p]
 
 
+HEAD = "@h"  # <page>@h<k>: the vector of the page's k-th stored heading (map data, so allowed in a map-only graph)
+
+
 def node_of(vector_id: str) -> str:
-    """conf:12#3 (the third body passage of page 12) -> conf:12."""
-    return vector_id.split("#", 1)[0]
+    """conf:12#3 (the third body passage of page 12) or conf:12@h3 (its third heading) -> conf:12."""
+    return vector_id.split("#", 1)[0].split(HEAD, 1)[0]
+
+
+def heading_of(vector_id: str) -> int | None:
+    """conf:12@h3 -> 2 (index into the node's headings); None for any other vector."""
+    k = vector_id.rpartition(HEAD)[2] if HEAD in vector_id else ""
+    return int(k) - 1 if k.isdigit() else None
 
 
 def _unit(v: list[float]) -> bytes:
@@ -126,6 +136,8 @@ def build_vectors(store, embed: Callable | None = None, batch: int = 128) -> dic
     for n in store.nodes():
         if (t := findable_text(n)):
             want[n["id"]] = t
+            want |= {f"{n['id']}{HEAD}{k}": f"{n['label']}: {h['text']}" for k, h in enumerate(n["attrs"].get("headings") or [], 1)
+                     if n["id"].startswith("conf:")}
             if n["id"].startswith(("conf:", "jira:")) and store.content:  # a map-only graph (the default) has no body to embed
                 want |= {f"{n['id']}#{k}": p for k, p in enumerate(passages(n["text"].partition("\n")[2]), 1)}
     have = store.vector_hashes()

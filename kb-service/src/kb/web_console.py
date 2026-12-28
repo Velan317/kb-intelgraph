@@ -30,7 +30,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from mcp.shared.auth import AuthorizationCodeResult
 
-from kb import agentic, generation, request_kinds as rk
+from kb import agentic, generation, obs, request_kinds as rk, trace
 from kb.confluence_connector import SIGN_IN, narrow_scope
 from kb.question import fields_problem, on_subject
 from kb.settings_store import clean_token
@@ -164,17 +164,20 @@ def register_console(app: FastAPI, cfg, layer, audit, cert, handle) -> None:
         question, previous, agentic_on = req["question"].strip(), req.get("previous"), req.get("agentic", False)
         from kb.zerotrust.gateway import AccessDenied
         caller, answer_id = hashlib.sha256(who.encode()).hexdigest()[:16], secrets.token_hex(8)
+        obs.note(caller=caller)
         audit.append({"event": "kb_console_ask", "decision": "allow", "caller": caller, "chars": len(question), "answer": answer_id})
         uri, c = redirect_uri(request), cert()
         drop_stale_registration(layer._token_file(who), uri)
         before, t0 = dict(generation.USAGE), time.perf_counter()
         url_fut = asyncio.get_running_loop().create_future()
-        rule = await app.state.graph_allow_for(who)  # this person's own rule, for the read below and the lists after it
+        with trace.stage("access"):
+            rule = await app.state.graph_allow_for(who)  # this person's own rule, for the read below and the lists after it
 
         async def read():
-            if agentic_on and os.environ.get("KB_LLM"):
-                return await agentic.read(layer, c, who, question, previous=previous)
-            ctx = await layer.read(c, who, question, previous=previous)
+            with trace.stage("read"):
+                if agentic_on and os.environ.get("KB_LLM"):
+                    return await agentic.read(layer, c, who, question, previous=previous)
+                ctx = await layer.read(c, who, question, previous=previous)
             return ctx, [{"query": question, "status": ctx.status, "reason": ctx.refusal_reason}]
         marker, ruled = SIGN_IN.set(hooks(who, uri, url_fut)), RULE.set(rule)
         try:
@@ -186,7 +189,8 @@ def register_console(app: FastAPI, cfg, layer, audit, cert, handle) -> None:
         if url_fut.done():  # no usable token: the read waits for the callback while the page shows the button
             running.add(task)
             task.add_done_callback(ended)
-            return {"sign_in": url_fut.result()}
+            obs.note(outcome="refused", reason="sign_in_required")
+            return {"sign_in": url_fut.result(), "request_id": trace.current()["id"]}
         try:
             ctx, passes = task.result()
         except AccessDenied as exc:
@@ -203,7 +207,8 @@ def register_console(app: FastAPI, cfg, layer, audit, cert, handle) -> None:
             allow = rule(store) if store else None  # this person's rule
             seen = rk.gather(store, allow, question, ctx.kind, ctx.topic, subject, ctx.live.get("seeds")) if store else view
             return seen, rk.clarify(store, allow, ctx, seen["related"])  # a vague request that reads fine as asked, about one subject, is answered
-        view, clarify = await asyncio.to_thread(look)
+        with trace.stage("related"):
+            view, clarify = await asyncio.to_thread(look)
         live = set(ctx.seen) | {w["title"] for w in ctx.withheld}  # titles the live fetch under this person's token returned
         view["graph_pages"] = [p for p in view["graph_pages"] if p["title"] in live]  # a map title alone may name a restricted page
         if ctx.subject_terms:  # "picked" means used: a page of another product was set aside as evidence, so it is not listed as picked
@@ -218,9 +223,10 @@ def register_console(app: FastAPI, cfg, layer, audit, cert, handle) -> None:
             note = "No answer model is connected on this deployment, so no answer was written. The evidence found is shown."
         else:
             try:
-                if ctx.status == "ok":
-                    draft = await asyncio.to_thread(generation.generate_answer, question, [(s.label, s.title, s.text) for s in ctx.sources])
-                g = await asyncio.to_thread(layer.guard, c, draft, ctx)
+                with trace.stage("answer_and_check"):
+                    if ctx.status == "ok":
+                        draft = await asyncio.to_thread(generation.generate_answer, question, [(s.label, s.title, s.text) for s in ctx.sources])
+                    g = await asyncio.to_thread(layer.guard, c, draft, ctx)
                 final = {"status": g.status, "answer": g.answer, "refusal": g.refusal_reason,
                          "removed": [{"text": k.text, "why": k.reasons} for k in g.claims if not k.supported],
                          "claims": [{"text": k.text, "ok": k.supported, "why": k.reasons} for k in g.claims]}
@@ -239,16 +245,18 @@ def register_console(app: FastAPI, cfg, layer, audit, cert, handle) -> None:
         if clarify:
             shape["clarify"] = clarify
         shape["outcome"] = rk.outcome(ctx.kind, final and final["status"], view["related"], clarify)
+        obs.note(outcome=obs.outcome_of(ctx, shape["outcome"], final and final["status"], bool(clarify)), sources=len(ctx.sources))
         return {**shape, "kind": ctx.kind, "subject": subject, "topic": ctx.topic,
                 "answer_id": answer_id, "graph_pages": view["graph_pages"], "related": view["related"], "withheld": [{"title": w["title"], "verdict": w["verdict"]} for w in ctx.withheld],
                 "set_aside": ctx.set_aside, "trust_note": ctx.trust_note,
                 "retrieval": {"status": ctx.status, "refusal": ctx.refusal_reason,
-                              "sources": [{"label": s.label, "title": s.title, "url": s.url, "relevance": s.relevance, "trust": s.trust, "text": s.text}
+                              "sources": [{"label": s.label, "title": s.title, "url": s.url, "relevance": s.relevance, "trust": s.trust, "text": s.text, "section": s.section}
                                           for s in ctx.sources]},
                 "passes": passes, **({"live": ctx.live["notes"]} if ctx.live.get("notes") else {}), "draft": draft, "final": final, "note": note,
                 "ms": {"retrieve": round((t1 - t0) * 1000), "answer": round((t2 - t1) * 1000)},
                 "tokens": {"in": used["prompt"], "out": used["out"], "calls": used["calls"]},
-                "model": os.environ.get("KB_LLM", "").split(":", 1)[-1] or None}
+                "model": os.environ.get("KB_LLM", "").split(":", 1)[-1] or None,
+                "request_id": trace.current()["id"], "trace": obs.summary()}
 
     @app.post("/console/api/feedback")
     async def feedback(request: Request):

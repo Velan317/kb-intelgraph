@@ -56,6 +56,12 @@ DATABRICKS_CONFIG_PROFILE=<profile> PATH=/usr/bin:/bin:/usr/sbin:<folder holding
 
 Other flags: `--root <checkout>` scores another checkout of the repository (used for the baseline, below); `--only R05,vague` runs some requests or kinds; `--min-pass 0.6` exits 1 below that pass rate; `--endpoint`; `--out` (default: the temp directory). The scorer always exits 1 when `wrong_product > 0`.
 
+Each run ends with `per request: live_calls <avg>, model_calls <avg>, seconds <avg>; model failures <n>`, read from the
+`trace` each response carries (`n/a` when no response had that count). The results file has the same under `summary`
+(`per_request`, `model_failures`) and each request's counts under `trace`. A run with model failures says it is not a valid
+score: the hosted model was not reached for part of it. The service also prints one JSON log line per request
+(`"event":"kb_request"`) to stdout during a run.
+
 Modes: with `--reranker llm` the local model's tenth of the score is replaced by the word-overlap stand-in, so no local model loads. `--answer` takes the sources and the written, guarded answer from the console's ask route and skips the signed read (one pass of model calls, not two).
 
 ## How to read a failure
@@ -134,4 +140,4 @@ Append to `requests.json`: `id`, `request`, `kind` (`doc_question`, `dev_request
 
 To replace the fictional set with your own: write 30 to 50 real requests (copy the wording people use, typos included; take the wrong ones from the feedback report), list the products and their page titles in `products`, and point `--requests` at the new file. The scorer serves `eval/orbit/pages.json` plus `pages_extra.json` and builds the graph from them, so export the pages your requests need in the same shape and replace those two files (and `orbit-notify/`, `eval/orbit/jira.json` for the graph) in a copy of the checkout, or keep the fictional set as the CI sample and add a second `--requests` file with a second checkout via `--root`.
 
-The scheduled check in `.github/workflows/quality.yml` runs mode 2 weekly. It cannot use the hosted model (no credentials in CI); run mode 3 by hand before a release.
+The scheduled check in `.github/workflows/quality.yml` runs mode 2 (with `--map-only`) weekly on the sample, held-out and reworded sets. It cannot use the hosted model (no credentials in CI); run mode 3 by hand before a release.

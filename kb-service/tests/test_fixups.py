@@ -111,7 +111,7 @@ def test_model_calls_of_a_development_request(make):
         d = ask(c, DEV, agentic=True)
     print("CALLS", Count.chat, Count.scores, d["retrieval"]["status"])
     assert d["kind"] == "dev_request" and d["outcome"] == "existing_work_found"
-    assert (Count.chat, Count.scores) == (2, 0)  # the model-written searches and the analysis: graph passages are not worth a hosted re-rank
+    assert (Count.chat, Count.scores) == (0, 0)  # fixed cost: no search or analysis model call by default; graph passages are not worth a hosted re-rank
 
 
 RETRY = "How many times will Orbit Notify try to send a message before giving up?"
@@ -208,6 +208,8 @@ def test_a_dev_request_with_graph_hits_is_not_retried_and_the_analysis_is_asked_
         Count.rewrite += 1
         return f"other words {Count.rewrite}"
     monkeypatch.setattr(agentic, "_rewrite", rewrite)
+    monkeypatch.setenv("KB_QUESTION_MODEL", "1")  # both opt-in extras on: the analysis must still be asked only once
+    monkeypatch.setenv("KB_MODEL_SEARCHES", "1")
     monkeypatch.setattr(local_models, "cross_encode", lambda q, texts: [-5.0] * len(texts))  # graph passages rank low: thin evidence
     with make(llm=True, hosted_rerank=True) as c:
         d = ask(c, DEV, agentic=True)

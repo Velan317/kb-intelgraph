@@ -209,6 +209,7 @@ def main(argv=None) -> int:
                 err, fails = f"{type(exc).__name__}: {str(exc)[:200]}", ["error"]
             ctx = read["context"] if read else ask.get("retrieval", {})
             final = ask.get("final") or {}
+            counts = ((read or ask).get("trace") or {}).get("counts")  # the request's own trace: the agent's read, else the console's
             seen = set(ctx.get("seen", []))  # every page and graph item fetched, before re-ranking
             results.append({"id": r["id"], "kind": r["kind"], "expect": r["expect"], "request": r["request"], "pass": not fails, "fails": fails,
                             "status": ctx.get("status"), "refusal": ctx.get("refusal_reason") or ctx.get("refusal"), "sources": sorted({s["title"] for s in ctx.get("sources", [])}),
@@ -216,6 +217,8 @@ def main(argv=None) -> int:
                             "answer_status": final.get("status"), "answer": final.get("answer"),
                             "detected_kind": ask.get("kind"), "outcome": ask.get("outcome"),
                             "related": {k: len(v) for k, v in (ask.get("related") or {}).items()}, "error": err, "seconds": round(time.time() - t0, 1),
+                            "model_calls": (ask.get("tokens") or {}).get("calls"), "tokens_in": (ask.get("tokens") or {}).get("in"),
+                            "trace": counts,
                             "fetched": bool(seen & set(r["pages"])) if r.get("pages") else None,
                             "fetched_related": all(any(a.lower() in " ".join(seen).lower() for a in g) for g in r["related"]) if r.get("related") else None})
     total = len(results)
@@ -224,10 +227,17 @@ def main(argv=None) -> int:
     by_fail = Counter(f for r in results for f in r["fails"])
     recall = [r["fetched"] for r in results if r["fetched"] is not None]
     recall_rel = [r["fetched_related"] for r in results if r["fetched_related"] is not None]
+    def avg(key):  # per request, over the requests whose trace has the count (None: none has it)
+        vals = [r["trace"][key] if key in (r["trace"] or {}) else r.get(key) for r in results]
+        vals = [v for v in vals if v is not None]
+        return round(sum(vals) / len(vals), 2) if vals else None
+    cost = {"live_calls": avg("live_calls"), "model_calls": avg("model_calls"), "seconds": avg("seconds")}
+    failures = sum((r["trace"] or {}).get("model_failures", 0) for r in results)
     summary = {"mode": f"reranker={args.reranker}{' +answer' if args.answer else ''} embed={args.embed}{' map-only' if args.map_only else ''}", "root": root.name, "when": time.strftime("%Y-%m-%d %H:%M"),
                "total": total, "passed": passed, "pass_rate": round(passed / total, 3) if total else 0.0, "by_kind": by_kind,
                "failures": dict(by_fail), "wrong_product": by_fail["wrong_product"],
-               "fetch_recall": [sum(recall), len(recall)], "fetch_recall_related": [sum(recall_rel), len(recall_rel)]}
+               "fetch_recall": [sum(recall), len(recall)], "fetch_recall_related": [sum(recall_rel), len(recall_rel)],
+               "per_request": cost, "model_failures": failures}
     args.out.write_text(json.dumps({"summary": summary, "results": results}, indent=1, ensure_ascii=False))
     for r in results:
         print(f"{r['id']} {'PASS' if r['pass'] else 'FAIL'} [{r['kind']:<12}] {r['request'][:58]:<58} {','.join(r['fails']) or '-'}"
@@ -237,6 +247,8 @@ def main(argv=None) -> int:
           f"related items among graph items fetched: {sum(recall_rel)}/{len(recall_rel)}")
     print("by kind: " + ", ".join(f"{k} {a}/{b}" for k, (a, b) in by_kind.items()))
     print("failure types: " + (", ".join(f"{k} {v}" for k, v in by_fail.items()) or "none"))
+    print("per request: " + ", ".join(f"{k} {'n/a' if v is None else v}" for k, v in cost.items())
+          + f"; model failures {failures}" + (" (NOT a valid score: the model was not always reached)" if failures else ""))
     return 1 if summary["wrong_product"] or summary["pass_rate"] < args.min_pass else 0
 
 

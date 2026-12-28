@@ -24,6 +24,8 @@ from functools import lru_cache
 
 import httpx
 
+from kb import trace
+
 OLLAMA_URL = os.environ.get("KB_OLLAMA_URL", "http://127.0.0.1:11434")
 LLM_MODEL = os.environ.get("KB_LLM_MODEL", "qwen2.5:7b-instruct")
 REFUSAL = "INSUFFICIENT_EVIDENCE"
@@ -48,9 +50,14 @@ def chat(system: str, user: str, max_tokens: int = 400) -> str:
     """KB_LLM=databricks:<serving endpoint> answers through Databricks Model Serving (SDK default auth);
     otherwise the local Ollama model. Same prompt, temperature 0, either way."""
     backend = os.environ.get("KB_LLM", "")
-    if backend.startswith("databricks:"):
-        return _databricks_chat(backend.split(":", 1)[1], system, user, max_tokens)
-    return _ollama_chat(system, user, max_tokens)
+    trace.count("model_calls")
+    try:
+        if backend.startswith("databricks:"):
+            return _databricks_chat(backend.split(":", 1)[1], system, user, max_tokens)
+        return _ollama_chat(system, user, max_tokens)
+    except Exception:
+        trace.count("model_failures")
+        raise
 
 
 @lru_cache(maxsize=1)
@@ -104,4 +111,5 @@ def format_sources(sources: list[tuple[str, str, str]]) -> str:
 
 def generate_answer(question: str, sources: list[tuple[str, str, str]]) -> str:
     user = f"SOURCES:\n\n{format_sources(sources)}\n\nQUESTION: {question}\n\nAnswer following the rules."
-    return chat(ANSWER_SYSTEM_PROMPT, user)
+    with trace.stage("answer"):
+        return chat(ANSWER_SYSTEM_PROMPT, user)

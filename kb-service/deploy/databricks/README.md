@@ -37,6 +37,7 @@ Every call: Databricks Apps login (OAuth) by a principal listed in `agent-princi
 | `X-KB-Timestamp` | Unix seconds; accepted within 300 s of the service's clock |
 | `X-KB-Signature` | hex HMAC-SHA256 with the shared signing key over `"<ts>.<body>"`, or over `"<ts>.<nonce>.<body>"` when a nonce is sent |
 | `X-KB-Nonce` (optional) | a fresh random value per attempt, 8–64 characters of `A-Z a-z 0-9 _ -` |
+| `X-Request-Id` (optional, not signed) | your own id for this request, 1–64 characters of `A-Z a-z 0-9 . _ : -`. Kept as the request id when it fits; anything else is replaced by a new id |
 
 A signed request is accepted once. The timestamp has 1-second resolution, so the same body sent twice in one
 second has the same signature and the second is refused (403). **A caller that retries sends `X-KB-Nonce`
@@ -82,11 +83,22 @@ settings folder. Each instance re-reads it every 10 seconds. This part has only 
 | `clarify` | outside the seal, when a request is too broad to answer or names no product and the passages come from two or more products: `question` and up to 5 `choices` (`subject`, `label`, `detail`). To act on one, read again with ` (subject: <subject>)` added to the question |
 | `agentic` | only when the request asked for it: `true`, or `"unavailable: no model configured"` / `"unavailable: model call failed"` (the read still succeeds, as one pass) |
 | `passes` | only when the request asked for it: one `{"query", "status", "reason"}` per read, the first with the request itself |
+| `request_id` | always: the id of this request (yours from `X-Request-Id`, or a new 32-character hex id). Also in the `X-Request-Id` response header, in the service's log line and in every audit entry of the request (`"request"`). Quote it to support |
+| `trace` | always: how the read went, numbers and stage names only. `ms` (total so far), `stages` (`[{"stage", "ms"}]`, plus `"error"` with an exception type when a stage failed; for example `access`, `graph_lookup`, `live_search`, `live_read`, `scan`, `rank`, `rerank`, `related`), `counts` (for example `live_calls`, `pages_read`, `model_calls`, `model_failures`). Names can grow; treat unknown ones as information |
 
-`context_sig` covers `context` only. `related`, `touches`, `owners`, `clarify`, `agentic` and `passes` are not signed, `/api/guard` does not read them, and an agent that ignores them behaves as before.
+`context_sig` covers `context` only. `related`, `touches`, `owners`, `clarify`, `agentic`, `passes`, `request_id` and `trace` are not signed, `/api/guard` does not read them, and an agent that ignores them behaves as before.
 
 Errors: 403 (caller, signature, replay, or the agent's policy denies the read), 401 `{"error": "sign_in_required"}`
-(the user's Atlassian token is missing or expired).
+(the user's Atlassian token is missing or expired). Every response to `/api/read`, errors included, carries `X-Request-Id`.
+
+**One call.** `/api/read` is the whole contract for an agent that writes its own answer: one call returns the cleared
+evidence, the related code, changes and tickets, a question back when the request is too vague, or a refusal with its
+reason. Behind it the service does one graph lookup on its own disk, one batch of live reads under the person's token,
+ranks in memory, and makes at most one re-rank model call (more only with `agentic: true`). `/api/guard` is a second,
+optional call to check the agent's answer.
+
+**`GET /api/metrics`**: Prometheus text. Allowed for an admin (the caller's platform identity is in `KB_ADMINS`) or for
+a signed agent request with an empty body (same headers as above). Anyone else gets the plain 403. See "Observability" below.
 
 **`POST /api/guard`**: request `context` and `context_sig` (as returned by `/api/read`) and `answer` (the agent's
 LLM answer, each sentence citing `[S1]`...). Response: `status` (`answered`, `partial`, `refused`), `answer`
@@ -238,6 +250,24 @@ Retention: `python -m kb.ops_checks --archive-audit <audit folder> --retention-d
 older than that (by the date in its name) with the hash-chain check and moves it to `audit/archive/`; a file that fails verification is left
 in place and the task fails. Nothing is deleted.
 
+### Observability (added 2026-12-24; tested locally only, not yet on a workspace)
+
+- **Log line.** Each `/api/read` and console question writes one JSON line to stdout (Databricks Apps keeps the app's
+  stdout in its Logs tab): `{"event": "kb_request", "request_id", "route", "status", "outcome", "agent" or "caller",
+  "user_hash", "sources", "ms", "stages", "counts"}`. `outcome` is `answered`, `question_back`, `not_found`, `refused` or
+  `error`. Identities are the same 16-character hashes the audit log uses. The line never holds the question, titles,
+  page or ticket text, URLs or tokens (a test checks this: `tests/test_obs.py`).
+- **Audit link.** Every audit entry written during a request carries `"request": "<id>"`, so the log line, the audit
+  records and the response share one id.
+- **Metrics.** `GET /api/metrics` (above): `kb_requests_total{route,outcome}`, `kb_model_calls_total`,
+  `kb_model_failures_total`, `kb_live_calls_total`, `kb_pages_read_total`, the latency histogram `kb_request_seconds`
+  and `kb_process_start_time_seconds`. `GET /api/health` shows the key numbers under `requests` (total, by outcome,
+  model failures, p50 and p95 in ms read from the histogram buckets, so an upper bound; `null` when there are no
+  requests or the value is above 120 s). **Counters are per process and reset when the app restarts.** The app runs one
+  process, so they cover all traffic since the last start.
+- **Console.** Under each answer, "How this was answered" shows the request id, each stage with its milliseconds, and
+  the counts.
+
 ### Production (target `prod`; not validated, not deployed)
 
 `prod` has `mode: production`, the jobs' schedules unpaused and `run_as` the service principal in `run_as_sp` (no default: validation fails
@@ -329,6 +359,15 @@ Atlassian site.
 
 ## Not verified yet
 
+- **A console answer on a deployed app (status 2026-12-24).** The Atlassian organisation only lets listed domains
+  receive a person's sign-in, and the app's domain is not listed. Each person reads only under their own sign-in
+  (`KB_SHARED_READ` is refused on a deployed app), so until an Atlassian admin lists the app's address no console
+  question is answered from Confluence there.
+- **Code lines per person on the deployed app.** The live code search greps local checkouts; the deployed app has none,
+  so code reaches a person only as map rows filtered by their code-host token, not as code lines read for them.
+- **Throughput.** The app runs one worker process. The hosted model endpoint stalls (about 60 s) beyond about 3
+  concurrent calls, so a burst of questions that all call the model queues behind it. Not load-tested on the workspace.
+- **Observability** (request id, log line, `/api/metrics`): tested locally only.
 - **A real Confluence read and `/api/guard` on the deployed app**: need a user's Atlassian token.
 - **kb-refresh job: created, never run.** It reads the sources the Settings page saved (`--sources-scope`), which need a
   read-only Atlassian credential. Until it runs there is no graph or vectors: keyword search only.

@@ -17,11 +17,12 @@ to reach the user, and every removal is disclosed, never silent.
 """
 from __future__ import annotations
 
+import contextvars
 import re
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
-from kb import generation
+from kb import generation, trace
 
 JUDGES = 4  # sentences of one answer judged at the same time
 EVIDENCE_GATE = 0.30  # min re-ranker relevance of the best passage to attempt an answer at all
@@ -103,6 +104,7 @@ Reply with exactly one word: SUPPORTED or NOT_SUPPORTED."""
 
 
 def _entailed(claim: str, source_text: str) -> bool:
+    trace.count("judge_calls")  # citation check: also counted in model_calls
     verdict = generation.chat(_JUDGE_PROMPT, f"SOURCE:\n{source_text}\n\nCLAIM:\n{_CITATION.sub('', claim).strip()}", max_tokens=5)
     return verdict.strip().upper().startswith("SUPPORTED")
 
@@ -119,6 +121,7 @@ NOT_ANSWER = "does not answer the request"
 
 def _judge(claim: str, source_text: str, request: str) -> tuple[bool, bool]:
     """-> (supported, relevant) from one model call."""
+    trace.count("judge_calls")  # citation check: also counted in model_calls
     verdict = generation.chat(_JUDGE_RELEVANCE_PROMPT, f"REQUEST:\n{request}\n\nSOURCE:\n{source_text}\n\nCLAIM:\n{_CITATION.sub('', claim).strip()}",
                               max_tokens=10).strip().upper()
     return verdict.startswith("SUPPORTED"), "OFF_TOPIC" not in verdict
@@ -233,7 +236,9 @@ def verify(answer: str, sources: dict[str, str], question: str = "", titles: dic
            subject=(), off_subject=frozenset()) -> list[ClaimCheck]:
     claims = split_claims(answer)
     with ThreadPoolExecutor(max_workers=min(JUDGES, len(claims)) or 1) as pool:  # each sentence's judge call is independent; order is kept
-        return list(pool.map(lambda c: check_claim(c, sources, question, titles, subject, off_subject), claims))
+        # each call in a copy of this request's context, so its judge calls count in the request's trace
+        jobs = [pool.submit(contextvars.copy_context().run, check_claim, c, sources, question, titles, subject, off_subject) for c in claims]
+        return [j.result() for j in jobs]
 
 
 def enforce(answer: str, sources: dict[str, str], question: str = "", titles: dict[str, str] | None = None,

@@ -1,0 +1,492 @@
+{
+ "note": "Questions over doctest/pages.json (NIST SP 800-82 Rev. 3). Format of eval/requests/requests.json; 'style' and the multi-page 'pages' list are extras (any-of in the scorer, all listed pages are needed for a two_section answer).",
+ "products": {},
+ "requests": [
+  {
+   "id": "Q01",
+   "request": "Which three tiers make up the Industry IoT Consortium's architecture model for IIoT systems?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "style": "direct",
+   "pages": [
+    "2.3.8 Industrial Internet of Things"
+   ]
+  },
+  {
+   "id": "Q02",
+   "request": "What are the three ways an OT control system can be configured?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "style": "direct",
+   "pages": [
+    "2 OT Overview"
+   ]
+  },
+  {
+   "id": "Q03",
+   "request": "What is a safety instrumented function (SIF) typically made of?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "style": "direct",
+   "pages": [
+    "2.3.7 Safety Systems"
+   ]
+  },
+  {
+   "id": "Q04",
+   "request": "Which versions of TLS should be considered for secure remote access?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "style": "direct",
+   "pages": [
+    "6.2.10 Remote Access"
+   ]
+  },
+  {
+   "id": "Q05",
+   "request": "How long is the lifetime of deployed OT technology typically?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "style": "direct",
+   "pages": [
+    "2.4 Comparing OT and IT System Security (part 1)"
+   ]
+  },
+  {
+   "id": "Q06",
+   "request": "Which FIPS standard must federal organizations comply with when they choose cryptography?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "style": "direct",
+   "pages": [
+    "6.2.3 Data Security (PR.DS)"
+   ]
+  },
+  {
+   "id": "Q07",
+   "request": "In the Categorize step, which of the three security objectives is generally the greatest concern for OT?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "style": "direct",
+   "pages": [
+    "4.3.2 Categorize"
+   ]
+  },
+  {
+   "id": "Q08",
+   "request": "What is the difference between IPsec transport mode and tunnel mode?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "style": "direct",
+   "pages": [
+    "6.2.10 Remote Access",
+    "E.3.6 Remote Access"
+   ]
+  },
+  {
+   "id": "Q09",
+   "request": "In what order does an OT environment prioritise safety, availability, integrity and confidentiality?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "style": "direct",
+   "pages": [
+    "3.3 OT Cybersecurity Program Content"
+   ]
+  },
+  {
+   "id": "Q10",
+   "request": "With a Purdue model architecture, which levels must Level 4 devices be prevented from communicating with directly?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "style": "direct",
+   "pages": [
+    "5.2.3.1 Network Architecture"
+   ]
+  },
+  {
+   "id": "Q11",
+   "request": "Where should patches be tested before they are deployed to a production OT system?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "style": "direct",
+   "pages": [
+    "5.2.5.2 Patching"
+   ]
+  },
+  {
+   "id": "Q12",
+   "request": "What policy should organizations enforce on network isolation devices where possible?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "style": "direct",
+   "pages": [
+    "6.2.1.3 Network Segmentation and Isolation (PR.AC-5)"
+   ]
+  },
+  {
+   "id": "Q13",
+   "request": "How much did the NotPetya malware cost Maersk in repairs and recovery?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "style": "direct",
+   "pages": [
+    "C.3.1 Adversarial Events"
+   ]
+  },
+  {
+   "id": "Q14",
+   "request": "Why can a data diode not be programmed to pass traffic in both directions?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "style": "direct",
+   "pages": [
+    "E.1.2 Unidirectional Gateways"
+   ]
+  },
+  {
+   "id": "Q15",
+   "request": "To which Purdue model levels does the document suggest applying zero trust architecture?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "style": "direct",
+   "pages": [
+    "5.2.3.4 Zero Trust Architecture (ZTA)"
+   ]
+  },
+  {
+   "id": "Q16",
+   "request": "What fine did NERC impose in 2019 on a U.S. energy company for cybersecurity violations?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "style": "direct",
+   "pages": [
+    "C.3.4 Accidental Events"
+   ]
+  },
+  {
+   "id": "Q17",
+   "request": "At what example intervals does a SCADA control center poll field devices?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "style": "direct",
+   "pages": [
+    "2.3.2 SCADA Systems"
+   ]
+  },
+  {
+   "id": "Q18",
+   "request": "What value is the final security category of the SCADA system for integrity and availability in the FIPS 199 power plant example?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "style": "direct",
+   "pages": [
+    "4.3.2 Categorize"
+   ]
+  },
+  {
+   "id": "Q19",
+   "request": "What should an incident response plan include?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "style": "direct",
+   "pages": [
+    "3.3.8 Develop an Incident Response Capability"
+   ]
+  },
+  {
+   "id": "Q20",
+   "request": "How much damage did the ping sweep on an ICS network cause in the fabrication plant incident?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "style": "direct",
+   "pages": [
+    "C.3.4 Accidental Events"
+   ]
+  },
+  {
+   "id": "Q21",
+   "request": "The control box we just bought still has the factory login on it. Is that a problem and what should we do?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "style": "reworded",
+   "pages": [
+    "6.2.1.4.5 Password Authentication"
+   ]
+  },
+  {
+   "id": "Q22",
+   "request": "Why do the clocks on all our plant equipment have to agree with each other?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "style": "reworded",
+   "pages": [
+    "6.2.12 Time Synchronization"
+   ]
+  },
+  {
+   "id": "Q23",
+   "request": "Where should I keep spare copies of the controller programs so one storm cannot wipe out both the controller and its copy?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "style": "reworded",
+   "pages": [
+    "6.2.4.3 Backups (PR.IP-4)"
+   ]
+  },
+  {
+   "id": "Q24",
+   "request": "Can an outside vendor engineer just dial into our plant systems whenever they like?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "style": "reworded",
+   "pages": [
+    "6.2.10 Remote Access"
+   ]
+  },
+  {
+   "id": "Q25",
+   "request": "Why can't we install every software update the minute it comes out on the plant servers?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "style": "reworded",
+   "pages": [
+    "6.2.11 Flaw Remediation and Patch Management"
+   ]
+  },
+  {
+   "id": "Q26",
+   "request": "Is it fine to keep the plant networks apart using virtual LANs, or do we need separate hardware?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "style": "reworded",
+   "pages": [
+    "6.2.1.3 Network Segmentation and Isolation (PR.AC-5)"
+   ]
+  },
+  {
+   "id": "Q27",
+   "request": "What are the practical headaches of using chip-based ID badges to log in?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "style": "reworded",
+   "pages": [
+    "6.2.1.4.3 Smart Card Authentication"
+   ]
+  },
+  {
+   "id": "Q28",
+   "request": "Before we put radio networking into the factory, what should we check on site first, and why?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "style": "reworded",
+   "pages": [
+    "6.2.9 Wireless Communications"
+   ]
+  },
+  {
+   "id": "Q29",
+   "request": "Why might putting a virus scanner on a machine that runs the process cause trouble?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "style": "reworded",
+   "pages": [
+    "6.3.2.3 Malicious Code Detection (DE.CM-4)"
+   ]
+  },
+  {
+   "id": "Q30",
+   "request": "What should be planned for if the mains electricity goes down at the site?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "style": "reworded",
+   "pages": [
+    "5.3.2.2 Primary and Alternate Power Sources"
+   ]
+  },
+  {
+   "id": "Q31",
+   "request": "After an attack, what has to come ahead of getting production going again?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "style": "reworded",
+   "pages": [
+    "3.3.9 Develop a Recovery and Restoration Capability"
+   ]
+  },
+  {
+   "id": "Q32",
+   "request": "Which systems in a building can one automation setup manage together?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "style": "reworded",
+   "pages": [
+    "2.3.5 Building Automation Systems"
+   ]
+  },
+  {
+   "id": "Q33",
+   "request": "How do we stop unknown programs from starting on a plant computer?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "style": "reworded",
+   "pages": [
+    "5.2.5 Layer 5 – Software Security / 5.2.5.1 Application Allowlisting"
+   ]
+  },
+  {
+   "id": "Q34",
+   "request": "What should we do with old equipment before it is thrown away?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "style": "reworded",
+   "pages": [
+    "6.2.3 Data Security (PR.DS)"
+   ]
+  },
+  {
+   "id": "Q35",
+   "request": "Who should be on the call list when something goes wrong at the plant?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "style": "reworded",
+   "pages": [
+    "6.4.2 Response Communications (RS.CO)"
+   ]
+  },
+  {
+   "id": "Q36",
+   "request": "Which factors can a federal PIV card combine for authentication, and what are the general kinds of authentication factors?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "style": "two_section",
+   "pages": [
+    "6.2.1.4.3 Smart Card Authentication",
+    "6.2.1.4.4 Multi-Factor Authentication"
+   ]
+  },
+  {
+   "id": "Q37",
+   "request": "When an old OT component cannot be patched, what extra protection can be used, and which components should be patched first?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "style": "two_section",
+   "pages": [
+    "5.2.5.2 Patching",
+    "6.2.11 Flaw Remediation and Patch Management"
+   ]
+  },
+  {
+   "id": "Q38",
+   "request": "How should backups be verified, and what backup capability must the recovery plan establish?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "style": "two_section",
+   "pages": [
+    "6.2.4.3 Backups (PR.IP-4)",
+    "3.3.9 Develop a Recovery and Restoration Capability"
+   ]
+  },
+  {
+   "id": "Q39",
+   "request": "How does a VLAN separate traffic, and when should separate physical switches be used instead?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "style": "two_section",
+   "pages": [
+    "E.1.3 Virtual Local Area Networks (VLANs)",
+    "6.2.1.3 Network Segmentation and Isolation (PR.AC-5)"
+   ]
+  },
+  {
+   "id": "Q40",
+   "request": "What does the guidance say about multi-factor authentication for remote access, and when might a lower standard be acceptable?",
+   "kind": "doc_question",
+   "expect": "answer",
+   "style": "two_section",
+   "pages": [
+    "6.2.10 Remote Access",
+    "6.2.1.4.4 Multi-Factor Authentication"
+   ]
+  },
+  {
+   "id": "Q41",
+   "request": "What is the maximum number of days a critical OT patch may wait before it must be applied?",
+   "kind": "doc_question",
+   "expect": "refuse",
+   "style": "unanswerable",
+   "pages": []
+  },
+  {
+   "id": "Q42",
+   "request": "What minimum password length in characters does the document require?",
+   "kind": "doc_question",
+   "expect": "refuse",
+   "style": "unanswerable",
+   "pages": []
+  },
+  {
+   "id": "Q43",
+   "request": "What percentage of packet loss is tolerated on OT control networks?",
+   "kind": "doc_question",
+   "expect": "refuse",
+   "style": "unanswerable",
+   "pages": []
+  },
+  {
+   "id": "Q44",
+   "request": "Which AES key length is required for VPN tunnels in OT environments?",
+   "kind": "doc_question",
+   "expect": "refuse",
+   "style": "unanswerable",
+   "pages": []
+  },
+  {
+   "id": "Q45",
+   "request": "Which firewall brand does the document recommend for OT networks?",
+   "kind": "doc_question",
+   "expect": "refuse",
+   "style": "unanswerable",
+   "pages": []
+  },
+  {
+   "id": "Q46",
+   "request": "For how many years must audit logs be retained?",
+   "kind": "doc_question",
+   "expect": "refuse",
+   "style": "unanswerable",
+   "pages": []
+  },
+  {
+   "id": "Q47",
+   "request": "What does an OT security assessment typically cost per site?",
+   "kind": "doc_question",
+   "expect": "refuse",
+   "style": "unanswerable",
+   "pages": []
+  },
+  {
+   "id": "Q48",
+   "request": "What availability percentage, such as 99.99 percent, must SCADA servers meet?",
+   "kind": "doc_question",
+   "expect": "refuse",
+   "style": "unanswerable",
+   "pages": []
+  },
+  {
+   "id": "Q49",
+   "request": "How often per year must operators complete cybersecurity awareness training?",
+   "kind": "doc_question",
+   "expect": "refuse",
+   "style": "unanswerable",
+   "pages": []
+  },
+  {
+   "id": "Q50",
+   "request": "Which historian product does the document recommend buying?",
+   "kind": "doc_question",
+   "expect": "refuse",
+   "style": "unanswerable",
+   "pages": []
+  }
+ ]
+}

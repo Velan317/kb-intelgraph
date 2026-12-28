@@ -246,6 +246,9 @@ def clarify(store, allow, ctx, related: dict | None = None) -> dict | None:
     candidates (those graph choices plus the products of the passing pages) are two or more DISTINCT subjects, since the
     answer would then pick one product for the person. Two names are one subject when either one is about the other
     (question.on_subject), so the repository `intake-agent` and its feature `intake-agent: knowledge` count once."""
+    if getattr(ctx, "products", None):  # kb.products: the evidence came from two or more products and the request named none
+        return {"question": "Which product do you mean?",
+                "choices": [{"subject": p, "label": p, "detail": "documentation space"} for p in ctx.products[:CHOICES]]}
     if ctx.kind != "vague" and not ctx.subject_terms and ctx.status == "ok":
         # No subject and the passages that passed come from two or more named products: an answer would mix them or pick one.
         # A name the question itself says is the person's choice already.

@@ -97,3 +97,32 @@ def test_a_failing_vector_pick_leaves_graph_and_search_as_before():
         raise RuntimeError("model missing")
     out = asyncio.run(graph_first(locate, by_ids, search, nearest=broken)("q", 3, TOK))
     assert [p["id"] for p in out["pages"]] == ["1", "3", "4"]
+
+
+def test_wide_reads_run_in_a_bounded_pool_in_order_and_are_counted(monkeypatch):
+    from kb import trace
+    monkeypatch.setattr(intelgraph_fetch, "READ_POOL", 4)
+    batches, running, peak = [], [0], [0]
+
+    async def slow_ids(ids, tok):
+        batches.append(list(ids))
+        running[0] += 1
+        peak[0] = max(peak[0], running[0])
+        await asyncio.sleep(0.01)
+        running[0] -= 1
+        return [page(i) for i in ids if i != "2"]
+
+    async def run():
+        t = trace.start("t")
+        out = await intelgraph_fetch.read_pages(slow_ids, [str(i) for i in range(10)], TOK)
+        return out, t
+    out, t = asyncio.run(run())
+    assert [p["id"] for p in out] == [str(i) for i in range(10) if i != 2] and len(batches) == 4 and peak[0] == 4
+    assert t["counts"] == {"live_calls": 4, "pages_read": 9} and [s["stage"] for s in t["stages"]] == ["live_read"]
+
+
+def test_the_matched_section_is_passed_through_with_its_page():
+    async def locate(q):
+        return {"pages": [{"page_id": "1", "section": {"text": "Passwords", "anchor": "passwords"}}, {"page_id": "3"}], "code": []}
+    out = asyncio.run(graph_first(locate, by_ids, search)("q", 3, TOK))
+    assert out["pages"][0]["section"] == {"text": "Passwords", "anchor": "passwords"} and "section" not in out["pages"][1]

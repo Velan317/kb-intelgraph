@@ -250,7 +250,7 @@ def test_agentic_read_retries_with_a_rewrite_and_signs_the_context_it_returns(tm
     wiki = Wiki("nightly recon", monkeypatch)
     c = client(tmp_path, fetch=wiki)
     plain = call(c, "/api/read", {"user": "u1", "question": QUESTION}, who=REQ).json()
-    assert plain["context"]["status"] == "refused" and set(plain) == {"context", "context_sig"}  # default: one pass, as before
+    assert plain["context"]["status"] == "refused" and set(plain) == {"context", "context_sig", "request_id", "trace"}  # default: one pass, as before
     r = call(c, "/api/read", {"user": "u1", "question": QUESTION, "agentic": True}, who=REQ).json()
     assert r["agentic"] is True and r["context"]["status"] == "ok" and wiki.queries[-1] == "nightly recon schedule"
     assert [(p["query"], p["status"]) for p in r["passes"]] == [(QUESTION, "refused"), ("nightly recon schedule", "ok")]

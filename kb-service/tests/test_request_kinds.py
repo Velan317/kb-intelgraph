@@ -139,7 +139,7 @@ def test_locate_puts_files_first_and_skips_the_model_without_a_page(make):
     assert d["kind"] == "locate" and d["outcome"] == "located"
     assert d["related"]["code"][0]["file"] == "upload.py" and d["related"]["code"][0]["line"] and d["related"]["code"][0]["why"]
     assert d["final"]["status"] == "refused"  # no on-subject page: nothing written
-    assert Models.calls == 1  # the request analysis only: no answer, no judge
+    assert Models.calls == 0  # fixed cost: no analysis model call by default, and no answer or judge without a page
 
 
 def test_vague_asks_which_one_and_a_click_makes_it_specific(make):
@@ -171,7 +171,7 @@ def test_doc_question_only_adds_fields(make):
     old = {"answer_id", "graph_pages", "related", "withheld", "set_aside", "trust_note", "retrieval", "passes", "draft", "final", "note", "ms", "tokens", "model"}
     with make([MINE]) as c:
         d, _ = ask(c, "how long is an upload stored")
-    assert d["kind"] == "doc_question" and set(d) - old == {"kind", "subject", "topic", "outcome"}
+    assert d["kind"] == "doc_question" and set(d) - old == {"kind", "subject", "topic", "outcome", "request_id", "trace"}
     assert "doc_line" not in d and "touches" not in d and "clarify" not in d
 
 
@@ -216,7 +216,7 @@ def test_api_read_has_related_and_clarify_outside_the_seal(make):
     with make(pages) as c:
         r, _ = read(c, DEV)
         j = r.json()
-        assert set(j) == {"context", "context_sig", "related"} and j["context"]["kind"] == "dev_request"
+        assert set(j) == {"context", "context_sig", "related", "request_id", "trace"} and j["context"]["kind"] == "dev_request"
         assert j["related"]["code"] and j["related"]["touches"]["dependents"] >= 1 and j["related"]["owners"]
         assert "related" not in j["context"] and "clarify" not in j["context"]
         body = json.dumps({"context": j["context"], "context_sig": j["context_sig"], "answer": "x [S1]"}).encode()

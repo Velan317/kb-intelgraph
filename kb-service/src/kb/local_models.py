@@ -59,8 +59,9 @@ def rerank_model():
 BATCH = 16
 
 
-# Passage vectors by text hash: a page read again embeds nothing. float32 arrays, ~1.6 KB each,
-# so the cap is ~30 MB. Process memory only, nothing written to disk (data residency).
+# Passage vectors by text hash, for kb.precompute's local opt-in only (keep=True): a page read again embeds nothing.
+# float32 arrays, ~1.6 KB each, so the cap is ~30 MB. The answer path never fills it: passages read live for a request are
+# embedded with keep=False (kb.agent_kb_layer), so no body-derived vector outlives the request (map-only rule).
 # ponytail: per-process LRU; a shared vector store (AI Search) replaces it when agents scale out.
 VECTOR_CACHE = 20_000
 _vectors: OrderedDict[bytes, array] = OrderedDict()

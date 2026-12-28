@@ -204,9 +204,15 @@ agent's answer against that same context. Requests are HMAC-signed and accepted 
 an `X-KB-Nonce` header. Full request/response contract, settings and deploy steps:
 [`deploy/databricks/README.md`](deploy/databricks/README.md). Tests: `tests/test_service.py`.
 
+Observability (`src/kb/obs.py`, `src/kb/trace.py`): each `/api/read` and console question gets a request id (the
+caller's `X-Request-Id` when it is a plain token), returned in the body and header with a `trace` (stage names,
+milliseconds, counts), written into every audit entry of the request, and into one JSON log line on stdout that holds no
+question, title, body, URL or token. `GET /api/metrics` serves Prometheus counters (admin or signed agent); `/api/health`
+shows a summary. Counters are per process and reset on restart. Tests: `tests/test_obs.py`.
+
 ## What a request is about, and the answer shape
 
-`src/kb/question.py` analyses every request into a subject (the product, system or agent it concerns, or none), a topic and a kind: `doc_question`, `dev_request`, `locate` or `vague`. Rules run first and need no model. Only when `KB_LLM` is set, one short call may refine the result, inside limits: it cannot add a subject the request does not say, and only the rules can call a request vague. When a subject is named, pages that are not about it are set aside before ranking, and one page can supply at most 3 of the passages when another page also has strong ones. Code, commits, pull requests and ticket titles from the graph join the pages as short evidence passages (`intelgraph_fetch.py`); on a deployed app a source closed on the Settings page contributes no ticket, and code and commits are always visible, as on the map.
+`src/kb/question.py` analyses every request into a subject (the product, system or agent it concerns, or none), a topic and a kind: `doc_question`, `dev_request`, `locate` or `vague`. Rules run first and need no model. Only with `KB_QUESTION_MODEL=1` (and `KB_LLM`), one short call may refine the result, inside limits: it cannot add a subject the request does not say, and only the rules can call a request vague. When a subject is named, pages that are not about it are set aside before ranking, and one page can supply at most 3 of the passages when another page also has strong ones. Code, commits, pull requests and ticket titles from the graph join the pages as short evidence passages (`intelgraph_fetch.py`); on a deployed app a source closed on the Settings page contributes no ticket, and code and commits are always visible, as on the map.
 
 `src/kb/request_kinds.py` gives each kind its own answer shape, built from the graph by code, never by a model. A development request leads with the existing code, commits and tickets, then what a change would touch and who worked on it; a locating question lists files and functions; a vague request gets a clarifying question with choices. `/api/read` returns these beside the sealed context, not inside it: `related` (code, changes, issues), `touches` and `owners` (development requests), and `clarify`. The seal and `/api/guard` do not cover them. Field detail: `deploy/databricks/README.md`. Tests: `tests/test_question.py`, `tests/test_request_kinds.py` (and the scored set in `eval/requests/`).
 
