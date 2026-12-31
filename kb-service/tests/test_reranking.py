@@ -33,3 +33,30 @@ def test_rerank_puts_the_answer_first_with_absolute_scores():
     assert out[0][1] > 0.9 and out[1][1] < 0.1  # relevance, not a per-query rescale
     assert out[0][2]["retrieval_rank"] == 2  # provenance of the original ranking kept
 
+
+
+def test_a_bad_rerank_reply_is_logged_by_type_only(monkeypatch, caplog):
+    import sys
+    import types
+    from kb import llm_rerank, local_models
+    serving = types.ModuleType("databricks.sdk.service.serving")
+    serving.ChatMessage = lambda role, content: None
+    serving.ChatMessageRole = types.SimpleNamespace(SYSTEM="s", USER="u")
+    monkeypatch.setitem(sys.modules, "databricks.sdk.service.serving", serving)
+    msg = types.SimpleNamespace(content="The passage says the admin password is hunter2")
+    resp = types.SimpleNamespace(usage=None, choices=[types.SimpleNamespace(message=msg)])
+    monkeypatch.setattr(llm_rerank, "_client", lambda: types.SimpleNamespace(serving_endpoints=types.SimpleNamespace(query=lambda **kw: resp)))
+    monkeypatch.setattr(local_models, "cross_encode", lambda q, texts: [0.0 for _ in texts])
+    monkeypatch.setenv("KB_RERANKER", "llm:stub")
+    rerank("q", [("c1", 1.0, {})], {"c1": "the admin password is hunter2"}, 1)
+    assert "LLM re-rank failed" in caplog.text and "hunter2" not in caplog.text
+
+
+def test_a_failed_hosted_rerank_marks_its_stage(monkeypatch):
+    from kb import llm_rerank, local_models, trace
+    monkeypatch.setattr(llm_rerank, "scores", lambda *a, **kw: (_ for _ in ()).throw(TimeoutError()))
+    monkeypatch.setattr(local_models, "cross_encode", lambda q, texts: [0.0 for _ in texts])
+    monkeypatch.setenv("KB_RERANKER", "llm:stub")
+    t = trace.start("x")
+    rerank("q", [("c1", 1.0, {})], {"c1": "x"}, 1)
+    assert {"stage": "llm_rerank", "error": "TimeoutError"}.items() <= t["stages"][0].items()

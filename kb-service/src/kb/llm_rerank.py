@@ -61,7 +61,7 @@ def scores(endpoint: str, question: str, passages: list[str], subject: str | Non
     text = r.choices[0].message.content or ""
     found = re.search(r"\{.*\}", text, re.S)
     if not found:
-        raise ValueError(f"no JSON in reply: {text[:120]!r}")
+        raise ValueError("no JSON in reply")  # never the reply itself: it may quote the passages
     got = {str(k).strip("[] "): v for k, v in json.loads(found.group(0)).items()}
     if not got:
         raise ValueError("empty scores")

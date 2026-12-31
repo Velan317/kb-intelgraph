@@ -107,3 +107,25 @@ def test_concurrent_writers_never_fork_the_chain(tmp_path):
     assert all(p.wait() == 0 for p in procs)
     logger.verify()
     assert sum(1 for _ in log.open()) == 3 * 40 + 4 * 40
+
+
+def test_append_reads_only_the_tail_and_notices_a_cut_end(tmp_path, monkeypatch):
+    from kb import audit_log
+    log = audit_log.HashChainLogger(tmp_path / "a.jsonl")
+    for i in range(50):
+        log.append({"i": i})
+    reads = []
+    real = audit_log._last_line
+    monkeypatch.setattr(audit_log, "_last_line", lambda f: reads.append(1) or real(f))
+    log.append({"i": 50})
+    assert reads == []  # the last hash and sequence are kept in memory: no re-read per write
+    other = audit_log.HashChainLogger(tmp_path / "a.jsonl")  # a second writer on the same file
+    other.append({"i": 51})
+    log.append({"i": 52})  # the file changed under it: it reads the tail once, the chain stays one chain
+    log.verify()
+    assert [json.loads(x)["seq"] for x in (tmp_path / "a.jsonl").read_text().splitlines()][-3:] == [50, 51, 52]
+    lines = (tmp_path / "a.jsonl").read_text().splitlines()
+    (tmp_path / "a.jsonl").write_text("\n".join(lines[:-5]) + "\n")
+    assert not log.truncated()
+    log.append({"i": 53})
+    assert log.truncated()

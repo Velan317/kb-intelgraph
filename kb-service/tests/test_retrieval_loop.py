@@ -75,3 +75,44 @@ def test_no_model_or_a_broken_reply_is_the_read_without_the_loop(tmp_path, monke
     for reply in ("Sure! Here is my answer: change it.", "OPEN p99"):
         ctx, asked = run(tmp_path / reply[:4], monkeypatch, lambda *a, **k: reply)
         assert ctx.seen == plain.seen and asked == asked_plain
+
+
+def test_second_look_runs_only_on_a_miss_and_is_counted(tmp_path, monkeypatch):
+    """KB_ESCALATE: the loop is off, the first pass misses (thin evidence), one round over the map opens the page, answered."""
+    from kb import generation, trace
+
+    def model(system, user, max_tokens=400):
+        return "OPEN " + re.search(r"^(p\d+) \[OPS\] Password Authentication", user, re.M)[1]
+    monkeypatch.setattr(generation, "chat", model)
+    monkeypatch.setenv("KB_LLM", "databricks:stub")
+    for on in ("1", "0"):
+        monkeypatch.setenv("KB_ESCALATE", on)
+        t = trace.start()
+        ctx, _ = run(tmp_path / on, monkeypatch, None)  # _loop_chat None: the always-on loop stays off
+        assert (ctx.status, ctx.escalated, t["counts"].get("escalations", 0)) == (("ok", True, 1) if on == "1" else ("refused", False, 0))
+
+
+def test_the_time_cap_covers_the_scan_and_trace_counts_are_exact_across_threads():
+    import threading
+    import time
+    from kb import trace
+
+    async def offer():
+        return [{"id": "1", "title": "Remote Access", "kind": "page"}]
+
+    async def open_(rows):
+        return [{"id": "1", "title": "Remote Access", "url": None, "body": "x"}]
+
+    async def slow_scan(pages):
+        await asyncio.sleep(1.0)
+        return pages
+    t0 = time.monotonic()
+    asyncio.run(agentic.explore("q", [], {"offer": offer, "open": open_, "search": None, "kinds": []}, slow_scan,
+                                chat=lambda *a: "OPEN p1", rounds=1, seconds=0.2))
+    assert time.monotonic() - t0 < 0.9
+    t = trace.start("x")
+    import contextvars
+    th = [threading.Thread(target=contextvars.copy_context().run, args=(lambda: [trace.count("n") for _ in range(5000)],)) for _ in range(8)]
+    [x.start() for x in th]
+    [x.join() for x in th]
+    assert t["counts"]["n"] == 40000

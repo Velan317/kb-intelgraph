@@ -102,3 +102,20 @@ def test_headings_are_kept_as_map_data_and_a_long_one_is_dropped(tmp_path):
     s.close()
     dump = everything(tmp_path / "g.db")
     assert "SECRETBODY" not in dump and "x" * 130 not in dump and "not a heading" not in dump and "# code" not in dump
+
+
+def test_code_comments_in_storage_are_never_headings_and_an_old_graph_drops_its_headings(tmp_path):
+    html = ("<h2>Setup</h2><pre>\n# export KEY=abc\n</pre><code>\n# password is x\n</code>"
+            '<ac:structured-macro ac:name="code"><ac:parameter ac:name="language">sh</ac:parameter>'
+            "<ac:plain-text-body><![CDATA[# run on prod]]></ac:plain-text-body></ac:structured-macro>\n# not markdown here\n")
+    assert [h["text"] for h in confluence.headings(html)] == ["Setup"]
+    assert [h["text"] for h in confluence.headings("## Steps\n```\n# code\n```")] == ["Steps"]  # a Markdown body keeps its rule
+    s = Store(tmp_path / "g.db")
+    s.add_node("conf:1", "page", "P", text="P", headings=[{"text": "export KEY=abc", "anchor": ""}])
+    s.db.execute("DELETE FROM meta WHERE key='headings_rule'")  # as written before the rule existed
+    s.commit()
+    assert s.stores_content()  # it cannot vouch for those headings
+    s.strip_content()
+    assert s.node("conf:1")["attrs"]["headings"] == [] and not s.stores_content()
+    s.close()
+    assert "export KEY" not in everything(tmp_path / "g.db")

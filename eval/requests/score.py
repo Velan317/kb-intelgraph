@@ -132,6 +132,20 @@ def judge(req: dict, products: dict, read: dict | None, ask: dict, answer_mode: 
     return fails
 
 
+def judge_turn(turn: dict, products: dict, ask: dict, answer_mode: bool, known: set[str]) -> list[str]:
+    """One conversation turn. expect answer | refuse | clarify as judge(); chat: a capability reply, nothing read; continue:
+    our question back was answered and the request went on (not asked again); any: only carried and wrong product count."""
+    conv, exp = ask.get("conversation") or {}, turn["expect"]
+    fails = judge({**turn, "expect": exp if exp in ("answer", "refuse", "clarify") else "none"}, products, None, ask, answer_mode, known)
+    if exp == "chat" and (ask.get("outcome") != "chat" or ((ask.get("trace") or {}).get("counts") or {}).get("live_calls")):
+        fails.append("no_chat_reply")
+    if exp == "continue" and (clarifies(ask) or not conv.get("resolved")):
+        fails.append("question_back_not_continued")
+    if "carried" in turn and bool(conv.get("followup")) != turn["carried"]:
+        fails.append("carried_wrong" if turn["carried"] else "carried_when_new")
+    return fails
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="score.py")
     ap.add_argument("--root", type=Path, default=Path(os.environ.get("KB_REPO_ROOT", MY_REPO)), help="repository checkout to score")
@@ -140,25 +154,30 @@ def main(argv=None) -> int:
     ap.add_argument("--endpoint", default="databricks-qwen3-next-80b-a3b-instruct")
     ap.add_argument("--requests", type=Path, default=HERE / "requests.json")
     ap.add_argument("--min-pass", type=float, default=0.0, help="exit 1 when the pass rate is below this (0-1)")
+    ap.add_argument("--allow-model-failures", action="store_true", help="exit 0 even when some model calls failed (default: exit 1)")
     ap.add_argument("--only", help="comma list of request ids or kinds to run")
     ap.add_argument("--out", type=Path, default=Path(tempfile.gettempdir()) / "kb-requests-results.json", help="results file (default: the temp dir)")
     ap.add_argument("--graph-python", help="Python that has intelgraph's dependencies (graphify)")
     ap.add_argument("--embed", choices=("hash", "local"), default="hash", help="local: bge-small for the graph index and the passages")
     ap.add_argument("--map-only", action="store_true", help="graph without page/ticket/commit bodies or passage vectors, as on Databricks")
     ap.add_argument("--pages", type=Path, help="another corpus (pages.json in the eval/orbit shape) in place of the sample pages; no code, no tickets")
+    ap.add_argument("--conversations", type=Path, help="score multi-turn conversations (eval/requests/conversations.json) instead of --requests")
     args = ap.parse_args(argv)
     root = args.root.resolve()
     gp = args.graph_python
     if not gp:
         gp = sys.executable if subprocess.run([sys.executable, "-c", "import graphify"], capture_output=True).returncode == 0 \
             else str(MY_REPO / ".venv/graph/bin/python")
-    spec = json.loads(args.requests.read_text())
+    spec = json.loads((args.conversations or args.requests).read_text())
+    if args.conversations:  # one scored row per turn; a conversation's turns run in order, so --only picks whole conversations
+        spec["requests"] = [{"id": f"{c['id']}.{n}", "conv": c["id"], "kind": "doc_question", "request": t.get("say", ""), **t}
+                            for c in spec["conversations"] for n, t in enumerate(c["turns"], 1)]
     page_files = [args.pages.expanduser()] if args.pages else [root / "eval/orbit/pages.json", HERE / "pages_extra.json"]
     known = {p["title"] for f in page_files for p in json.loads(f.read_text())}  # Confluence page titles
     reqs = spec["requests"]
     if args.only:
         want = set(args.only.split(","))
-        reqs = [r for r in reqs if r["id"] in want or r["kind"] in want]
+        reqs = [r for r in reqs if r["id"] in want or r["kind"] in want or r.get("conv") in want]
 
     work = Path(tempfile.mkdtemp(prefix="kb-requests-"))
     pages = work / "pages.json"  # both page files served as one knowledge base
@@ -192,25 +211,37 @@ def main(argv=None) -> int:
     results = []
     with TestClient(create_app(cfg)) as c:
         ME = {"X-Forwarded-Email": "scorer@example", "X-KB-Console": "1"}
+        person = lambda r: ME | {"X-Forwarded-Email": f"person-{r.get('as', 'a')}@example"}  # noqa: E731
+        last_conv = None
         for r in reqs:
             t0, err, read, ask = time.time(), None, None, {}
+            if r.get("action") == "sign_out":
+                c.post("/console/api/sign-out", headers=person(r))
+                continue
             try:
-                if not args.answer:  # the agent contract: signed read
-                    body, ts = json.dumps({"user": "scorer", "question": r["request"]}).encode(), str(int(time.time()))
-                    resp = c.post("/api/read", content=body, headers={"X-Forwarded-Email": "sp-req@example", "X-KB-Timestamp": ts,
-                                                                      "X-KB-Signature": sign(KEY.encode(), ts, body, "")})
+                if r.get("conv"):  # a conversation turn: always the console, as person a or b; a new conversation on its first turn
+                    resp = c.post("/console/api/ask", json={"question": r["request"], "new": r["conv"] != last_conv}, headers=person(r))
+                    last_conv = r["conv"]
                     resp.raise_for_status()
-                    read = resp.json()
-                resp = c.post("/console/api/ask", json={"question": r["request"]}, headers=ME)  # kinds, related items, the written answer
-                resp.raise_for_status()
-                ask = resp.json()
-                fails = judge(r, spec.get("products", {}), read, ask, args.answer, known)
+                    ask = resp.json()
+                    fails = judge_turn(r, spec.get("products", {}), ask, args.answer, known)
+                else:
+                    if not args.answer:  # the agent contract: signed read
+                        body, ts = json.dumps({"user": "scorer", "question": r["request"]}).encode(), str(int(time.time()))
+                        resp = c.post("/api/read", content=body, headers={"X-Forwarded-Email": "sp-req@example", "X-KB-Timestamp": ts,
+                                                                          "X-KB-Signature": sign(KEY.encode(), ts, body, "")})
+                        resp.raise_for_status()
+                        read = resp.json()
+                    resp = c.post("/console/api/ask", json={"question": r["request"], "new": True}, headers=ME)  # standalone; kinds, related items, the written answer
+                    resp.raise_for_status()
+                    ask = resp.json()
+                    fails = judge(r, spec.get("products", {}), read, ask, args.answer, known)
             except Exception as exc:  # one broken request must not hide the others
                 err, fails = f"{type(exc).__name__}: {str(exc)[:200]}", ["error"]
             ctx = read["context"] if read else ask.get("retrieval", {})
             final = ask.get("final") or {}
             counts = ((read or ask).get("trace") or {}).get("counts")  # the request's own trace: the agent's read, else the console's
-            seen = set(ctx.get("seen", []))  # every page and graph item fetched, before re-ranking
+            seen = set(ctx.get("seen", [])) if read else None  # every page and graph item fetched (the agent read only: the console never lists them)
             results.append({"id": r["id"], "kind": r["kind"], "expect": r["expect"], "request": r["request"], "pass": not fails, "fails": fails,
                             "status": ctx.get("status"), "refusal": ctx.get("refusal_reason") or ctx.get("refusal"), "sources": sorted({s["title"] for s in ctx.get("sources", [])}),
                             "relevance": {s["title"]: s.get("relevance") for s in ctx.get("sources", []) if s.get("relevance") is not None},
@@ -219,8 +250,8 @@ def main(argv=None) -> int:
                             "related": {k: len(v) for k, v in (ask.get("related") or {}).items()}, "error": err, "seconds": round(time.time() - t0, 1),
                             "model_calls": (ask.get("tokens") or {}).get("calls"), "tokens_in": (ask.get("tokens") or {}).get("in"),
                             "trace": counts,
-                            "fetched": bool(seen & set(r["pages"])) if r.get("pages") else None,
-                            "fetched_related": all(any(a.lower() in " ".join(seen).lower() for a in g) for g in r["related"]) if r.get("related") else None})
+                            "fetched": bool(seen & set(r["pages"])) if r.get("pages") and seen is not None else None,
+                            "fetched_related": all(any(a.lower() in " ".join(seen).lower() for a in g) for g in r["related"]) if r.get("related") and seen is not None else None})
     total = len(results)
     passed = sum(r["pass"] for r in results)
     by_kind = {k: [sum(r["pass"] for r in results if r["kind"] == k), sum(r["kind"] == k for r in results)] for k in sorted({r["kind"] for r in results})}
@@ -243,13 +274,14 @@ def main(argv=None) -> int:
         print(f"{r['id']} {'PASS' if r['pass'] else 'FAIL'} [{r['kind']:<12}] {r['request'][:58]:<58} {','.join(r['fails']) or '-'}"
               + (f"  <- {r['sources'][:2]}" if r["fails"] and r["sources"] else ""))
     print(f"\nresults: {args.out}\n{summary['mode']}: {passed}/{total} passed ({summary['pass_rate']:.0%}); wrong_product={summary['wrong_product']}")
-    print(f"fetch_recall (expected page among pages fetched, before re-ranking): {sum(recall)}/{len(recall)}; "
+    print(f"fetch_recall (expected page among pages fetched, before re-ranking; n/a on console-only runs): {sum(recall)}/{len(recall)}; "
           f"related items among graph items fetched: {sum(recall_rel)}/{len(recall_rel)}")
     print("by kind: " + ", ".join(f"{k} {a}/{b}" for k, (a, b) in by_kind.items()))
     print("failure types: " + (", ".join(f"{k} {v}" for k, v in by_fail.items()) or "none"))
     print("per request: " + ", ".join(f"{k} {'n/a' if v is None else v}" for k, v in cost.items())
           + f"; model failures {failures}" + (" (NOT a valid score: the model was not always reached)" if failures else ""))
-    return 1 if summary["wrong_product"] or summary["pass_rate"] < args.min_pass else 0
+    invalid = failures and not args.allow_model_failures  # a run where the model was not always reached is not a score
+    return 1 if summary["wrong_product"] or summary["pass_rate"] < args.min_pass or invalid else 0
 
 
 if __name__ == "__main__":

@@ -82,9 +82,13 @@ def split_claims(answer: str) -> list[str]:
     return [p for p in parts if re.search(r"[A-Za-z]{3}", _CITATION.sub("", p))]
 
 
+_TIME = re.compile(r"(?<![\d:])([01]?\d|2[0-3]):([0-5]\d)(?![\d:])")
+
+
 def extract_anchors(claim: str) -> list[str]:
     body = _CITATION.sub(" ", claim)
-    found: list[str] = []
+    found = [f"{int(h)}:{m}" for h, m in _TIME.findall(body)]  # a clock time is one literal, checked in any of its forms
+    body = _TIME.sub(" ", body)
     for pattern in _ANCHOR_PATTERNS:
         for m in pattern.finditer(body):
             token = (m.group(1) if m.groups() else m.group()).strip()
@@ -135,6 +139,9 @@ def _stated(anchor: str, normalized: str) -> bool:
     """Is the literal in the (normalized) source text? A number must match as a whole number:
     a made-up "4" is not stated by a passage that says "45" or "240"."""
     a = _normalize(anchor)
+    if t := _TIME.fullmatch(a):  # 7:00 = 07:00 = time(7, 0): the same time written as text or as code
+        h, m = int(t[1]), int(t[2])
+        return bool(re.search(rf"(?<![\d:])0?{h}:{m:02d}(?![\d:])|\btime\(\s*0?{h}\s*,\s*0?{m}\s*[,)]", normalized))
     if re.fullmatch(r"\d+(?:\.\d+)?", a):
         return re.search(rf"(?<![\d.]){re.escape(a)}(?!\d|\.\d)", normalized) is not None
     return a in normalized

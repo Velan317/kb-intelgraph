@@ -3,6 +3,8 @@ being down or unset never changes what the search alone would return."""
 import asyncio
 from pathlib import Path
 
+import pytest
+
 from kb import intelgraph_fetch
 from kb.intelgraph_fetch import graph_first
 
@@ -114,7 +116,8 @@ def test_wide_reads_run_in_a_bounded_pool_in_order_and_are_counted(monkeypatch):
 
     async def run():
         t = trace.start("t")
-        out = await intelgraph_fetch.read_pages(slow_ids, [str(i) for i in range(10)], TOK)
+        out, failed = await intelgraph_fetch.read_pages(slow_ids, [str(i) for i in range(10)], TOK)
+        assert failed == 0
         return out, t
     out, t = asyncio.run(run())
     assert [p["id"] for p in out] == [str(i) for i in range(10) if i != 2] and len(batches) == 4 and peak[0] == 4
@@ -126,3 +129,33 @@ def test_the_matched_section_is_passed_through_with_its_page():
         return {"pages": [{"page_id": "1", "section": {"text": "Passwords", "anchor": "passwords"}}, {"page_id": "3"}], "code": []}
     out = asyncio.run(graph_first(locate, by_ids, search)("q", 3, TOK))
     assert out["pages"][0]["section"] == {"text": "Passwords", "anchor": "passwords"} and "section" not in out["pages"][1]
+
+
+def test_one_failed_batch_keeps_the_other_pages_and_a_sign_in_failure_stops_the_rest(monkeypatch):
+    from kb import trace
+    monkeypatch.setattr(intelgraph_fetch, "READ_POOL", 4)
+
+    class SignInRequired(RuntimeError):
+        pass
+
+    def reader(error):
+        async def by_ids_(ids, tok):
+            if "1" in ids:
+                raise error
+            await asyncio.sleep(0.05)
+            return [page(i) for i in ids]
+        return by_ids_
+
+    async def run():
+        t = trace.start("t")
+        pages, failed = await intelgraph_fetch.read_pages(reader(RuntimeError("429")), [str(i) for i in range(1, 9)], TOK)
+        return pages, failed, t
+    pages, failed, t = asyncio.run(run())
+    assert [p["id"] for p in pages] == ["3", "4", "5", "6", "7", "8"] and failed == 1 and t["counts"]["live_failures"] == 1
+
+    async def locate(q):
+        return {"pages": [{"page_id": "1"}, {"page_id": "3"}], "code": []}
+    out = asyncio.run(graph_first(locate, reader(RuntimeError("429")), search)("q", 3, TOK))
+    assert [p["id"] for p in out["pages"]][:1] == ["3"] and out["live"]["notes"]["read"].startswith("partial")
+    with pytest.raises(SignInRequired):
+        asyncio.run(intelgraph_fetch.read_pages(reader(SignInRequired()), [str(i) for i in range(1, 9)], TOK))

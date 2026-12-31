@@ -50,16 +50,18 @@ def lines(out: str) -> list[dict]:
 def test_one_id_ties_response_log_line_and_audit_and_no_text_is_logged(c, capsys):
     r = read(c, rid="support-ticket-42")
     d = r.json()
-    assert r.status_code == 200 and d["request_id"] == r.headers["x-request-id"] == "support-ticket-42"
+    rid = d["request_id"]  # always our own id; the caller's is logged beside it, never used as ours (two callers could share it)
+    assert r.status_code == 200 and rid == r.headers["x-request-id"] != "support-ticket-42" and len(rid) == 32
     assert {s["stage"] for s in d["trace"]["stages"]} >= {"access", "read"} and d["trace"]["ms"] >= 0
     out = capsys.readouterr().out
     [line] = lines(out)
-    assert line["request_id"] == "support-ticket-42" and line["outcome"] == "answered" and line["agent"] == "test-agent"
+    assert line["request_id"] == rid and line["client_request_id"] == "support-ticket-42" and line["outcome"] == "answered" and line["agent"] == "test-agent"
     assert line["sources"] == 1 and len(line["user_hash"]) == 16
     for secret in ("zanzibar", "quokka", "marmalade", "Marmalade Quokka Runbook", "04:10", "https://x/wiki", "tok-sekrit", "u1"):
         assert secret not in json.dumps(line), secret
     audit = [json.loads(x)["event"] for f in c.data.glob("audit-*.jsonl") for x in f.read_text().splitlines()]
-    assert any(e.get("request") == "support-ticket-42" and e.get("event") == "kb_layer_read" for e in audit)
+    assert any(e.get("request") == rid and e.get("event") == "kb_layer_read" for e in audit)
+    assert read(c, rid="support-ticket-42").json()["request_id"] != rid  # the same caller id twice: two ids
 
 
 def test_an_unsafe_caller_id_is_replaced(c, capsys):

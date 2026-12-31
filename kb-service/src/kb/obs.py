@@ -14,8 +14,8 @@ import time
 
 from kb import trace
 
-ID = re.compile(r"[A-Za-z0-9._:-]{1,64}")  # a caller's X-Request-Id is kept only when it is a short plain token
-COUNTS = ("model_calls", "model_failures", "live_calls", "pages_read")  # trace.count names that feed the counters
+ID = re.compile(r"[A-Za-z0-9._:-]{1,64}")  # a caller's X-Request-Id is logged (client_request_id) only when it is a short plain token
+COUNTS = ("model_calls", "model_failures", "live_calls", "live_failures", "pages_read")  # trace.count names that feed the counters
 BUCKETS = (0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 120)  # seconds, request latency
 META = ("agent", "user_hash", "caller", "sources", "reason")  # what a handler may add to its log line (obs.note)
 _lock = threading.Lock()
@@ -32,7 +32,12 @@ reset()
 
 
 def begin(header: str | None) -> dict:
-    return trace.start(header if header and ID.fullmatch(header) else None)
+    """Always our own id (unique: two callers can never share one); a caller's X-Request-Id, when it is a short plain token,
+    is kept beside it as client_request_id so the caller can find its request."""
+    t = trace.start()
+    if header and ID.fullmatch(header):
+        t["client_id"] = header
+    return t
 
 
 def note(**kw) -> None:
@@ -47,10 +52,13 @@ def summary(t: dict | None = None) -> dict:
     return {"ms": round((time.monotonic() - t["t0"]) * 1000), "stages": list(t["stages"]), "counts": dict(t["counts"])}
 
 
-def outcome_of(ctx, label: str | None = None, final: str | None = None, clarify: bool = False) -> str:
-    """answered | question_back | not_found | refused. label: the console's outcome; final: the guarded answer's status."""
+def outcome_of(ctx, label: str | None = None, final: str | None = None, clarify: bool = False, no_answer: bool = False) -> str:
+    """answered | question_back | not_found | refused | no_answer. label: the console's outcome; final: the guarded answer's
+    status; no_answer: evidence was found but no answer could be written (no model connected, or the model call failed)."""
     if clarify or label == "needs_clarification":
         return "question_back"
+    if no_answer:
+        return "no_answer"
     if final in ("answered", "partial") or label in ("existing_work_found", "located"):
         return "answered"
     if label == "nothing_found":
@@ -60,12 +68,26 @@ def outcome_of(ctx, label: str | None = None, final: str | None = None, clarify:
     return "not_found" if final == "refused" or not ctx.sources else "answered"
 
 
+REASONS = (("the request names", "unknown_name"), ("no page read is about", "off_subject"), ("evidence gate", "evidence_gate"),
+           ("the security scans withheld", "scans_withheld"), ("the request asks about", "setting_absent"),
+           ("the evidence comes from more than one product", "mixed_products"), ("no fetched page title", "no_title_match"),
+           ("no cleared", "no_content"), ("model: sources do not", "model_no_answer"), ("the sources did not cover", "off_subject"),
+           ("no claim survived", "no_claim_verified"), ("retry bar", "retry_bar"))
+
+
+def reason_code(reason: str | None) -> str | None:
+    """A refusal sentence -> a fixed code for the audit log and the log line. The sentence can quote the person's words or
+    a subject they typed ("the request names WhatsApp"): it is shown to the person only, never written down."""
+    return None if not reason else next((code for lead, code in REASONS if reason.startswith(lead)), "other")
+
+
 def finish(t: dict, route: str, status: int) -> dict:
     """Write the request's log line and count it."""
     meta = t.get("meta", {})
     out = meta.get("outcome") or ("refused" if status in (401, 403, 429) else "error" if status >= 400 else "answered")
     s = summary(t)
-    line = {"event": "kb_request", "request_id": t["id"], "route": route, "status": status, "outcome": out,
+    line = {"event": "kb_request", "request_id": t["id"], **({"client_request_id": t["client_id"]} if t.get("client_id") else {}),
+            "route": route, "status": status, "outcome": out,
             **{k: meta[k] for k in META if k in meta}, **s}
     sys.stdout.write(json.dumps(line, separators=(",", ":")) + "\n")
     sys.stdout.flush()

@@ -97,6 +97,20 @@ def names(store, allow, terms: tuple[str, ...]) -> bool:
             for h in store.search(" ".join(terms), limit=60, label_weight=4.0))
 
 
+def repos(store, allow) -> list[str]:
+    """Names of the repositories this person's rule shows."""
+    from intelgraph import query
+    with visible(allow):
+        return [n["label"] for n in store.nodes(kind="repo") if query.allowed(n)]
+
+
+def spaces(store, allow) -> list[tuple[str, str]]:
+    """(key, name) of the documentation spaces this person's rule shows."""
+    from intelgraph import query
+    with visible(allow):
+        return [(n["attrs"].get("key", ""), n["label"]) for n in store.nodes(kind="space") if query.allowed(n)]
+
+
 def about(terms: tuple[str, ...], item: dict) -> bool:
     """Is this located code, change or ticket about the subject? The evidence's own rule (question.on_subject) over what
     identifies the item: its label, repository, file path, ticket key, and the reasons it was found (they name the code or

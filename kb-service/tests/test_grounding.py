@@ -163,3 +163,12 @@ def test_judge_rejection_gets_one_retry_with_the_closest_uncited_passage(monkeyp
     calls.clear()
     c = grounding.check_claim("The retry wait was capped under ticket KAN-181 [S1].", {"S1": src["S1"], "S2": "KAN-181 is about quiet hours."})
     assert not c.supported and c.citations == ["S1"] and len(calls) == 2  # still rejected: removed as before
+
+
+def test_a_clock_time_is_stated_in_any_of_its_forms_and_nothing_else_loosens():
+    from kb.grounding import _normalize, _stated, extract_anchors
+    assert extract_anchors("Quiet hours end at 7:00 [S1].") == ["7:00"]
+    for src in ("QUIET_END = time(7, 0)", "quiet hours end at 07:00", "ends 7:00"):
+        assert _stated("7:00", _normalize(src))
+    assert not _stated("7:00", _normalize("time(17, 0)")) and not _stated("7:30", _normalize("time(7, 0)"))
+    assert not _stated("4", _normalize("45 seconds"))  # whole numbers still whole

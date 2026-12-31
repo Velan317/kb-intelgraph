@@ -65,6 +65,9 @@ FEEDBACK_COLS = ("src", "dst", "rel", "verdict", "by", "at", "note", "conf", "me
 
 CONTENT_LABELS = ("review", "message", "rationale")  # kinds whose label is cut from the body (or a code comment), not a name
 HEADINGS, HEADING_CHARS = 60, 120  # a page's own section headings are map data, within these caps
+# Headings written before this rule could hold "#" comment lines from code blocks; a graph without the mark cannot vouch for them.
+HEADINGS_RULE = "2"
+HAS_HEADINGS = "SELECT 1 FROM nodes WHERE attrs LIKE '%\"headings\"%' LIMIT 1"
 
 
 def map_headings(hs) -> list[dict]:
@@ -121,7 +124,13 @@ class Store:
         self.db.execute("PRAGMA st.journal_mode=WAL")
         self.db.executescript(STATE_SCHEMA)
         self._migrate_feedback()
+        if not self._headings_vouched() and not self.db.execute(HAS_HEADINGS).fetchone():
+            self.set_meta("headings_rule", HEADINGS_RULE)  # nothing written under an older rule
         self.db.commit()
+
+    def _headings_vouched(self) -> bool:
+        row = self.db.execute("SELECT value FROM meta WHERE key='headings_rule'").fetchone()
+        return bool(row) and row[0] == HEADINGS_RULE
 
     def _migrate_fts(self) -> None:
         """Rebuild the text index once for graphs built before stemming ("retries" now finds "retry")
@@ -178,8 +187,11 @@ class Store:
         self.db.execute("INSERT INTO nodes_fts (rowid, id, label, text) VALUES (?,?,?,?)", (cur.lastrowid, id, label, text))
 
     def stores_content(self) -> bool:
-        """True when the graph holds more than the map: a body, a label cut from a body, headings over the caps, or body-passage vectors."""
+        """True when the graph holds more than the map: a body, a label cut from a body, headings over the caps or written
+        before the current heading rule, or body-passage vectors."""
         if self.db.execute("SELECT 1 FROM vectors WHERE id LIKE '%#%' LIMIT 1").fetchone():
+            return True
+        if not self.content and not self._headings_vouched() and self.db.execute(HAS_HEADINGS).fetchone():
             return True
         rows = self.db.execute(f"SELECT kind, label, text, attrs FROM nodes WHERE (text <> '' AND text <> label) "
                                f"OR kind IN ({','.join('?' * len(CONTENT_LABELS))}) OR attrs LIKE '%\"headings\"%'", CONTENT_LABELS)
@@ -190,12 +202,15 @@ class Store:
         """Rewrite a graph built before map-only to its map form, in place: node text and labels, body-passage vectors, evidence
         cut from bodies, cards, the state file's copies of labels; then purge the old words from the text index and free pages.
         Returns the number of nodes rewritten."""
-        changed = 0
+        changed, old_rule = 0, not self._headings_vouched()
         for r in self.db.execute("SELECT rowid AS rid, * FROM nodes").fetchall():
             attrs = json.loads(r["attrs"])
+            drop = old_rule and bool(attrs.get("headings"))  # a code comment cannot be told from a heading now; a build re-reads them
+            fix = drop or _headings_off(attrs)
+            if fix:
+                attrs["headings"] = [] if drop else map_headings(attrs["headings"])
             label, text = map_form(r["kind"], r["label"], r["text"], attrs)
-            if _headings_off(attrs):
-                attrs["headings"] = map_headings(attrs["headings"])
+            if fix:
                 self.db.execute("UPDATE nodes SET attrs=? WHERE rowid=?", (json.dumps(attrs, default=str), r["rid"]))
                 self.db.execute(r"DELETE FROM vectors WHERE id LIKE ? ESCAPE '\'", (_like(r["id"] + "@h"),))
                 changed += (label, text) == (r["label"], r["text"])
@@ -210,6 +225,8 @@ class Store:
                 self.db.execute("UPDATE st.changes SET label=? WHERE a=?", (label[:200], r["id"]))
             changed += 1
         self.db.execute("DELETE FROM vectors WHERE id LIKE '%#%'")
+        if not self.content:
+            self.set_meta("headings_rule", HEADINGS_RULE)
         self.db.execute("UPDATE edges SET evidence='' WHERE src LIKE 'review:%' OR src LIKE 'msg:%'")
         self.db.execute("DELETE FROM cards")  # the build renders them again from the map
         self.db.execute("INSERT INTO nodes_fts(nodes_fts) VALUES ('optimize')")

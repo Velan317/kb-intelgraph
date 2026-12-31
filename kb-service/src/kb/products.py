@@ -18,12 +18,31 @@ def space(page: dict) -> str:
     return page.get("space_name") or page.get("space") or ""
 
 
+def title_name(page: dict) -> str:
+    """The product name a page's title gives, when its space key is a short form of it: "Pactline: Contract Templates" in
+    space PACT names "Pactline". The part before ": ", whose first word starts with the key; else ""."""
+    head, key = page.get("title", "").partition(": ")[0], page.get("space", "").lower()
+    return head if ": " in page.get("title", "") and len(key) >= 3 and head.lower().startswith(key) and len(head.split()) <= 4 else ""
+
+
+def key_names(key: str, name: str) -> bool:
+    """Does a space key name its product in a request? Only when it is the product's name or a short form of it (ORBIT for
+    "Orbit Notify", PACT for "Pactline", or no other name): a key that is a code beside an unrelated name (API for
+    "Developer Portal", OPS, DOCS) is an ordinary word in a request ("the api rate limit"), not the product.
+    ponytail: a product whose own name starts with a common word (DEV for "Development Hub") still matches that word."""
+    return bool(key) and (not name or name.lower() == key.lower() or name.split()[0].lower().startswith(key.lower()))
+
+
+def names_space(question: str, key: str, name: str, title: str = "") -> bool:
+    """The request names this space: by its name, its key (key_names), or the product name its titles give."""
+    return any(t and on_subject(_terms(t), question) for t in {name, key if key_names(key, name) else "", title})
+
+
 def named(question: str, pages: list[dict]) -> set[str]:
-    """The spaces among these pages that the request names, by name or key ("orbit" names space ORBIT)."""
+    """The spaces among these pages that the request names (names_space)."""
     out = set()
     for p in pages:
-        if (s := space(p)) and s not in out and any(
-                t and on_subject(_terms(t), question) for t in {s, p.get("space", "")}):
+        if (s := space(p)) and s not in out and names_space(question, p.get("space", ""), p.get("space_name") or "", title_name(p)):
             out.add(s)
     return out
 
@@ -33,9 +52,7 @@ def keep_named(pool: list[dict], spaces: set[str]) -> list[dict]:
     return [p for p in pool if not space(p) or space(p) in spaces] if spaces else pool
 
 
-def mixed(sources, pages: list[dict]) -> list[str]:
-    """Rule `mixed`: the distinct spaces of the gate-passing passages, when there are two or more; else []."""
-    by_title = {p["title"]: space(p) for p in pages}
-    found = list(dict.fromkeys(by_title.get(s.title, "") for s in sources if (s.relevance or 0) >= EVIDENCE_GATE))
-    found = [s for s in found if s]
+def mixed(sources) -> list[str]:
+    """Rule `mixed`: the distinct spaces of the gate-passing passages (each source's own space), when there are two or more."""
+    found = [s for s in dict.fromkeys(s.space for s in sources if (s.relevance or 0) >= EVIDENCE_GATE) if s]
     return found if len(found) > 1 else []

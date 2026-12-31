@@ -30,7 +30,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from mcp.shared.auth import AuthorizationCodeResult
 
-from kb import agentic, generation, obs, request_kinds as rk, trace
+from kb import agentic, conversation, generation, obs, products, request_kinds as rk, trace
 from kb.confluence_connector import SIGN_IN, narrow_scope
 from kb.question import fields_problem, on_subject
 from kb.settings_store import clean_token
@@ -41,8 +41,10 @@ log = logging.getLogger("kb.console")
 TTL = 600  # seconds a started sign-in stays valid
 OPEN_ANSWERS = 1000  # answers that can still receive feedback (the oldest are forgotten first)
 ANSWER_ID = re.compile(r"[0-9a-f]{16}")
+PROGRESS_ID = re.compile(r"[0-9a-f]{16,32}")  # the page's own random id for polling one request's progress
 COMMENT_MAX = 500
 FEEDBACK_BODY_MAX = 4096  # bytes: a verdict, an id and 500 characters never need more
+ASK_BODY_MAX = 65536  # bytes: a 2,000-character question and its flags never need more
 PAGE = Path(__file__).with_name("console.html")
 DONE = ('<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">'
         '<title>Confluence sign-in</title><body style="font:16px system-ui;max-width:32em;margin:15vh auto;padding:0 1em">'
@@ -65,6 +67,8 @@ def register_console(app: FastAPI, cfg, layer, audit, cert, handle) -> None:
     # on answers already shown), and the oldest are dropped past OPEN_ANSWERS; Lakebase if feedback must outlive a restart
     answers: OrderedDict[str, dict] = OrderedDict()
     running: set[asyncio.Task] = set()  # reads that wait for a sign-in: kept so they are not collected mid-wait
+    talks = conversation.Conversations()  # per person, in memory only (kb.conversation)
+    under_way: dict[tuple[str, str], dict] = {}  # (caller, progress id) -> the request's trace while it runs: stage names and counts only
 
     def posted(request: Request) -> str:
         if request.headers.get("x-kb-console") != "1":  # forces a CORS preflight this app never answers
@@ -154,16 +158,50 @@ def register_console(app: FastAPI, cfg, layer, audit, cert, handle) -> None:
     @app.post("/console/api/ask")
     async def ask(request: Request):
         who = posted(request)
+        from kb.service import capped_body
+        raw = await capped_body(request, ASK_BODY_MAX)
         try:
-            req = await request.json()
+            req = json.loads(raw)
             assert isinstance(req, dict)
         except (ValueError, AssertionError):
             raise HTTPException(400, "send {question, agentic}")
         if problem := fields_problem(req, 2000, words=True):
             raise HTTPException(400, problem)
+        if not isinstance(req.get("new", False), bool) or not (req.get("progress") is None or PROGRESS_ID.fullmatch(str(req["progress"]))):
+            raise HTTPException(400, "new must be true or false, progress a 16-32 character hex id")
         question, previous, agentic_on = req["question"].strip(), req.get("previous"), req.get("agentic", False)
+        caller = hashlib.sha256(who.encode()).hexdigest()[:16]
+        if req.get("new"):
+            talks.clear(caller)
+        if said := conversation.small_talk(question):  # a greeting or "what can you do": no read, no model call
+            return quick(caller, "chat", {"kind": "chat", "text": said, "sources": []})
+        key = (caller, req["progress"]) if req.get("progress") else None
+        if key:
+            under_way[key] = trace.current()
+        try:
+            return await answer(request, who, caller, question, previous, agentic_on)
+        finally:
+            under_way.pop(key, None)
+
+    def quick(caller: str, outcome: str, reply: dict, clarify: dict | None = None) -> dict:
+        """A reply given without any read (small talk, or our question asked again): the full response shape, nothing read."""
+        obs.note(caller=caller, outcome="question_back" if clarify else outcome)
+        return {"kind": "vague" if clarify else "chat", "outcome": outcome, "reply": reply, "final": None, "clarify": clarify,
+                "retrieval": {"status": "refused", "refusal": None, "sources": []}, "related": {}, "graph_pages": [], "withheld": [],
+                "answer_id": None, "ms": {"retrieve": 0, "answer": 0}, "tokens": {"in": 0, "out": 0, "calls": 0}, "draft": "", "note": None,
+                "conversation": {"turn": len(talks.turns(caller)), "followup": False, "resolved": False},
+                "request_id": trace.current()["id"], "trace": obs.summary()}
+
+    @app.get("/console/api/progress/{pid}")
+    def progress(pid: str, request: Request):
+        """The stage a running request of this person is in, and how many pages it has read: names and numbers only."""
+        who = identity(request)
+        t = under_way.get((hashlib.sha256(who.encode()).hexdigest()[:16], pid)) if PROGRESS_ID.fullmatch(pid) else None
+        return {"stage": t.get("now"), "pages_read": t["counts"].get("pages_read", 0)} if t else {"stage": None}
+
+    async def answer(request: Request, who: str, caller: str, question: str, previous: str | None, agentic_on: bool) -> dict:
         from kb.zerotrust.gateway import AccessDenied
-        caller, answer_id = hashlib.sha256(who.encode()).hexdigest()[:16], secrets.token_hex(8)
+        answer_id = secrets.token_hex(8)
         obs.note(caller=caller)
         audit.append({"event": "kb_console_ask", "decision": "allow", "caller": caller, "chars": len(question), "answer": answer_id})
         uri, c = redirect_uri(request), cert()
@@ -172,12 +210,24 @@ def register_console(app: FastAPI, cfg, layer, audit, cert, handle) -> None:
         url_fut = asyncio.get_running_loop().create_future()
         with trace.stage("access"):
             rule = await app.state.graph_allow_for(who)  # this person's own rule, for the read below and the lists after it
+        turns = talks.turns(caller) if previous is None else []  # an explicit "previous" (API callers) replaces the conversation
+        spaces = await asyncio.to_thread(lambda: rk.spaces(handle.get(), rule(handle.get()))) if turns and (cfg.data / "graph.db").exists() else []
+
+        def other(q: str, carried: list[str]) -> bool:  # the request names a product (space) the conversation was not about
+            return any(products.names_space(q, k, label) and not {k, label} & set(carried) for k, label in spaces)
+        said = conversation.resolve(question, turns, other)
+        if again := said.get("ask_again"):  # the reply fits more than one choice: ask again with just those, nothing read
+            talks.add(caller, {**turns[-1], "clarify": again})
+            return quick(caller, "needs_clarification", {"kind": "question", "text": again["question"], "sources": []}, again)
+        if previous is not None:
+            said["previous"] = previous
+        question, previous = said["question"], said["previous"]
 
         async def read():
             with trace.stage("read"):
                 if agentic_on and os.environ.get("KB_LLM"):
                     return await agentic.read(layer, c, who, question, previous=previous)
-                ctx = await layer.read(c, who, question, previous=previous)
+                ctx = await layer.read(c, who, question, previous=previous, carry=said["carry"])
             return ctx, [{"query": question, "status": ctx.status, "reason": ctx.refusal_reason}]
         marker, ruled = SIGN_IN.set(hooks(who, uri, url_fut)), RULE.set(rule)
         try:
@@ -207,8 +257,12 @@ def register_console(app: FastAPI, cfg, layer, audit, cert, handle) -> None:
             allow = rule(store) if store else None  # this person's rule
             seen = rk.gather(store, allow, question, ctx.kind, ctx.topic, subject, ctx.live.get("seeds")) if store else view
             return seen, rk.clarify(store, allow, ctx, seen["related"])  # a vague request that reads fine as asked, about one subject, is answered
-        with trace.stage("related"):
-            view, clarify = await asyncio.to_thread(look)
+        clarify = None
+        try:
+            with trace.stage("related"):
+                view, clarify = await asyncio.to_thread(look)
+        except Exception as exc:  # the lists are a courtesy (as on /api/read): the finished read stands
+            log.warning("related lists unavailable: %s", type(exc).__name__)
         live = set(ctx.seen) | {w["title"] for w in ctx.withheld}  # titles the live fetch under this person's token returned
         view["graph_pages"] = [p for p in view["graph_pages"] if p["title"] in live]  # a map title alone may name a restricted page
         if ctx.subject_terms:  # "picked" means used: a page of another product was set aside as evidence, so it is not listed as picked
@@ -223,9 +277,10 @@ def register_console(app: FastAPI, cfg, layer, audit, cert, handle) -> None:
             note = "No answer model is connected on this deployment, so no answer was written. The evidence found is shown."
         else:
             try:
-                with trace.stage("answer_and_check"):
-                    if ctx.status == "ok":
-                        draft = await asyncio.to_thread(generation.generate_answer, question, [(s.label, s.title, s.text) for s in ctx.sources])
+                if ctx.status == "ok":  # a follow-up is answered knowing what it follows (no extra model call); stage "answer" is generation's
+                    asked = f"{question}\n(This follows the earlier question: {' / '.join(previous.splitlines())})" if previous else question
+                    draft = await asyncio.to_thread(generation.generate_answer, asked, [(s.label, s.title, s.text) for s in ctx.sources])
+                with trace.stage("check"):
                     g = await asyncio.to_thread(layer.guard, c, draft, ctx)
                 final = {"status": g.status, "answer": g.answer, "refusal": g.refusal_reason,
                          "removed": [{"text": k.text, "why": k.reasons} for k in g.claims if not k.supported],
@@ -245,7 +300,10 @@ def register_console(app: FastAPI, cfg, layer, audit, cert, handle) -> None:
         if clarify:
             shape["clarify"] = clarify
         shape["outcome"] = rk.outcome(ctx.kind, final and final["status"], view["related"], clarify)
-        obs.note(outcome=obs.outcome_of(ctx, shape["outcome"], final and final["status"], bool(clarify)), sources=len(ctx.sources))
+        cited = [s for s in ctx.sources if final and f"[{s.label}]" in (final["answer"] or "")] or (ctx.sources if ctx.status == "ok" else [])
+        n = talks.add(caller, conversation.turn(said, cited, clarify))
+        obs.note(outcome=obs.outcome_of(ctx, shape["outcome"], final and final["status"], bool(clarify), no_answer=note is not None),
+                 sources=len(ctx.sources))
         return {**shape, "kind": ctx.kind, "subject": subject, "topic": ctx.topic,
                 "answer_id": answer_id, "graph_pages": view["graph_pages"], "related": view["related"], "withheld": [{"title": w["title"], "verdict": w["verdict"]} for w in ctx.withheld],
                 "set_aside": ctx.set_aside, "trust_note": ctx.trust_note,
@@ -256,7 +314,14 @@ def register_console(app: FastAPI, cfg, layer, audit, cert, handle) -> None:
                 "ms": {"retrieve": round((t1 - t0) * 1000), "answer": round((t2 - t1) * 1000)},
                 "tokens": {"in": used["prompt"], "out": used["out"], "calls": used["calls"]},
                 "model": os.environ.get("KB_LLM", "").split(":", 1)[-1] or None,
+                "reply": conversation.reply(ctx, final, clarify, shape["outcome"], note),
+                "conversation": {"turn": n, "followup": said["followup"], "resolved": said["resolved"], "subject": subject},
                 "request_id": trace.current()["id"], "trace": obs.summary()}
+
+    @app.post("/console/api/conversation/new")
+    async def new_conversation(request: Request):
+        talks.clear(hashlib.sha256(posted(request).encode()).hexdigest()[:16])
+        return {"ok": True}
 
     @app.post("/console/api/feedback")
     async def feedback(request: Request):
@@ -316,6 +381,7 @@ def register_console(app: FastAPI, cfg, layer, audit, cert, handle) -> None:
     async def sign_out(request: Request):
         who = posted(request)
         layer._token_file(who).unlink(missing_ok=True)
+        talks.clear(hashlib.sha256(who.encode()).hexdigest()[:16])  # signing out ends the conversation
         for k in [k for k, p in pending.items() if p.user == who]:
             pending.pop(k).fut.cancel()
         forget(who)

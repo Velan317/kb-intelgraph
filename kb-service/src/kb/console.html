@@ -39,6 +39,8 @@
   .err { color: var(--bad); }
   #howcard { margin-top: 8px; font-size: 13px; } #howcard summary { cursor: pointer; }
   .note { background: var(--warnbg); color: var(--warn); border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; }
+  .turn { margin: 0 0 14px; } .turn .you { color: var(--muted); font-size: 14px; margin-bottom: 4px; } .turn .said { font-size: 16px; }
+  .srcs { margin: 8px 0 0; padding-left: 20px; font-size: 13px; color: var(--muted); }
   @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } main { padding: 16px; } }
 </style>
 </head>
@@ -55,10 +57,12 @@
 <main>
   <div id="demo" class="note" hidden>Sample data: the bundled ORBIT pages, not live Confluence. No sign-in is needed.</div>
   <div id="shared" class="note" hidden>Shared key in use (dev test): answers are read with one shared Confluence account, not your own sign-in, so they can come from pages you may not open. Not for real use.</div>
+  <section class="card" id="thread" hidden aria-live="polite"></section>
   <section class="card">
     <textarea id="q" placeholder="Ask a question about the project documentation…"></textarea>
     <div class="row">
       <button class="btn" id="go">Ask</button>
+      <button class="link" id="newconv" hidden>New conversation</button>
       <label class="hint"><input type="checkbox" id="agentic"> Retry search on thin evidence</label>
       <span class="hint">Ctrl/⌘ + Enter to ask</span>
       <span class="hint" id="status"></span>
@@ -83,7 +87,7 @@
       <div id="note" class="note" hidden></div>
       <div id="trustnote" class="note" hidden></div>
       <span class="pill" id="pill"></span>
-      <p id="final"></p>
+      <div id="final" class="said"></div>
       <div class="muted" id="reason"></div>
       <div class="row" id="fb" hidden>
         <span class="hint">Was this right?</span>
@@ -130,18 +134,47 @@ async function problem(r) {
   return typeof d.detail === "string" && d.detail ? d.detail : PLAIN[r.status] || `Something went wrong (${r.status}); try again.`;
 }
 let retry = false;  // set when a sign-in is pending: asking again once on return
+// What the request is doing, from its trace (stage names and counts only): the answer itself is shown only once it is checked.
+const STAGE = {access: "Checking your access", graph_lookup: "Looking in the map", live_search: "Searching live", read: "Reading",
+  live_read: "Reading pages", scan: "Checking the pages read", rank: "Ranking passages", rerank: "Ranking passages", llm_rerank: "Ranking passages",
+  escalate: "Nothing yet: taking a second look", answer: "Writing the answer", check: "Checking every citation", related: "Gathering related code and tickets"};
+const turns = [];  // this page's conversation, as shown (the server keeps its own, per person, in memory)
 async function ask() {
+  if ($("go").disabled) return;  // one request at a time, whatever starts it (button, Ctrl/Cmd+Enter, a choice)
   retry = false;
   const q = $("q").value.trim();
+  if (!q) { $("status").className = "hint err"; $("status").textContent = "Type a question first."; return; }
+  const pid = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, "0")).join("");
   $("go").disabled = true; $("status").className = "hint"; $("status").textContent = "Working…"; $("signin").hidden = true;
+  const poll = setInterval(async () => {
+    const p = await fetch("/console/api/progress/" + pid).then(r => r.json()).catch(() => ({}));
+    if (p.stage) $("status").textContent = (p.stage === "live_read" && p.pages_read ? `Read ${p.pages_read} pages` : STAGE[p.stage] || "Working") + "…";
+  }, 700);
   try {
-    const r = await fetch("/console/api/ask", {method: "POST", headers: H, body: JSON.stringify({question: q, agentic: $("agentic").checked})});
+    const r = await fetch("/console/api/ask", {method: "POST", headers: H, body: JSON.stringify({question: q, agentic: $("agentic").checked, progress: pid})});
     if (!r.ok) throw new Error(await problem(r));
     const d = await r.json();
     if (d.sign_in) { $("signin-link").href = d.sign_in; $("signin").hidden = false; retry = true; $("out").hidden = true; $("status").textContent = ""; }
-    else { show(d); $("status").textContent = ""; }
+    else { turns.push({q, d}); showThread(); show(d); $("status").textContent = ""; $("q").value = ""; }
   } catch (e) { $("status").className = "hint err"; $("status").textContent = e instanceof TypeError ? "Could not reach the server; check the connection and try again." : e.message; }
-  finally { $("go").disabled = false; }
+  finally { clearInterval(poll); $("go").disabled = false; }
+}
+// The reply as an assistant gives it: prose, numbered citations linking to the page (or its section), the cited pages listed.
+const srcUrl = s => { const sec = s.section || {}; const u = sec.url || (s.url && sec.anchor ? s.url.split("#")[0] + "#" + encodeURIComponent(sec.anchor) : s.url) || "";
+  return String(u).startsWith("https:") ? u : ""; };
+function replyHtml(rep) {
+  if (!rep) return "";
+  const by = Object.fromEntries((rep.sources || []).map(s => [s.n, s]));
+  const cite = n => { const u = by[n] && srcUrl(by[n]);  // only the server's cite segments link: "[2]" in the text stays text
+    return u ? `<a class="cite" href="${esc(u)}" target="_blank" rel="noopener">[${n}]</a>` : `<span class="cite">[${n}]</span>`; };
+  const text = (rep.parts || [{text: rep.text}]).map(p => p.cite ? cite(p.cite) : esc(p.text)).join("");
+  const list = (rep.sources || []).map(s => `<li>${srcUrl(s) ? `<a href="${esc(srcUrl(s))}" target="_blank" rel="noopener">${esc(s.title)}</a>` : esc(s.title)}${s.section && s.section.text ? ` <span class="muted">§ ${esc(s.section.text)}</span>` : ""}</li>`).join("");
+  return `<div>${text}</div>` + [rep.missing, rep.read_note].filter(Boolean).map(m => `<div class="muted">${esc(m)}</div>`).join("") + (list ? `<ol class="srcs">${list}</ol>` : "");
+}
+function showThread() {  // earlier turns of this conversation; the latest is shown in full below
+  const box = $("thread"), old = turns.slice(0, -1).slice(-8);
+  box.hidden = !old.length; $("newconv").hidden = !turns.length;
+  box.innerHTML = old.map(t => `<div class="turn"><div class="you">You: ${esc(t.q)}</div><div class="said">${replyHtml(t.d.reply)}</div></div>`).join("");
 }
 
 // Graph data goes in with textContent only; a link is made only for an https: address.
@@ -184,10 +217,9 @@ function showShape(d) {
   if (d.clarify) {
     lead.append(el("h2", d.clarify.question));
     const row = el("div", null, "row"); lead.append(row);
-    const base = $("q").value.replace(/\s*\(subject:[^)]*\)\s*$/i, "");
-    for (const c of d.clarify.choices) {
+    for (const c of d.clarify.choices) {  // the reply is the choice itself: the server continues the request it asked about
       const b = el("button", c.label + " (" + c.detail + ")", "chip");
-      b.onclick = () => { $("q").value = base + " (subject: " + c.subject + ")"; ask(); };
+      b.onclick = () => { $("q").value = c.label; ask(); };
       row.append(b);
     }
     if (!d.clarify.choices.length) plain(lead, "Name it in your question, for example “… in my <name>”.");
@@ -219,9 +251,13 @@ const PILL = {existing_work_found: ["ok", "EXISTING WORK FOUND"], located: ["ok"
 let answerId = null;
 function show(d) {
   $("out").hidden = false;
+  const chat = d.outcome === "chat";  // small talk: the reply only, nothing was read
+  document.querySelectorAll("#out > .grid, #howcard, #foot, #lead, #after").forEach(x => x.hidden = chat);
+  if (chat) { $("final").innerHTML = replyHtml(d.reply); $("pill").hidden = true; $("fb").hidden = true; $("reason").textContent = ""; $("note").hidden = true; $("trustnote").hidden = true; $("dochead").hidden = true; return; }
   answerId = d.answer_id; $("fb").hidden = !answerId; $("fbs").textContent = ""; $("fbc").value = "";
   document.querySelectorAll("#fb .chip").forEach(b => b.disabled = false);
-  $("note").hidden = !d.note; $("note").textContent = d.note || "";
+  const noted = d.note && !(d.reply && d.reply.kind === "note");  // the reply already says it: once only
+  $("note").hidden = !noted; $("note").textContent = noted ? d.note : "";
   const f = d.final, pill = $("pill"), alt = PILL[d.outcome];
   const answered = f && (f.status === "answered" || f.status === "partial");
   showShape(d);
@@ -232,7 +268,7 @@ function show(d) {
     pill.textContent = f.status === "answered" ? "ANSWERED" : f.status === "partial" ? "PARTLY ANSWERED (unsupported sentences removed)" : "REFUSED";
   }
   const lines = d.kind === "doc_question" || answered || !d.doc_line;  // for a development request "no page covers it" is a result, not a failure
-  $("final").innerHTML = f && f.answer ? withCites(f.answer) : lines ? '<span class="muted">No answer shipped.</span>' : "";
+  $("final").innerHTML = d.reply && (lines || answered) ? replyHtml(d.reply) : "";
   $("reason").textContent = !lines ? d.doc_line : f && f.status === "refused" ? "Why: " + (f.refusal || d.retrieval.refusal || "") : "";
   $("gpages").innerHTML = d.graph_pages.map(p => `<li>${esc(p.title)}<div class="why">${esc((p.reasons || []).join(" · "))}</div></li>`).join("") || '<li class="muted">No graph page matches</li>';
   showRelated(d.related || {});
@@ -264,10 +300,15 @@ document.querySelectorAll("#fb .chip").forEach(b => b.onclick = async () => {
   if (r.ok || r.status === 409) document.querySelectorAll("#fb .chip").forEach(x => x.disabled = true);
 });
 $("go").onclick = ask;
+$("newconv").onclick = async () => {
+  await fetch("/console/api/conversation/new", {method: "POST", headers: H});
+  turns.length = 0; showThread(); $("out").hidden = true; $("q").focus();
+};
 window.addEventListener("focus", () => { if (retry && !$("go").disabled) ask(); });
 $("q").addEventListener("keydown", e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) ask(); });
 $("signout").onclick = async () => {
   await fetch("/console/api/sign-out", {method: "POST", headers: H});
+  turns.length = 0; showThread();  // signing out ends the conversation
   $("signout").hidden = true; $("status").textContent = "Signed out of Confluence.";
 };
 function codeState(saved, login) {

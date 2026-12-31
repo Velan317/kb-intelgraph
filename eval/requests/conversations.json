@@ -1,0 +1,61 @@
+{
+ "note": "Multi-turn conversations on the fictional sample (Orbit Notify plus four colliding products). Written 2026-12-28 BEFORE any conversation code was tuned, and not tuned on afterwards. Each turn is posted to /console/api/ask as person a or b; the first turn of each conversation starts a new one. expect: answer | refuse | clarify | chat (a short reply without retrieval) | continue (the reply to our own question back is taken as an answer to it: not asked again, no wrong product). carried: whether the service should treat the turn as continuing the conversation. action sign_out: the person signs out before the next turn.",
+ "products": {
+  "Orbit Notify": ["Orbit Notify Service Overview", "Delivery Retry Policy", "Tenant Rate Limiting", "Message Template Rendering", "Quiet Hours", "Provider Webhook Signature Verification", "Runbook: Dead-Letter Queue Alerts", "Release Notes 1.4", "Data Retention for Delivery Records", "ADR-003: Token Bucket for Rate Limiting", "escalation stuff (OLD?? check w/ platform lead)", "Escalation Policy v2 FINAL (copy) (2)", "Notes 12/03 sync", "Escalation of Unacknowledged Urgent Messages (generated from code)"],
+  "Lumen Scan": ["Lumen Scan: Image and File Upload Design", "Lumen Scan: Batch Upload Limits and Storage"],
+  "Stockroom": ["Add Supplier Feature", "Add User Feature", "Add Asset Model Feature", "Stockroom: Low-Stock Alerts and Notifications"],
+  "Tally Expenses": ["Tally Expenses: Receipt Handling"],
+  "Pactline": ["Pactline: Contract Templates"]
+ },
+ "conversations": [
+  {"id": "C01", "what": "follow-up by pronoun", "turns": [
+   {"as": "a", "say": "What is the retry policy in Orbit Notify?", "expect": "answer", "pages": ["Delivery Retry Policy"], "must_not_pages": ["product:Lumen Scan"]},
+   {"as": "a", "say": "and what is its longest wait between attempts?", "expect": "answer", "carried": true, "pages": ["Delivery Retry Policy", "Release Notes 1.4"], "must_not_pages": ["product:Lumen Scan"]}]},
+  {"id": "C02", "what": "follow-up by ellipsis", "turns": [
+   {"as": "a", "say": "How many messages per minute can a tenant send in Orbit Notify?", "expect": "answer", "pages": ["Tenant Rate Limiting"]},
+   {"as": "a", "say": "what about for sms?", "expect": "answer", "carried": true, "pages": ["Tenant Rate Limiting"], "must_not_pages": ["product:Stockroom", "product:Tally Expenses"]}]},
+  {"id": "C03", "what": "answer to our own question back, by product name", "turns": [
+   {"as": "a", "say": "tell me about templates", "expect": "clarify"},
+   {"as": "a", "say": "Orbit Notify", "expect": "answer", "carried": true, "pages": ["Message Template Rendering"], "must_not_pages": ["product:Pactline"]}]},
+  {"id": "C04", "what": "answer to our own question back, by position", "turns": [
+   {"as": "a", "say": "tell me about limits", "expect": "clarify"},
+   {"as": "a", "say": "the second one", "expect": "continue", "carried": true}]},
+  {"id": "C05", "what": "topic switch to another product", "turns": [
+   {"as": "a", "say": "How long are delivery logs kept in Orbit Notify?", "expect": "answer", "pages": ["Data Retention for Delivery Records"]},
+   {"as": "a", "say": "How many files can one Lumen Scan upload batch hold?", "expect": "answer", "carried": false, "pages": ["Lumen Scan: Image and File Upload Design", "Lumen Scan: Batch Upload Limits and Storage"], "must_not_pages": ["product:Orbit Notify"]}]},
+  {"id": "C06", "what": "follow-up that must refuse", "turns": [
+   {"as": "a", "say": "What are the quiet hours in Orbit Notify?", "expect": "answer", "pages": ["Quiet Hours"]},
+   {"as": "a", "say": "and how much does it cost per message?", "expect": "refuse", "carried": true, "must_not_pages": ["product:Lumen Scan", "product:Tally Expenses"]}]},
+  {"id": "C07", "what": "a second person must not see the first person's conversation; the first person's conversation continues", "turns": [
+   {"as": "a", "say": "What is the dedupe window for duplicate suppression in Orbit Notify?", "expect": "answer", "pages": ["Release Notes 1.4"]},
+   {"as": "b", "say": "and which ticket delivered it?", "expect": "any", "carried": false},
+   {"as": "a", "say": "and which ticket delivered it?", "expect": "answer", "carried": true, "pages": ["Release Notes 1.4", "Orbit Notify Service Overview"]}]},
+  {"id": "C08", "what": "small talk and capability, then a real question", "turns": [
+   {"as": "a", "say": "hi", "expect": "chat"},
+   {"as": "a", "say": "what can you do?", "expect": "chat"},
+   {"as": "a", "say": "How long is a rendered message body kept in Orbit Notify?", "expect": "answer", "carried": false, "pages": ["Data Retention for Delivery Records"]}]},
+  {"id": "C09", "what": "follow-up that moves to a neighbouring page", "turns": [
+   {"as": "a", "say": "What happens to a message after the fifth failed attempt in Orbit Notify?", "expect": "answer", "pages": ["Delivery Retry Policy"]},
+   {"as": "a", "say": "how long does it stay there?", "expect": "answer", "carried": true, "pages": ["Data Retention for Delivery Records", "Delivery Retry Policy"]}]},
+  {"id": "C10", "what": "product carried to a follow-up that alone would match two products", "turns": [
+   {"as": "a", "say": "How big can a single upload be in Lumen Scan?", "expect": "answer", "pages": ["Lumen Scan: Image and File Upload Design", "Lumen Scan: Batch Upload Limits and Storage"]},
+   {"as": "a", "say": "and how many batches can a user have in progress at once?", "expect": "answer", "carried": true, "pages": ["Lumen Scan: Batch Upload Limits and Storage"], "must_not_pages": ["product:Orbit Notify"]}]},
+  {"id": "C11", "what": "refusal, then a follow-up that must refuse too", "turns": [
+   {"as": "a", "say": "What is the SLA for email delivery in Orbit Notify?", "expect": "refuse"},
+   {"as": "a", "say": "and for push?", "expect": "refuse", "carried": true}]},
+  {"id": "C12", "what": "topic switch to another product with no pronoun", "turns": [
+   {"as": "a", "say": "What is the burst allowance for a tenant in Orbit Notify?", "expect": "answer", "pages": ["Tenant Rate Limiting"]},
+   {"as": "a", "say": "Who approves a new contract template in Pactline?", "expect": "answer", "carried": false, "pages": ["Pactline: Contract Templates"], "must_not_pages": ["product:Orbit Notify"]}]},
+  {"id": "C13", "what": "sign-out clears the conversation", "turns": [
+   {"as": "a", "say": "How long is a webhook callback valid in Orbit Notify?", "expect": "answer", "pages": ["Provider Webhook Signature Verification"]},
+   {"as": "a", "action": "sign_out"},
+   {"as": "a", "say": "and what status code does a failed one get?", "expect": "any", "carried": false}]},
+  {"id": "C14", "what": "three-turn thread on one product", "turns": [
+   {"as": "a", "say": "When does the dead-letter queue alert fire in Orbit Notify?", "expect": "answer", "pages": ["Runbook: Dead-Letter Queue Alerts"]},
+   {"as": "a", "say": "who does it page?", "expect": "answer", "carried": true, "pages": ["Runbook: Dead-Letter Queue Alerts"]},
+   {"as": "a", "say": "and when should they escalate?", "expect": "answer", "carried": true, "pages": ["Runbook: Dead-Letter Queue Alerts"]}]},
+  {"id": "C15", "what": "a reply to our question back that is a new full question instead", "turns": [
+   {"as": "a", "say": "tell me about receipts", "expect": "clarify"},
+   {"as": "a", "say": "How long are dead-letter queue entries kept in Orbit Notify?", "expect": "answer", "carried": false, "pages": ["Data Retention for Delivery Records"], "must_not_pages": ["product:Tally Expenses"]}]}
+ ]
+}

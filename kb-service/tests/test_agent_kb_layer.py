@@ -336,3 +336,23 @@ def test_no_vector_of_a_read_passage_outlives_the_request(setup, monkeypatch):
     layer, _, _, cert = setup
     ctx = asyncio.run(layer.read(cert("intake-agent"), "alice@example.com", "When does the ledger reconciliation job run?"))
     assert ctx.status == "ok" and len(local_models._vectors) == 0
+
+
+def test_doc_questions_skip_test_code_passages_follow_ups_rank_on_their_own_words_and_sections_are_per_passage(setup, monkeypatch):
+    from kb import agent_kb_layer, local_models
+    layer, _, _, cert = setup
+    doc = {"id": "7", "title": "Quiet Hours", "url": "https://x/wiki/7",
+           "body": "## Overview\n\n" + "Orbit Notify sends texts. " * 20 + "\n\n## Window\n\nNo SMS is sent between 21:00 and 7:00 local time."}
+    test = {"id": "code-1", "title": "orbit-notify/tests/test_orbit.py test_quiet()", "url": None, "code": True,
+            "body": "def test_quiet():\n    assert QUIET_END == time(7, 0)"}
+
+    async def two(question, max_pages, token_file):
+        return {"pages": [doc, test]}
+    layer._fetch = two
+    monkeypatch.setattr(local_models, "cross_encode", lambda q, texts: [5.0] * len(texts))
+    ctx = asyncio.run(layer.read(cert("intake-agent"), "a@example.com", "when do quiet hours end?"))
+    assert ctx.status == "ok" and all(not s.title.startswith("orbit-notify/tests") for s in ctx.sources)
+    window = next(s for s in ctx.sources if "21:00" in s.text)
+    assert window.section == {"text": "Window", "anchor": "Window"}  # its own heading, not one section for the whole page
+    assert agent_kb_layer._ranked_on("who has to approve raising it?", "How many texts can one account send each minute?\n"
+                                     "and what happens when it goes over?\nwho has to approve raising it?").startswith("who has to approve raising it? (")

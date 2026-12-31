@@ -55,6 +55,21 @@ MAX_SKEW = 300  # seconds a signed request stays valid (replay window)
 REFRESH = 300  # seconds between checks for a newer graph / vector file on the volume
 TRACED = ("/api/read", "/console/api/ask")  # the question routes: one request id, log line and metrics entry each
 NONCE = re.compile(r"[A-Za-z0-9_-]{8,64}")  # X-KB-Nonce, when a caller sends one
+# /api/read: the body is refused (413) past this many bytes before it is read, so attached files total about 12 MB decoded;
+# the question and previous fields are at most QUESTION_CHARS characters each (the console's limit).
+READ_BODY_MAX, QUESTION_CHARS = 16 * 1024 * 1024, 2000
+
+
+async def capped_body(request: Request, limit: int) -> bytes:
+    """The request body, or 413 once it passes `limit` bytes: by Content-Length before reading, else while it streams in."""
+    if (n := request.headers.get("content-length", "")).isdigit() and int(n) > limit:
+        raise HTTPException(413, f"request body over {limit} bytes")
+    body = bytearray()
+    async for chunk in request.stream():
+        body += chunk
+        if len(body) > limit:
+            raise HTTPException(413, f"request body over {limit} bytes")
+    return bytes(body)
 
 
 class Config:
@@ -217,7 +232,13 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
             return None
         g = graph.get()
         return rk.names(g, app.state.request_rule(g), terms)  # the asking person's rule: which names exist is theirs to learn
-    layer = AgentKBLayer(KBGateway([ca], audit), audit, cfg.data / "tokens", fetch=fetch, names=names)
+
+    def repos():  # the repositories the asking person sees in the map: their "own codebase"
+        if not (cfg.data / "graph.db").exists():
+            return []
+        g = graph.get()
+        return rk.repos(g, app.state.request_rule(g))
+    layer = AgentKBLayer(KBGateway([ca], audit), audit, cfg.data / "tokens", fetch=fetch, names=names, repos=repos)
     certs: dict[str, object] = {}
     # Signed requests already accepted: (timestamp, signature) -> when the pair stops being valid.
     # Kept in the data dir, so a restart that keeps the disk does not forget. ponytail: one process on one disk (one replica,
@@ -355,7 +376,8 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
                 **_meaning(graph), "vectors": Path(os.environ.get("KB_VECTOR_DB") or "/nonexistent").exists(), "agents": len(set(cfg.principals.values())),
                 "agentic": bool(os.environ.get("KB_LLM")), "reranker": os.environ.get("KB_RERANKER") or "local",
                 "assets_synced": synced, "shared_read": app.state.shared_read(),
-                "graph_sources_failed": len(failed), "audit_signed": audit_signed, **REFUSED,  # names: admins, on the Settings page
+                "graph_sources_failed": len(failed), "audit_signed": audit_signed,
+                "audit_truncated": bool(getattr(audit, "truncated", lambda: False)()), **REFUSED,  # names: admins, on the Settings page
                 "requests": obs.snapshot()}  # this process since it started: counts and latency, no names
 
     @app.get("/api/metrics")
@@ -366,19 +388,24 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
             agent_of(request, b"")
         return Response(obs.prometheus(), media_type="text/plain; version=0.0.4")
 
+    def read_failed(name: str, exc: Exception) -> JSONResponse:  # a clear 502, never a bare 500; type only (a message can name URLs)
+        log.warning("read by %s failed: %s", name, type(exc).__name__)
+        obs.note(outcome="error")
+        return JSONResponse({"error": "read_failed", "detail": "the live read failed; retry later"}, status_code=502)
+
     @app.post("/api/read")
     async def read(request: Request):
-        body = await request.body()
+        body = await capped_body(request, READ_BODY_MAX)
         name = agent_of(request, body)
         import base64
         try:  # a signed but malformed body is the caller's mistake: 400, not a 500
             req = json.loads(body)
-            if not isinstance(req["user"], str) or not req["user"] or fields_problem(req) or text_problem(req["user"]):
+            if not isinstance(req["user"], str) or not req["user"] or fields_problem(req, QUESTION_CHARS) or text_problem(req["user"]):
                 raise ValueError
             if not isinstance(req.get("files", []), list) or not all(isinstance(f["name"], str) and isinstance(f["data_b64"], str) for f in req.get("files", [])):
                 raise ValueError
-            files = [(f["name"], base64.b64decode(f["data_b64"])) for f in req.get("files", [])]
-        except (ValueError, KeyError, TypeError, AttributeError):
+            files = [(f["name"], base64.b64decode(f["data_b64"], validate=True)) for f in req.get("files", [])]  # not base64: 400
+        except (ValueError, KeyError, TypeError, AttributeError):  # binascii.Error is a ValueError
             raise HTTPException(400, "send {user, question} as JSON (files: [{name, data_b64}])")
         req["user"] = person(req["user"])  # one spelling for the token file, the owner check, the rule cache and the audit hash
         user_hash = hashlib.sha256(req["user"].encode()).hexdigest()[:16]
@@ -426,11 +453,13 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
         except (SignInRequired, ExceptionGroup) as exc:
             # A missing/expired user token; the MCP client's task group may wrap it. ExceptionGroup, not
             # BaseExceptionGroup: a group carrying CancelledError or KeyboardInterrupt is never caught here.
-            if isinstance(exc, ExceptionGroup) and exc.subgroup(SignInRequired) is None:
-                raise
-            log.warning("read by %s refused: Atlassian sign-in required for the user", name)
-            obs.note(outcome="refused", reason="sign_in_required")
-            return JSONResponse({"error": "sign_in_required"}, status_code=401)
+            if not (isinstance(exc, ExceptionGroup) and exc.subgroup(SignInRequired) is None):
+                log.warning("read by %s refused: Atlassian sign-in required for the user", name)
+                obs.note(outcome="refused", reason="sign_in_required")
+                return JSONResponse({"error": "sign_in_required"}, status_code=401)
+            return read_failed(name, exc)
+        except Exception as exc:
+            return read_failed(name, exc)
         finally:
             web_map.RULE.reset(marker)
             drop_token(token)
@@ -450,7 +479,7 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
 
     @app.post("/api/guard")
     async def guard(request: Request):
-        body = await request.body()
+        body = await capped_body(request, READ_BODY_MAX)
         name = agent_of(request, body)
         try:
             req = json.loads(body)
@@ -484,7 +513,7 @@ def create_app(cfg: Config | None = None, fetch=None) -> FastAPI:
     from kb.web_map import register_map
     from kb.web_settings import register_settings
     graph = GraphHandle(cfg.data / "graph.db")
-    console_layer = AgentKBLayer(KBGateway([ca], audit), audit, cfg.data / "console-tokens", fetch=fetch, names=names)
+    console_layer = AgentKBLayer(KBGateway([ca], audit), audit, cfg.data / "console-tokens", fetch=fetch, names=names, repos=repos)
     register_map(app, graph, token_file=console_layer._token_file)  # per-person map access: the console's own token files
     register_console(app, cfg, console_layer, audit, lambda: cert("intake-agent"), graph)
     register_settings(app, cfg, audit, store=store, agents=disabled)

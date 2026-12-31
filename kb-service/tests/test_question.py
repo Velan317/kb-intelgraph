@@ -149,3 +149,11 @@ def test_a_request_with_no_topic_and_no_name_is_vague():
 def test_pointing_at_ones_own_system_is_not_naming_it(q):
     a = analyse(q)
     assert (a.subject, a.kind, a.topic) == (None, "dev_request", "pdf upload")
+
+
+def test_a_product_written_as_a_name_that_no_page_mentions_is_unknown():
+    from kb.question import unknown_names
+    pages = [{"title": "Delivery Retry Policy", "body": "Orbit Notify tries a message at most 5 times."}]
+    assert unknown_names("How many times will Billing Gateway retry a message?", pages) == ["Billing Gateway"]
+    assert unknown_names("How many times will Orbit Notify retry a message?", pages) == []
+    assert unknown_names("Delivery Retry Policy: how many tries?", pages) == []  # opening words are not a name

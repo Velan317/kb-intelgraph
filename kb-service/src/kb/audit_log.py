@@ -21,6 +21,7 @@ from __future__ import annotations
 import fcntl
 import hashlib
 import json
+import os
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -45,6 +46,19 @@ class AuditEntry:
     entry_hash: str
 
 
+def _last_line(f) -> dict | None:
+    """The last entry of the file, read backwards from its end in blocks: the cost of a write does not grow with the file."""
+    end = pos = f.seek(0, 2)
+    buf = b""
+    while pos > 0 and buf.rstrip().count(b"\n") < 1:
+        step = min(8192, pos)
+        pos -= step
+        f.seek(pos)
+        buf = f.read(step) + buf
+    lines = [ln for ln in buf.splitlines() if ln.strip()]
+    return json.loads(lines[-1]) if end and lines else None
+
+
 class ChainIntegrityError(Exception):
     """Raised when a stored entry's hash doesn't match its recomputed hash."""
 
@@ -64,6 +78,8 @@ class HashChainLogger:
         if not self.path.exists():
             self.path.touch()
         self._notary_key = notary_key
+        self._tail: tuple[int, str, int] | None = None  # (file size, last entry hash, next seq) as this logger last left the file
+        self._truncated = False  # the file was found shorter than this logger left it (see truncated())
         self._notary_public_key = notary_public_key or (notary_key.public_key() if notary_key else None)
 
     def append(self, event: dict[str, Any]) -> AuditEntry:
@@ -75,25 +91,35 @@ class HashChainLogger:
         processes sharing the log) read the same prev_hash and fork the chain
         — found live when an evaluation run and the server wrote concurrently.
         flock is per open-file, so it serialises threads and processes alike."""
-        with self.path.open("a+", encoding="utf-8") as f:
+        with self.path.open("a+b") as f:
             fcntl.flock(f, fcntl.LOCK_EX)
             try:
-                f.seek(0)
-                lines = [line for line in f if line.strip()]
-                prev_hash = json.loads(lines[-1])["entry_hash"] if lines else GENESIS_HASH
-                seq = len(lines)
+                size = os.fstat(f.fileno()).st_size
+                if self._tail is None or self._tail[0] != size:  # first write, or another writer changed the file: read its tail
+                    last = _last_line(f)
+                    if self._tail is not None and size < self._tail[0]:  # shorter than we left it: lines were cut off the end
+                        self._truncated = True
+                    self._tail = (size, *((last["entry_hash"], last["seq"] + 1) if last else (GENESIS_HASH, 0)))
+                _, prev_hash, seq = self._tail
                 timestamp = datetime.now(timezone.utc).isoformat()
                 body = {"seq": seq, "timestamp": timestamp, "event": event, "prev_hash": prev_hash}
                 entry_hash = hashlib.sha256(_canonical(body).encode("utf-8")).hexdigest()
                 record = {**body, "entry_hash": entry_hash}
                 if self._notary_key is not None:
                     record["signature"] = self._notary_key.sign(entry_hash.encode("utf-8")).hex()
+                line = (_canonical(record) + "\n").encode("utf-8")
                 f.seek(0, 2)
-                f.write(_canonical(record) + "\n")
+                f.write(line)
                 f.flush()
+                self._tail = (size + len(line), entry_hash, seq + 1)
             finally:
                 fcntl.flock(f, fcntl.LOCK_UN)
         return AuditEntry(seq=seq, timestamp=timestamp, event=event, prev_hash=prev_hash, entry_hash=entry_hash)
+
+    def truncated(self) -> bool:
+        """True once a write found the file shorter than this process left it: lines were cut off its end. verify() cannot
+        see that (a cut chain is still a valid chain); /api/health reports it."""
+        return self._truncated
 
     def verify(self) -> None:
         """Walk the chain and raise ChainIntegrityError at the first break."""

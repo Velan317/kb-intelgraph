@@ -39,10 +39,11 @@ def rerank(
         trace.count("model_calls")
         try:
             # subject/topic only when the request has one: scores() stays callable as before otherwise
-            relevance = llm_rerank.scores(mode[4:], query, texts, **({"subject": subject, "topic": topic} if subject else {}))
+            with trace.stage("llm_rerank"):  # a failure is marked on this stage (its error type), then the local model takes over
+                relevance = llm_rerank.scores(mode[4:], query, texts, **({"subject": subject, "topic": topic} if subject else {}))
         except Exception as exc:
             trace.count("model_failures")
-            logging.getLogger(__name__).warning("LLM re-rank failed, using the local cross-encoder: %s", exc)
+            logging.getLogger(__name__).warning("LLM re-rank failed, using the local cross-encoder: %s", type(exc).__name__)
     local = [1 / (1 + math.exp(-logit)) for logit in local_models.cross_encode(query, texts)]
     # The LLM scores in whole steps (many passages tie at 6/10 or 10/10 on broad requests, and ties fell
     # to an arbitrary order); the local cross-encoder orders passages inside a step, never across one.
@@ -56,3 +57,11 @@ def rerank(
     ]
     reranked.sort(key=lambda r: (-r[1], r[0]))  # chunk_id tiebreak: deterministic order, same as retrieve()
     return reranked[:top_k]
+
+
+def local_rank(query: str, candidates: list, text_by_id: dict, top_k: int, **_) -> list:
+    """rerank with the local cross-encoder alone (never the hosted model); same result shape."""
+    scored = [c for c in candidates if c[0] in text_by_id]
+    rel = [1 / (1 + math.exp(-x)) for x in local_models.cross_encode(query, [text_by_id[c[0]] for c in scored])] if scored else []
+    out = [(cid, r, {**p, "retrieval_rank": n, "retrieval_score": round(s, 4)}) for n, ((cid, s, p), r) in enumerate(zip(scored, rel), 1)]
+    return sorted(out, key=lambda x: (-x[1], x[0]))[:top_k]

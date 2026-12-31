@@ -246,7 +246,9 @@ def run(store: Store, a, cfg: dict | None = None, record: bool = True) -> dict:
         store.set_meta("audit", json.dumps(acc))
         report["audit"] = {k: acc[k] for k in ("precision", "recall", "filled_from_ast")}
     errors = {k: v["error"] for k, v in report.get("sources", {}).items() if isinstance(v, dict) and "error" in v}
-    errors = {k: re.sub(r"\S*://\S*|\b[\w-]+(?:\.[\w-]+)+\b", "<redacted>", v)[:120]  # no URLs or hostnames
+    # Stored in the graph: what failed and its HTTP status only, never a response body or a tool's output (either can quote
+    # page or code text), no URLs or hostnames.
+    errors = {k: re.sub(r"\S*://\S*|\b[\w-]+(?:\.[\w-]+)+\b", "<redacted>", re.sub(r"(HTTP \d{3}).*", r"\1", v, flags=re.S).split(": ", 1)[0])[:120]
               for k, v in (errors | report.get("code_errors", {})).items()}
     store.set_meta("source_errors", json.dumps(errors))
     if errors:

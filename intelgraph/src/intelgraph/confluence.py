@@ -24,7 +24,11 @@ CODE_NAME = re.compile(r"\b(?:def |class |func |function )?([A-Za-z_][A-Za-z0-9_
 PY_MODULE = re.compile(r"^\s*(?:from|import)\s+([A-Za-z_][\w]*(?:\.[A-Za-z_]\w*)+)", re.M)
 HTML_HEADING = re.compile(r"<h([1-6])\b[^>]*>(.*?)</h\1\s*>", re.S | re.I)
 MD_HEADING = re.compile(r"^#{1,6}[ \t]+(.+?)[ \t#]*$", re.M)
-FENCE = re.compile(r"```.*?(?:```|\Z)|<ac:plain-text-body>.*?</ac:plain-text-body>", re.S)  # a "# comment" in code is no heading
+FENCE = re.compile(r"```.*?(?:```|\Z)", re.S)  # a "# comment" in Markdown code is no heading
+# Every code container in storage HTML; whatever is inside is never a heading, whatever it looks like.
+STORAGE_CODE = re.compile(r"<(pre|code|ac:plain-text-body)\b[^>]*>.*?(?:</\1\s*>|\Z)"
+                          r'|<ac:structured-macro\b[^>]*ac:name="(?:code|noformat)"[^>]*>.*?(?:</ac:structured-macro\s*>|\Z)', re.S | re.I)
+IS_HTML = re.compile(r"<(?:p|h[1-6]|pre|code|div|span|table|ul|ol|li|br|strong|em|a|ac:[\w-]+|ri:[\w-]+)\b", re.I)
 COMMON = set(dir(builtins)) | {"self", "this", "return", "print", "assert", "range", "super", "main", "test", "init", "setup"}
 
 
@@ -115,10 +119,13 @@ def storage_text(html: str) -> str:
 
 
 def headings(html: str) -> list[dict]:
-    """The page's own section headings (storage h1-h6, or Markdown # lines outside code), in order, each with the anchor
-    Confluence gives it (spaces as "-"). Caps are the store's (store.map_headings): an over-long one is dropped there."""
-    body = FENCE.sub("", html)
-    found = [storage_text(m.group(2)) for m in HTML_HEADING.finditer(body)] + MD_HEADING.findall(body)
+    """The page's own section headings, in order, each with the anchor Confluence gives it (spaces as "-"). Storage HTML:
+    h1-h6 outside code containers only; the Markdown "#" rule applies only to a body that is Markdown (no HTML tags), outside
+    fences. Caps are the store's (store.map_headings): an over-long one is dropped there."""
+    if IS_HTML.search(html):
+        found = [storage_text(m.group(2)) for m in HTML_HEADING.finditer(STORAGE_CODE.sub("", html))]
+    else:
+        found = MD_HEADING.findall(FENCE.sub("", html))
     texts = dict.fromkeys(t for t in (" ".join(x.split()) for x in found) if t)
     return [{"text": t, "anchor": t.replace(" ", "-")} for t in texts]
 

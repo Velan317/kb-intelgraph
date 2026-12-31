@@ -62,8 +62,9 @@ def test_refusal_triggers_rewrite_and_every_pass_is_audited(tmp_path):
     assert "Cafeteria menu" in chat.calls[0] and QUESTION in chat.calls[0]  # the rewrite saw the question + seen titles
     assert [(p["query"], p["status"]) for p in passes] == [(QUESTION, "refused"), ("nightly recon schedule", "ok")]
     reads = [e for e in log if e.get("event") == "kb_layer_read"]
-    assert [(e.get("search_query"), e["status"]) for e in reads] == [(None, "refused"), ("nightly recon schedule", "ok")]
-    assert [e["passes"] for e in log if e.get("event") == "kb_agentic"] == [2]
+    assert [(e.get("search_query_words"), e["status"]) for e in reads] == [(None, "refused"), (3, "ok")]  # counts, never the words
+    assert [(e["passes"], e["queries"]) for e in log if e.get("event") == "kb_agentic"] == [(2, 1)]
+    assert "nightly recon" not in json.dumps(log) and all(e.get("reason") in (None, "evidence_gate", "off_subject", "other") for e in reads)
 
 
 def test_cap_is_respected_and_first_refusal_returned(tmp_path, monkeypatch):

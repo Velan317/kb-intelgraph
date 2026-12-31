@@ -166,8 +166,8 @@ def test_user_token_is_on_disk_only_while_its_request_runs(tmp_path):
     c = client(tmp_path, fetch=fetch_checks_token)
     token = {"access_token": "t", "token_type": "Bearer"}
     assert call(c, "/api/read", {"user": "u1", "question": "ledger reconciliation", "atlassian_token": token}).status_code == 200
-    with pytest.raises(RuntimeError):
-        call(c, "/api/read", {"user": "u1", "question": "fail", "atlassian_token": token})
+    r = call(c, "/api/read", {"user": "u1", "question": "fail", "atlassian_token": token})
+    assert r.status_code == 502 and "confluence unavailable" not in r.text  # a clear 502, never the error's message
     assert during == [True, True] and list((tmp_path / "tokens").iterdir()) == []  # removed on success and on failure
     # A token file this request did not write (a local sign-in) is left alone.
     own = tmp_path / "tokens" / f"{hashlib.sha256(b'u2').hexdigest()[:32]}.json"
@@ -186,8 +186,7 @@ def test_sign_in_required_is_matched_by_type_and_logged_as_one_line(tmp_path, ca
     assert r.status_code == 401 and r.json() == {"error": "sign_in_required"}
     ours = [rec for rec in caplog.records if rec.name == "kb.service"]
     assert len(ours) == 1 and ours[0].exc_info is None  # one line, no traceback
-    with pytest.raises(RuntimeError):
-        call(c, "/api/read", {"user": "u1", "question": "outage"})
+    assert call(c, "/api/read", {"user": "u1", "question": "outage"}).status_code == 502  # not a 401
 
 
 def test_a_signed_request_is_accepted_once(tmp_path):
@@ -361,3 +360,12 @@ def test_dev_identity_and_demo_pages_are_refused_in_a_deployed_app(tmp_path, mon
     monkeypatch.setenv("KB_DEMO_PAGES", str(tmp_path / "pages.json"))
     with pytest.raises(RuntimeError, match="local demo only"):
         service._fetch(tmp_path / "graph.db")
+
+
+def test_read_refuses_an_oversized_body_and_bad_base64(tmp_path):
+    from kb import service
+    c = client(tmp_path)
+    big = json.dumps({"user": "u1", "question": "x", "files": [{"name": "a.txt", "data_b64": "A" * (service.READ_BODY_MAX + 10)}]})
+    assert c.post("/api/read", content=big, headers={"Content-Type": "application/json"}).status_code == 413
+    assert call(c, "/api/read", {"user": "u1", "question": "q" * 2001}).status_code == 400
+    assert call(c, "/api/read", {"user": "u1", "question": "ledger", "files": [{"name": "a.txt", "data_b64": "not base64!"}]}).status_code == 400

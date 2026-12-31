@@ -171,7 +171,7 @@ def test_doc_question_only_adds_fields(make):
     old = {"answer_id", "graph_pages", "related", "withheld", "set_aside", "trust_note", "retrieval", "passes", "draft", "final", "note", "ms", "tokens", "model"}
     with make([MINE]) as c:
         d, _ = ask(c, "how long is an upload stored")
-    assert d["kind"] == "doc_question" and set(d) - old == {"kind", "subject", "topic", "outcome", "request_id", "trace"}
+    assert d["kind"] == "doc_question" and set(d) - old == {"kind", "subject", "topic", "outcome", "request_id", "trace", "reply", "conversation"}
     assert "doc_line" not in d and "touches" not in d and "clarify" not in d
 
 

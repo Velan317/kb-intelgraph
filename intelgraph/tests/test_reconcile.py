@@ -111,10 +111,11 @@ def test_guard_refuses_lost_links(tmp_path, monkeypatch):
 
 def test_failed_source_marks_build_degraded(tmp_path, monkeypatch):
     from intelgraph import sources
-    monkeypatch.setattr(sources, "sync_all", lambda *a, **k: {"jenkins:ci": {"error": "HTTP 500 from https://ci.example.com/job"}})
+    monkeypatch.setattr(sources, "sync_all", lambda *a, **k: {"jenkins:ci": {"error": "HTTP 500 from https://ci.example.com/job"},
+                                                                    "confluence:ORB": {"error": 'GET https://x/wiki -> HTTP 403 {"message": "page body text"}'}})
     s = Store(tmp_path / "g.db")
     r = build.run(s, build.Args(), {"workdir": str(tmp_path), "repos": []}, record=False)
-    assert r["degraded"] and json.loads(s.get_meta("source_errors")) == {"jenkins:ci": "HTTP 500 from <redacted>"}
+    assert r["degraded"] and json.loads(s.get_meta("source_errors")) == {"jenkins:ci": "HTTP 500", "confluence:ORB": "GET <redacted> -> HTTP 403"}  # never a response body
     assert build.run(s, build.Args(), record=False).get("degraded") is None and s.get_meta("source_errors") == "{}"
 
 

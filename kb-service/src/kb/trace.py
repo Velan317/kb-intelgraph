@@ -3,11 +3,13 @@
 Holds stage names and numbers only. Never put page, ticket, code or question text in it: it is logged and returned.
 """
 import contextvars
+import threading
 import time
 import uuid
 from contextlib import contextmanager
 
 _T: contextvars.ContextVar = contextvars.ContextVar("kb_trace", default=None)
+_lock = threading.Lock()  # counts are bumped from worker threads too (judge calls, to_thread work)
 
 
 def start(request_id: str | None = None) -> dict:
@@ -24,6 +26,8 @@ def current() -> dict | None:
 def stage(name: str):
     """Time one stage of the request. A no-op when no trace was started (tests, scripts)."""
     t, s, err = _T.get(), time.monotonic(), None
+    if t is not None:
+        t["now"] = name  # the stage under way, for a page showing progress (kb.web_console); stage names only
     try:
         yield
     except BaseException as e:
@@ -37,4 +41,5 @@ def stage(name: str):
 def count(name: str, n: int = 1) -> None:
     t = _T.get()
     if t is not None:
-        t["counts"][name] = t["counts"].get(name, 0) + n
+        with _lock:
+            t["counts"][name] = t["counts"].get(name, 0) + n

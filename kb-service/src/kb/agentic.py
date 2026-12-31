@@ -192,16 +192,18 @@ def _view(question: str, rows: list[tuple[str, dict]], hits: list[tuple[str, dic
 
 
 async def explore(question: str, read: list[dict], tools: dict, scan: Callable[[list[dict]], Awaitable[list[dict]]],
-                  chat: Callable[..., str] | None = None) -> tuple[list[dict], dict]:
+                  chat: Callable[..., str] | None = None, rounds: int | None = None, seconds: float = LOOP_SECONDS) -> tuple[list[dict], dict]:
     """-> (pages to add to the read, {rounds, opened, searches} for the audit log). read: the cleared pages already read.
     tools: the fetch's "explore" (kb.intelgraph_fetch.graph_first): offer(), open(rows), search(kind, words), kinds; every
     call is live under the person's token and rule. scan: the layer's content scan, cleared pages only come back.
     No model, a model error or a reply with no valid action in round 1: ([], {}), the read exactly as without the loop. A
-    later error, bad reply or the time budget: stops, keeping what earlier rounds opened (those passed the same checks)."""
-    chat, rounds = chat or _loop_chat(), loop_rounds()
+    later error, bad reply or the time budget: stops, keeping what earlier rounds opened (those passed the same checks).
+    rounds, seconds: the second look on a miss (AgentKBLayer.read) asks for one round under its own time cap."""
+    chat = chat or (_loop_chat() if rounds is None else generation.chat if os.environ.get("KB_LLM") else None)
+    rounds = loop_rounds() if rounds is None else rounds
     if chat is None or not rounds:
         return [], {}
-    deadline = time.monotonic() + LOOP_SECONDS
+    deadline = time.monotonic() + seconds
     left = lambda: max(0.1, deadline - time.monotonic())  # noqa: E731
     handles: dict[str, dict] = {}
     by_key: dict[tuple, str] = {}
@@ -236,7 +238,7 @@ async def explore(question: str, read: list[dict], tools: dict, scan: Callable[[
             if want:
                 opened |= {(r["kind"], r["id"]) for r in want}
                 got = await asyncio.wait_for(tools["open"](want), left())
-                new = await scan([p for p in got if p["id"] not in done_ids])
+                new = await asyncio.wait_for(scan([p for p in got if p["id"] not in done_ids]), left())
                 done_ids |= {p["id"] for p in new}
                 added += new
                 info["opened"] = [p["title"][:80] for p in added]
@@ -248,7 +250,9 @@ async def explore(question: str, read: list[dict], tools: dict, scan: Callable[[
             if done or not (want or finds) or len(added) >= OPEN_MAX:
                 break
     except Exception as exc:  # model down, timeout, a live call failing: what is in hand goes on through the usual checks
-        log.warning("retrieval loop stopped in round %d after %.0f s (%s)", info["rounds"] + 1, LOOP_SECONDS - left(), type(exc).__name__)
+        if isinstance(exc, TimeoutError):  # a model call that raised was counted by generation.chat; a time-out was not
+            trace.count("model_failures")
+        log.warning("retrieval loop stopped in round %d after %.0f s (%s)", info["rounds"] + 1, seconds - left(), type(exc).__name__)
     return (added, info) if info["rounds"] else ([], {})
 
 
@@ -264,7 +268,11 @@ async def read(layer: AgentKBLayer, agent_cert, user: str, question: str, previo
         # A development or locating request whose subject the graph already answered wants the lists, not another page.
         if not ctx.thin_evidence or (ctx.kind in ("dev_request", "locate") and ctx.graph_hit):
             break
-        query = await asyncio.to_thread(_rewrite, chat, question, seen, tried)
+        try:
+            query = await asyncio.to_thread(_rewrite, chat, question, seen, tried)
+        except Exception as exc:  # the first read is done: a model outage ends the retries, never the read
+            log.warning("agentic rewrite failed (%s): keeping the first read", type(exc).__name__)
+            break
         if not query or query.lower() in (q.lower() for q in tried):
             break  # nothing new to search for
         ctx = await layer.read(agent_cert, user, question, previous=previous, files=files, search_query=query, analysis=known)
@@ -278,5 +286,5 @@ async def read(layer: AgentKBLayer, agent_cert, user: str, question: str, previo
         seen += [t for t in ctx.seen if t not in seen]
     if len(passes) > 1:
         layer._audit.append({"event": "kb_agentic", "agent": first.agent, "passes": len(passes),
-                             "queries": tried[1:], "outcomes": [p["status"] for p in passes], "status": ctx.status})
+                             "queries": len(tried) - 1, "outcomes": [p["status"] for p in passes], "status": ctx.status})
     return (ctx if ctx.status == "ok" else first), passes

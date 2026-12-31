@@ -11,6 +11,7 @@ result; any failure or malformed reply silently keeps the rules' answer (only th
 """
 from __future__ import annotations
 
+import difflib
 import json
 import logging
 import os
@@ -209,3 +210,34 @@ def fields_problem(req: dict, limit: int | None = None, words: bool = False) -> 
     if not isinstance(req.get("agentic", False), bool):
         return "agentic must be true or false"
     return None
+
+
+# A product or component the request names in CamelCase ("PgHarbor", "NodeLogCompression") must be mentioned
+# somewhere on the pages read, title or body: on topic-alike pages the re-ranker scored passages 0.3-0.9
+# for a system the knowledge base has never heard of, on the first read and again on a retry. Only names with
+# an inner capital: a plain capitalised word may be a person ("as agreed with Priya") and proves nothing.
+_NAME = re.compile(r"\b[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]+)+\b")
+# A product written as a name, two to four Capitalised words not opening a sentence ("in Billing Gateway"): if no page read
+# mentions it, the request is about something these pages do not cover, and another product's page must not answer it.
+_TITLED = re.compile(r"(?<![.?!:]\s)(?<!^)\b([A-Z][a-z0-9]+(?:[ -][A-Z][a-z0-9]+){1,3})\b")
+
+
+def spellfix(question: str, pages: list[dict]) -> str:
+    """Correct misspelt words against the fetched pages' own vocabulary ("kuberentes"
+    -> "kubernetes"). Only words the pages never use, five letters or longer."""
+    vocab = {w.lower() for p in pages for w in re.findall(r"[A-Za-z]{4,}", f"{p['title']} {p['body']}")}
+    def fix(m: re.Match) -> str:
+        w = m.group(0)
+        if len(w) < 5 or w.lower() in vocab:
+            return w
+        close = difflib.get_close_matches(w.lower(), vocab, n=1, cutoff=0.85)
+        return close[0] if close else w
+    return re.sub(r"[A-Za-z]+", fix, question)
+
+
+def unknown_names(question: str, pages: list[dict]) -> list[str]:
+    """CamelCase names and Capitalised multi-word names in the request that none of these pages mentions (a plural counts:
+    "CronJobs"; hyphen or space between words alike)."""
+    text = "\n".join(f"{p['title']}\n{p.get('body', '')}" for p in pages).lower().replace("-", " ")
+    names = {n.lower().replace("-", " "): n for n in [*_NAME.findall(question), *_TITLED.findall(question.strip())]}
+    return [n for low, n in names.items() if pages and low not in text and low.removesuffix("s") not in text]

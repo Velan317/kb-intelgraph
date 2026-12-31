@@ -194,6 +194,30 @@ def chunk_document(artifact: IngestionArtifact, doc_type: DocType) -> list[Chunk
     ]
 
 
+_MD_HEADING = re.compile(r"^#{1,6}[ \t]+(.+?)[ \t#]*$")
+
+
+def sections(chunks: list[Chunk]) -> dict[str, str]:
+    """chunk_id -> the heading its text lies under: the last Markdown heading before the chunk's first line of text (one
+    the chunk opens with, else the last one of the chunks before it, in order). Headings inside ``` fences are code."""
+    out, current, fence = {}, None, False
+    for c in sorted(chunks, key=lambda c: c.seq):
+        opened = False
+        for line in c.text.splitlines():
+            if line.lstrip().startswith("```"):
+                fence = not fence
+            m = None if fence else _MD_HEADING.match(line.strip())
+            if m and not opened:
+                current = " ".join(m.group(1).split())
+            elif line.strip() and not m and not opened:
+                opened = True
+                if current:
+                    out[c.chunk_id] = current
+            elif m:
+                current = " ".join(m.group(1).split())  # a later heading in this chunk is what the next chunk lies under
+    return out
+
+
 def extract_entities(chunk: Chunk) -> set[str]:
     """CamelCase identifiers (code) and TitleCase phrases (prose) as candidate
     entities — heuristic, not a trained NER model."""

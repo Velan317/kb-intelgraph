@@ -23,6 +23,7 @@ agent). Unset: the layer uses the keyword search exactly as before.
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import hashlib
 import logging
 import os
@@ -61,6 +62,9 @@ Nearest = Callable[[str], list[str]]
 # hit: a ticket matching one common word of a retry question scored 0.36 and the commit that merely names that ticket
 # 0.15; real matches score 0.7 and up, and a ticket one hop from a strong commit 0.4. ponytail: tuned on the fictional fixtures.
 FLOOR = 0.4
+# A follow-up's carried pages (kb.conversation via AgentKBLayer.read): ids the conversation's earlier answers cited, read again
+# first in the same batch of live reads, under the same person's token. Never more pages than the read allows.
+CARRY: contextvars.ContextVar = contextvars.ContextVar("kb_carry_pages", default=[])
 
 
 def merge(*ranked: list[str], k: int = 10) -> list[str]:
@@ -85,17 +89,40 @@ def _fuse(first: list[dict], extra: list[list[dict]]) -> list[dict]:
     return [by_id[i] for i in merge([p["id"] for p in first], *[[p["id"] for p in ps] for ps in extra])]
 
 
-async def read_pages(fetch_by_ids: FetchByIds, ids: list[str], token_file: Path) -> list[dict]:
-    """fetch_by_ids over up to READ_POOL batches at once, results in the ids' order. Counted in the request's trace."""
+def _sign_in(exc: BaseException) -> bool:
+    """A missing or expired sign-in (the connector's SignInRequired, possibly inside the MCP client's task group)."""
+    if isinstance(exc, BaseExceptionGroup):
+        return any(_sign_in(e) for e in exc.exceptions)
+    return type(exc).__name__ == "SignInRequired"  # by name: the connector (MCP SDK) is imported lazily
+
+
+async def read_pages(fetch_by_ids: FetchByIds, ids: list[str], token_file: Path) -> tuple[list[dict], int]:
+    """-> (pages, failed batches): fetch_by_ids over up to READ_POOL batches at once, pages in the ids' order. Counted in the
+    request's trace. A batch that fails (429, time-out) costs only its own pages: the rest are kept and the failure is counted
+    (live_failures), so the request says its read was partial. A missing sign-in stops every batch and is raised."""
     if not ids:
-        return []
+        return [], 0
     size = -(-len(ids) // READ_POOL)
     parts = [ids[i:i + size] for i in range(0, len(ids), size)]
-    with trace.stage("live_read"):
-        got = [p for batch in await asyncio.gather(*(fetch_by_ids(part, token_file) for part in parts)) for p in batch]
+    tasks = [asyncio.ensure_future(fetch_by_ids(part, token_file)) for part in parts]
+    try:
+        with trace.stage("live_read"):
+            for t in asyncio.as_completed(tasks):
+                try:
+                    await t
+                except Exception as exc:
+                    if _sign_in(exc):
+                        raise
+                    trace.count("live_failures")
+                    log.warning("a live read batch failed: %s", type(exc).__name__)
+    finally:
+        for t in tasks:
+            t.cancel()
+    ok = [t for t in tasks if not t.cancelled() and t.exception() is None]
+    got = [p for t in ok for p in t.result()]
     trace.count("live_calls", len(parts))
     trace.count("pages_read", len(got))
-    return got
+    return got, len(tasks) - len(ok)
 
 
 def ticket_seeds(issues: list[dict], words: list[str]) -> dict:
@@ -125,7 +152,7 @@ def graph_first(locate: Locate, fetch_by_ids: FetchByIds, search: Search, code_s
             with trace.stage("graph_lookup"):
                 return [str(i) for i in await asyncio.to_thread(nearest, question)]
         except Exception as exc:  # no vector store, or its model failed to load: graph + search as before
-            log.warning("vector page pick failed, using the graph and the search: %s", exc)
+            log.warning("vector page pick failed, using the graph and the search: %s", type(exc).__name__)
             return []
 
     async def find(question: str, seeds: dict) -> dict:
@@ -133,8 +160,8 @@ def graph_first(locate: Locate, fetch_by_ids: FetchByIds, search: Search, code_s
             with trace.stage("graph_lookup"):
                 return await (locate(question, live=seeds) if seeds else locate(question))
         except Exception as exc:  # graph down or misconfigured: answer from the search alone
-            log.warning("intelgraph locate failed, using the search alone: %s", exc)
-            return {"pages": [], "code": [], "error": f"{type(exc).__name__}: {exc}"[:200]}
+            log.warning("intelgraph locate failed, using the search alone: %s", type(exc).__name__)
+            return {"pages": [], "code": [], "error": type(exc).__name__}
 
     async def live(name: str, run: LiveSearch | None, words: list[str], token_file: Path) -> tuple[dict, str | None]:
         if run is None:
@@ -149,8 +176,15 @@ def graph_first(locate: Locate, fetch_by_ids: FetchByIds, search: Search, code_s
 
     async def searched(q: str, n: int, token_file: Path) -> dict:  # one live search; the pages it returns were read
         trace.count("live_calls")
-        with trace.stage("live_search"):
-            got = await search(q, n, token_file)
+        try:
+            with trace.stage("live_search"):
+                got = await search(q, n, token_file)
+        except Exception as exc:  # like a failed read batch: the pages read by id still answer; a missing sign-in is raised
+            if _sign_in(exc):
+                raise
+            trace.count("live_failures")
+            log.warning("live page search failed: %s", type(exc).__name__)
+            return {"pages": [], "note": f"search failed ({type(exc).__name__})"}
         trace.count("pages_read", len(got.get("pages", [])))
         return got
 
@@ -179,7 +213,9 @@ def graph_first(locate: Locate, fetch_by_ids: FetchByIds, search: Search, code_s
         # find (held-out H10), so the search always keeps SEARCH_SLOTS. Fusing all three lists instead was measured too:
         # one more wrong-product source with the hosted re-ranker.
         ids = merge(ids, by_vector)[:max(1, max_pages - SEARCH_SLOTS)] if by_vector else ids[:min(graph_pages, max_pages)]
-        pages = await read_pages(fetch_by_ids, ids, token_file)  # pages this user can't open are absent
+        if CARRY.get():
+            ids = list(dict.fromkeys([*CARRY.get(), *ids]))[:max_pages]
+        pages, failed = await read_pages(fetch_by_ids, ids, token_file)  # pages this user can't open are absent
         stale = {str(p["page_id"]) for p in found["pages"] if p.get("stale")}  # code changed after the page was edited
         pages = [p | {"graph_stale": True} if p["id"] in stale else p for p in pages]
         # the heading the lookup matched on a page (intelgraph's map holds section headings): its link is cited with the page
@@ -203,6 +239,8 @@ def graph_first(locate: Locate, fetch_by_ids: FetchByIds, search: Search, code_s
             got = await asyncio.to_thread(spaces, [p["id"] for p in pages if not (p.get("code") or p.get("graph"))])
             pages = [p | got[p["id"]] if p["id"] in got else p for p in pages]
         notes = {k: v for k, v in (("tickets", issue_note), ("code", code_note), ("pages", rest.get("note"))) if v}
+        if failed:
+            notes["read"] = f"partial: {failed} batch(es) of live page reads failed; answered from the pages that were read"
         if tickets is None:
             notes["tickets"] = "not searched: no live ticket search under the person's own sign-in on this path"
         candidates = list(dict.fromkeys([*(str(p["page_id"]) for p in found["pages"]), *by_vector, *(p["id"] for p in rest["pages"])]))
@@ -225,7 +263,11 @@ def graph_first(locate: Locate, fetch_by_ids: FetchByIds, search: Search, code_s
         async def open_(rows: list[dict]) -> list[dict]:
             ids = [r["id"] for r in rows if r["kind"] == "page" and r["id"] not in held]
             out = [held[r["id"]] for r in rows if r["kind"] == "page" and r["id"] in held]
-            out += await fetch_by_ids(ids, token_file) if ids else []  # pages this person can't open are absent
+            if ids:  # pages this person can't open are absent
+                got = await fetch_by_ids(ids, token_file)
+                trace.count("live_calls")
+                trace.count("pages_read", len(got))
+                out += got
             for r in rows:
                 if r["kind"] == "code" and (text := await code_source(r["item"])).strip():
                     c = r["item"]
@@ -275,7 +317,7 @@ def http_source(base: str, token: str, lines: int = 60) -> CodeSource:
         try:
             return (await _get(base, token, "/api/source", id=item["id"], lines=lines))["source"]
         except (httpx.HTTPError, KeyError) as exc:  # code that can't be read is left out, never guessed
-            log.warning("intelgraph source %s unreadable: %s", item["id"], exc)
+            log.warning("intelgraph source unreadable: %s", type(exc).__name__)
             return ""
     return source
 

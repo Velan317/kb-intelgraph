@@ -58,6 +58,19 @@ Not yet run on a real workspace for any of these. Secrets are read when the app 
 - Can still be lost: events written since the last upload when the app is killed or crashes (up to 5 minutes). The durable option is the Lakebase-backed log (set `LAKEBASE_*`), which is not deployed and not read by these checks. Days with a restart before this change keep only the events after the last restart.
 - Retention: `kb-ops` / `audit_retention` moves files older than 365 days (by the date in the file name) to `<audit volume>/audit/archive/` after verifying each one. Never fewer than 30 days; nothing is deleted. Change the number in `databricks.yml` (the task's `--retention-days`). By hand: `python -m kb.ops_checks --archive-audit <audit folder> --retention-days 365`.
 
+## `/api/health` shows `graph_stores_content: true` after the 2026-12-28 update (old section headings)
+Graphs built before 2026-12-28 could hold a `#` comment from a code block (`<pre>`, `<code>`, a code macro) as a section
+heading. The graph cannot tell those from real headings once the page text is gone, so a graph without the new heading mark
+(`meta.headings_rule = 2`) now counts as storing content: a deployed app refuses to publish or load it. To fix: run `kb-refresh`
+(any build strips the old headings first, then writes headings again under the new rule for every page it reads; an incremental
+build leaves pages it did not re-read without headings until the next full build), or run a full build with `--force` if the
+guard objects. Then delete the old copies in `<volume>/history/` (they hold the old headings). Tested locally only: a tester
+graph from before the change (12 pages with headings) showed `graph_stores_content: true`; the strip step every build runs first cleared it.
+
+## `/api/health` shows `audit_truncated: true`
+The running process found its audit file shorter than it left it: lines were cut off the end. Keep the file and the volume copy,
+compare their last `seq`, and treat it as tampering. The flag resets on restart (each start writes a new file). Tested locally only.
+
 ## Restore from the volume history
 `<volume>/history/` holds `graph-<UTC stamp>.db` (and, from before map only, `vectors-<UTC stamp>.db`, to be deleted); the stamp is when the file was replaced. See "Roll back a bad graph". There is no history for the models folder or the audit files.
 
@@ -79,18 +92,27 @@ Optional. Create an Ed25519 private key (PEM, or 64 hex characters), put it in t
 ## `/api/read` answers 403 "that Atlassian token does not belong to this user"
 The agent sent an Atlassian token, and the service asked Atlassian (`GET /me`) who it belongs to; the owner is not the `user` named in the request, or Atlassian could not be asked (the service then refuses). Check that the agent sends the token of the person it names, and that the token has the `read:me` scope. The audit log records "token owner is not the claimed user". The result is cached for 5 minutes. Not yet tried against real Atlassian.
 
+## Request limits (2026-12-28)
+`/api/read` and `/api/guard` refuse a body over 16 MB with 413 before reading it (attached files about 12 MB decoded in all);
+the console ask refuses a body over 64 KB. The question and `previous` fields are at most 2,000 characters on both paths;
+invalid base64 in `files` is a 400. A failed live read answers 502 (`{"error": "read_failed"}`), never a bare 500.
+
 ## Look up one request (a person or an agent quotes a request id)
 Every `/api/read` and console question has a request id. People see it under the answer ("How this was answered"); agents get
 `request_id` in the body and the `X-Request-Id` header. Tested locally only.
 1. App logs (the app's Logs tab, stdout): search for the id. The line is `{"event": "kb_request", "request_id": ...}` with the
-   outcome (`answered`, `question_back`, `not_found`, `refused`, `error`), the HTTP status, the stages with milliseconds and the
-   counts (`live_calls`, `pages_read`, `model_calls`, `model_failures`). It never holds the question or any page text.
+   outcome (`answered`, `question_back`, `not_found`, `refused`, `no_answer`, `chat`, `error`), the HTTP status, the stages with milliseconds and the
+   counts (`live_calls`, `live_failures`, `pages_read`, `model_calls`, `model_failures`). It never holds the question or any page text.
+   The id is always the service's own (since 2026-12-28); if the agent sent its own `X-Request-Id`, search the log for
+   `"client_request_id":"<its id>"` to find the service's id, then use that below.
 2. Audit files: every entry of that request carries `"request": "<id>"`. For example
    `grep '"request":"<id>"' <audit volume>/audit/*.jsonl`. The `kb_layer_read` entry says which sources were returned and why
    a read was refused.
 3. Reading the result: `model_failures` above 0 means the model endpoint did not answer for part of the request (the service
-   fell back: local re-ranker, or evidence shown without a written answer). `error` with status 500 is a bug: keep the id and
-   the log line.
+   fell back: local re-ranker, or evidence shown without a written answer: outcome `no_answer`). `live_failures` above 0 means
+   some live page reads failed (429, time-out) and the answer rests on the pages that were read; the response says so in
+   `live.read`. `error` with status 502 is a failed live read (retry); status 500 is a bug: keep the id and the log line.
+   A stage with `"error"` (for example `llm_rerank`) names the exception type of the step that failed.
 
 ## Metrics
 `GET /api/metrics` (Prometheus text; an admin identity in `KB_ADMINS`, or a signed agent request with an empty body) and the

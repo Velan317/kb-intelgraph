@@ -109,3 +109,15 @@ def test_relationship_graph_links_artifacts_sharing_entities():
     assert graph["a"] == {"b"}
     assert graph["b"] == {"a"}
     assert graph["c"] == set()
+
+
+def test_each_passage_lies_under_its_own_heading():
+    from kb.understanding import sections
+    body = ("Retry policy\n\n" + "intro " * 60 + "\n\n## Limits\n\n" + "five attempts " * 30 + "\n\n```\n# not a heading\n```\n\n"
+            "## Quiet hours\n\n" + "no sms at night " * 30)
+    art = IngestionArtifact(artifact_id="p", filename="p.txt", source="confluence", content=body.encode(), declared_content_type="text/plain")
+    chunks = chunk_document(art, DocType.CONFLUENCE_PAGE)
+    under = sections(chunks)
+    got = [under.get(c.chunk_id) for c in chunks]
+    assert got[0] is None and "Limits" in got and got[-1] == "Quiet hours"
+    assert under[next(c.chunk_id for c in chunks if "five attempts" in c.text)] == "Limits"
